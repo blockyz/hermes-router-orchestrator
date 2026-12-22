@@ -8,7 +8,7 @@ import unittest
 import sys
 import os
 
-sys.path.insert(0, "E:/hermes")
+sys.path.insert(0, "X:/hermes-router-orchestrator")
 
 from orchestrator.contracts import (
     ParentRequest, TaskContract, AcceptanceCriterion, CriterionResult, Artifact,
@@ -904,7 +904,7 @@ class TestArtifactPathContainment(unittest.TestCase):
         """Equivalent absolute path should resolve to same canonical identity."""
         from orchestrator.dag import normalize_artifact_path
         rel = normalize_artifact_path("output/result.txt")
-        abs_path = normalize_artifact_path("E:/hermes/orchestrator/output/result.txt")
+        abs_path = normalize_artifact_path("X:/hermes-router-orchestrator/orchestrator/output/result.txt")
         self.assertIsNotNone(rel)
         self.assertIsNotNone(abs_path)
         self.assertEqual(rel, abs_path)
@@ -939,7 +939,7 @@ class TestArtifactPathContainment(unittest.TestCase):
     def test_sibling_prefix_rejected(self):
         """Sibling-prefix path like orchestrator2 should be rejected."""
         from orchestrator.dag import normalize_artifact_path
-        result = normalize_artifact_path("E:/hermes/orchestrator2/file.txt")
+        result = normalize_artifact_path("X:/hermes-router-orchestrator/orchestrator2/file.txt")
         self.assertIsNone(result)
 
     def test_different_drive_rejected(self):
@@ -962,7 +962,7 @@ class TestArtifactPathContainment(unittest.TestCase):
                          expected_artifacts=[Artifact(artifact_id="art-1", path="output/result.txt")]),
             TaskContract(task_id="b", parent_request_id="p1", objective="b",
                          required_capability="ROUTINE_CODING", task_class="coding",
-                         expected_artifacts=[Artifact(artifact_id="art-2", path="E:/hermes/orchestrator/output/RESULT.TXT")]),
+                         expected_artifacts=[Artifact(artifact_id="art-2", path="output/RESULT.TXT")]),
         ]
         parent = ParentRequest(parent_request_id="p1", objective="test", tasks=tasks)
         errors = validate_dag(parent)

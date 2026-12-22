@@ -9,7 +9,7 @@ import sqlite3
 import pytest
 from datetime import datetime, timezone
 
-sys.path.insert(0, "E:/hermes/router")
+sys.path.insert(0, "X:/hermes-router-orchestrator/router")
 
 from scheduler import Scheduler, TaskContract, classify_failure
 import grants

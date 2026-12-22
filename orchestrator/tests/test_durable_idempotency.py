@@ -11,8 +11,8 @@ import sqlite3
 import threading
 import multiprocessing
 
-sys.path.insert(0, "E:/hermes")
-sys.path.insert(0, "E:/hermes/router")
+sys.path.insert(0, "X:/hermes-router-orchestrator")
+sys.path.insert(0, "X:/hermes-router-orchestrator/router")
 
 
 def create_test_db(db_path: str):
@@ -198,9 +198,11 @@ class TestDurableReservationIdempotency(unittest.TestCase):
         # Create without key
         result = scheduler.create_reservation("pool", "run-1", "test-model")
         
-        # Should still be able to consume/release/mark_unknown
+        # CONSUMED -> RELEASED is invalid (consumed reservation cannot be released)
         self.assertEqual(scheduler.consume_reservation(result["reservation_id"])["status"], "CONSUMED")
-        self.assertEqual(scheduler.release_reservation(result["reservation_id"])["status"], "RELEASED")
+        with self.assertRaises(ValueError) as ctx:
+            scheduler.release_reservation(result["reservation_id"])
+        self.assertIn("Cannot release reservation in state", str(ctx.exception))
         self.assertEqual(scheduler.mark_unknown_outcome(result["reservation_id"])["status"], "UNKNOWN_OUTCOME")
     
     def test_get_by_idempotency_key(self):
@@ -383,8 +385,8 @@ def _mp_create_reservation(db_path: str, quota_identity: str, run_id: str,
                             model_id: str, idempotency_key: str, result_queue):
     """Worker function for multiprocessing test."""
     import sys
-    sys.path.insert(0, "E:/hermes")
-    sys.path.insert(0, "E:/hermes/router")
+    sys.path.insert(0, "X:/hermes-router-orchestrator")
+    sys.path.insert(0, "X:/hermes-router-orchestrator/router")
     from scheduler import Scheduler
     
     scheduler = Scheduler(db_path=db_path)

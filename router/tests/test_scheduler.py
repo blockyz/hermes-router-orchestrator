@@ -55,7 +55,7 @@ def main():
     test("D5_fb",get_fallback_policy("rpm_rate_limit")["fallback"]==True)
     test("D6_no_fb2",get_fallback_policy("contract_incompatibility")["fallback"]==False)
     import subprocess
-    r=subprocess.run(["python","E:/hermes/router/tests/test_router.py"],capture_output=True,text=True,timeout=60)
+    r=subprocess.run(["python","X:/hermes-router-orchestrator/router/tests/test_router.py"],capture_output=True,text=True,timeout=60)
     test("E1_router",("14 PASS" in r.stdout) or ("PASS" in r.stdout))
     db=setup_db(); s=Scheduler(db)
     res=s.create_reservation("pool","run","test-verified")

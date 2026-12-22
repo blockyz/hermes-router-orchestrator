@@ -9,7 +9,7 @@ import os
 import tempfile
 import json
 
-sys.path.insert(0, "E:/hermes")
+sys.path.insert(0, "X:/hermes-router-orchestrator")
 
 
 class FakeExecutionAdapter:

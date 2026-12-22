@@ -11,7 +11,7 @@ from datetime import datetime, timezone, timedelta
 from tempfile import mktemp
 from unittest.mock import MagicMock
 
-sys.path.insert(0, "E:/hermes/router")
+sys.path.insert(0, "X:/hermes-router-orchestrator/router")
 
 import grants
 import registry

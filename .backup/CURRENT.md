@@ -10,9 +10,9 @@
 
 **Current Branch:** `main`
 
-**Baseline Commit:** `e51f8bd79edfe7b57bc73d3f8cfb64d5f1c30607`
+**Starting Commit:** `e51f8bd79edfe7b57bc73d3f8cfb64d5f1c30607`
 
-**Final Commit:** `f867d7efa605c40d54cba7d287b2540a0776fabd`
+**Final Commit:** `a84b8f7153d5031acb3a6a42c127629a75e3162f`
 
 **Project Version:** `v1.0.0`
 
@@ -24,11 +24,13 @@
 
 ## Remediation Completed
 
-1. **Hook runtime paths** — no legacy E:/hermes dependencies
-2. **ARTIFACT_ROOT** — derived from dag.py location
-3. **.gitignore** — removed overly broad *.json pattern
-4. **SOURCE_SELECTION.csv** — actual SHA-256 hashes
-5. **Runtime files** — removed from Git (router.db, shadow_log.json)
+1. **Path imports** — added to orchestrator/dag.py and router/hooks/pre_tool_call_enforce.py
+2. **Hook import setup** — router sys.path derived from __file__
+3. **Formal evidence** — recovered (baseline_pre_corrections.json, final_run_manifest.json, run_manifest.json)
+4. **Runtime files** — removed from Git
+5. **ARTIFACT_ROOT** — derived from dag.py location
+6. **.gitignore** — corrected (no overly broad *.json pattern)
+7. **SOURCE_SELECTION.csv** — actual SHA-256 hashes
 
 ## Backup Verification
 
@@ -72,10 +74,9 @@
 | Canonical workspace created | VERIFIED |
 | Git initialized from scratch | VERIFIED |
 | Product source migrated | VERIFIED |
-| Hook runtime paths remediated | VERIFIED |
-| ARTIFACT_ROOT corrected | VERIFIED |
-| .gitignore corrected | VERIFIED |
-| SOURCE_SELECTION.csv with actual hashes | VERIFIED |
+| Path imports fixed | VERIFIED |
+| Hook import setup | VERIFIED |
+| Formal evidence recovered | VERIFIED |
 | Runtime files removed from Git | VERIFIED |
 | GitHub repository created | VERIFIED |
 | Remote configured | VERIFIED |
@@ -86,3 +87,5 @@
 ## Final Readiness Verdict
 
 **PASS — CANONICAL BASELINE VERIFIED**
+
+Repository is ready to begin the first official Phase 3 Full Suite.

@@ -13,14 +13,14 @@ import tempfile
 import pytest
 from datetime import datetime, timezone, timedelta
 
-sys.path.insert(0, 'E:/hermes')
-sys.path.insert(0, 'E:/hermes/router')
+sys.path.insert(0, 'X:/hermes-router-orchestrator')
+sys.path.insert(0, 'X:/hermes-router-orchestrator/router')
 
 import grants
 import registry
 from scheduler import TaskContract as SchedulerTaskContract
 
-HOOK_SCRIPT = 'E:/hermes/router/hooks/pre_tool_call_enforce.py'
+HOOK_SCRIPT = 'X:/hermes-router-orchestrator/router/hooks/pre_tool_call_enforce.py'
 
 
 def setup_isolated_db(tmp_path):
@@ -227,7 +227,7 @@ class TestHookSubprocessMalformedInput:
         
         result = subprocess.run(
             [sys.executable, HOOK_SCRIPT],
-            input=b'{invalid json',
+            input='{invalid json',
             capture_output=True,
             text=True,
             timeout=30,

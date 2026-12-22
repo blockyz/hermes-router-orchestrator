@@ -10,10 +10,10 @@ import os
 import tempfile
 import sqlite3
 
-sys.path.insert(0, "E:/hermes")
+sys.path.insert(0, "X:/hermes-router-orchestrator")
 
 # Need to add router to path
-sys.path.insert(0, "E:/hermes/router")
+sys.path.insert(0, "X:/hermes-router-orchestrator/router")
 
 from orchestrator.contracts import (
     TaskContract, AcceptanceCriterion, VerificationType, ExecutionMode
