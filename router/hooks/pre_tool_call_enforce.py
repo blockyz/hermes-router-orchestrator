@@ -6,6 +6,9 @@ Exit code 2 blocks (Claude-Code/Cursor compat).
 
 fail_closed: if this script fails, the tool call is blocked.
 """
+from pathlib import Path
+import sys
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import sys, json, os, sqlite3
 from datetime import datetime, timezone
 

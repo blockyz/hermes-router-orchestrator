@@ -1,0 +1,38 @@
+{
+  "timestamp": "2026-12-21T10:23:19.617599",
+  "description": "Pre-correction baseline for Phase 3 semantic corrections",
+  "artifacts": {
+    "routing_eligibility.tla": {
+      "sha256": "ff1aaea855735b5bd7b22d3d9ee64786c7508d4c2ebcff7b6d5a9485ddf23936",
+      "size": 3972
+    },
+    "routing_eligibility.cfg": {
+      "sha256": "4396620939682b2f7a7e4e6f1425222d459b7fef494df8c664bec164a61b2b0a",
+      "size": 407
+    },
+    "contract_preserving_fallback.tla": {
+      "sha256": "58dce0cbb274005d191c98d93d58ce7e7c606f3a03b35f5de85e977582aa40b9",
+      "size": 2053
+    },
+    "contract_preserving_fallback.cfg": {
+      "sha256": "1aa61d5f4913e52bd8ab0fd4ba36f02333bc866e97d4f646745776657cdf5cfd",
+      "size": 238
+    },
+    "resource_reservation_safety.tla": {
+      "sha256": "59a840836cc92541b0fb4eab09cfb089ff7066a21b5b32cbcbec28238ce8834d",
+      "size": 3323
+    },
+    "resource_reservation_safety.cfg": {
+      "sha256": "62f064fd2b5572e07c300b38215e69aa151407d37ca5c28539cea0ea0ac136a7",
+      "size": 252
+    },
+    "candidate_authorization_lifecycle.tla": {
+      "sha256": "4919d70d73df8af999c3d57b1fe5aef7aab2db517c8e4eba86ccd419edf6f53e",
+      "size": 3634
+    },
+    "candidate_authorization_lifecycle.cfg": {
+      "sha256": "6d8202ab8da3a0ec32782cbdbe89f3f5921dcc29fff785e09e92158d1c370654",
+      "size": 271
+    }
+  }
+}

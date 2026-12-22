@@ -10,22 +10,25 @@
 
 **Current Branch:** `main`
 
-**HEAD Commit:** `e51f8bd79edfe7b57bc73d3f8cfb64d5f1c30607`
+**Baseline Commit:** `e51f8bd79edfe7b57bc73d3f8cfb64d5f1c30607`
+
+**Final Commit:** `f867d7efa605c40d54cba7d287b2540a0776fabd`
 
 **Project Version:** `v1.0.0`
 
 ## Source Provenance
 
 - Product source migrated from `E:\hermes\router` and `E:\hermes\orchestrator`
-- Source selection manifest: `.backup/manifests/SOURCE_SELECTION.csv`
+- Source selection manifest: `.backup/manifests/SOURCE_SELECTION.csv` (actual SHA-256 hashes)
 - Legacy snapshots preserved in `.backup/legacy-snapshots/`
 
-## Corrections Completed
+## Remediation Completed
 
-1. **Optional import fixed** in `orchestrator/dag.py`
-2. **v1.0.0 tag corrected** to point to HEAD commit
-3. **Source inventory completed** with SHA-256 manifests
-4. **Legacy workspaces backed up** with provenance
+1. **Hook runtime paths** — no legacy E:/hermes dependencies
+2. **ARTIFACT_ROOT** — derived from dag.py location
+3. **.gitignore** — removed overly broad *.json pattern
+4. **SOURCE_SELECTION.csv** — actual SHA-256 hashes
+5. **Runtime files** — removed from Git (router.db, shadow_log.json)
 
 ## Backup Verification
 
@@ -50,13 +53,6 @@
 
 **Push Status:** ✓ VERIFIED
 
-| Operation | Exit Code | Result |
-|-----------|-----------|--------|
-| `git ls-remote origin` | 0 | ✓ Success |
-| `git push --dry-run origin main` | 0 | ✓ Success |
-| `git push -u origin main` | 0 | ✓ Success |
-| `git push origin v1.0.0` | 0 | ✓ Success |
-
 ## Repository-Scoped Authentication
 
 **GitHub Account:** `blockyz`
@@ -64,10 +60,6 @@
 **GH CLI Status:** ✓ Authenticated
 
 **AskPass Script:** `scripts/git-askpass-blockyz.ps1`
-
-**Local Credential Helper:** `store`
-
-**Global Config:** Unchanged
 
 ## Phase 3 Acceptance Status
 
@@ -80,13 +72,14 @@
 | Canonical workspace created | VERIFIED |
 | Git initialized from scratch | VERIFIED |
 | Product source migrated | VERIFIED |
-| Optional import fixed | VERIFIED |
-| v1.0.0 tag corrected | VERIFIED |
-| Backup manifests created | VERIFIED |
+| Hook runtime paths remediated | VERIFIED |
+| ARTIFACT_ROOT corrected | VERIFIED |
+| .gitignore corrected | VERIFIED |
+| SOURCE_SELECTION.csv with actual hashes | VERIFIED |
+| Runtime files removed from Git | VERIFIED |
 | GitHub repository created | VERIFIED |
 | Remote configured | VERIFIED |
 | Push to remote | VERIFIED |
-| Tag push | VERIFIED |
 | Full test suite executed | NOT VERIFIED |
 | Runtime Hook activated | NOT VERIFIED |
 
