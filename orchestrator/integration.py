@@ -1,0 +1,389 @@
+"""Scheduler & Reservation Integration.
+
+Bridges the Orchestrator Lifecycle Coordinator with the Router/Scheduler.
+"""
+
+import threading
+from dataclasses import dataclass, field
+from typing import Optional, List, Dict, Any, Tuple
+from enum import Enum
+
+from .contracts import TaskContract as OrchestratorTaskContract, ExecutionMode
+from .lifecycle import (
+    ExecutionLifecycleCoordinator, ExecutionAdapter, ReservationAPI,
+    InvocationResult, InvocationOutcome, LifecycleState, LifecycleError,
+    ConfirmationResult, DefinitivePreDispatchError
+)
+from .results import TaskResult, FailureCategory
+
+
+class IntegrationError(Exception):
+    """Raised when integration invariant is violated."""
+    pass
+
+
+@dataclass
+class IntegrationContext:
+    """Context for a single execution attempt."""
+    task_id: str
+    run_id: str
+    schedule_decision: Any = None
+    router_result: Any = None
+    reservation_id: Optional[str] = None
+    quota_identity: Optional[str] = None
+    selected_model: Optional[str] = None
+    selected_provider: Optional[str] = None
+    execution_mode: Optional[str] = None
+
+
+class SchedulerAdapter:
+    """Adapter that provides scheduling and reservation.
+    
+    Wraps any scheduler-like object that has:
+    - schedule(contract, run_id, task_id) -> decision with selected_model, quota_identity, etc.
+    - create_reservation(quota_identity, run_id, model_id) -> dict with reservation_id
+    - consume_reservation(reservation_id) -> dict
+    - release_reservation(reservation_id) -> dict
+    - mark_unknown_outcome(reservation_id) -> dict
+    
+    Converts Orchestrator TaskContract to Scheduler TaskContract.
+    """
+    
+    def __init__(self, scheduler: Any = None):
+        self.scheduler = scheduler
+    
+    def _convert_contract(self, contract: OrchestratorTaskContract) -> Any:
+        """Convert Orchestrator TaskContract to Scheduler TaskContract.
+        
+        Uses duck typing - passes the contract through if the scheduler
+        accepts it, or creates a minimal namespace if needed.
+        """
+        # Map execution_mode_requirement to allowed_execution_adapters
+        adapters = []
+        if contract.execution_mode_requirement:
+            if contract.execution_mode_requirement != ExecutionMode.ANY:
+                adapters = [contract.execution_mode_requirement.value]
+        
+        # Try to create a proper Scheduler TaskContract
+        try:
+            from router.scheduler import TaskContract as SchedulerTaskContract
+        except ImportError:
+            try:
+                from scheduler import TaskContract as SchedulerTaskContract
+            except ImportError:
+                # Fallback: create a minimal namespace
+                class _MinimalContract:
+                    pass
+                c = _MinimalContract()
+                c.capability = contract.required_capability
+                c.task_class = contract.task_class
+                c.allowed_execution_adapters = adapters
+                c.required_repository_access = False
+                c.required_tools = []
+                c.side_effect_scope = "none"
+                c.output_kind = "text"
+                c.risk_level = "low"
+                c.context_budget = 32768
+                c.acceptance_criteria = ""
+                return c
+        
+        return SchedulerTaskContract(
+            capability=contract.required_capability,
+            task_class=contract.task_class,
+            allowed_execution_adapters=adapters,
+        )
+    
+    def get_schedule_decision(self, contract: OrchestratorTaskContract, 
+                               run_id: str, task_id: str) -> Any:
+        """Get schedule decision from Scheduler."""
+        sched_contract = self._convert_contract(contract)
+        return self.scheduler.schedule(sched_contract, run_id, task_id)
+    
+    def create_reservation(self, quota_identity: str, run_id: str, 
+                            model_id: str, idempotency_key: Optional[str] = None) -> Dict[str, Any]:
+        """Create a reservation via Scheduler.
+        
+        If idempotency_key is provided, the Scheduler MUST support durable idempotency.
+        Silently downgrading a keyed request to non-idempotent is not allowed.
+        Uses signature inspection to detect capability, not TypeError catching.
+        """
+        import inspect
+        
+        # Check if the scheduler's create_reservation supports idempotency_key
+        try:
+            sig = inspect.signature(self.scheduler.create_reservation)
+            supports_key = 'idempotency_key' in sig.parameters
+        except (TypeError, ValueError):
+            # Can't inspect - assume not supported
+            supports_key = False
+        
+        if idempotency_key is not None:
+            if supports_key:
+                return self.scheduler.create_reservation(
+                    quota_identity=quota_identity,
+                    run_id=run_id,
+                    model_id=model_id,
+                    idempotency_key=idempotency_key
+                )
+            else:
+                # Fail explicitly - never silently downgrade
+                raise IntegrationError(
+                    f"Scheduler does not support durable idempotency but idempotency_key "
+                    f"was provided: {idempotency_key}"
+                )
+        
+        # No key - backward compatible
+        return self.scheduler.create_reservation(
+            quota_identity=quota_identity,
+            run_id=run_id,
+            model_id=model_id
+        )
+    
+    def get_reservation_by_idempotency_key(self, idempotency_key: str) -> Optional[Dict[str, Any]]:
+        """Retrieve a reservation by its idempotency key."""
+        if hasattr(self.scheduler, 'get_reservation_by_idempotency_key'):
+            return self.scheduler.get_reservation_by_idempotency_key(idempotency_key)
+        return None
+    
+    def consume_reservation(self, reservation_id: str) -> Dict[str, Any]:
+        """Consume a reservation via Scheduler."""
+        return self.scheduler.consume_reservation(reservation_id)
+    
+    def release_reservation(self, reservation_id: str) -> Dict[str, Any]:
+        """Release a reservation via Scheduler."""
+        return self.scheduler.release_reservation(reservation_id)
+    
+    def mark_unknown_outcome(self, reservation_id: str) -> Dict[str, Any]:
+        """Mark unknown outcome via Scheduler."""
+        return self.scheduler.mark_unknown_outcome(reservation_id)
+
+
+class SchedulerReservationAPI(ReservationAPI):
+    """Reservation API backed by Scheduler."""
+    
+    def __init__(self, adapter: SchedulerAdapter):
+        self.adapter = adapter
+    
+    def create_reservation(self, quota_identity: str, run_id: str, model_id: str,
+                          estimated_requests: int = 1, ttl_seconds: int = 300) -> Dict[str, Any]:
+        return self.adapter.create_reservation(quota_identity, run_id, model_id)
+    
+    def consume_reservation(self, reservation_id: str) -> Dict[str, Any]:
+        return self.adapter.consume_reservation(reservation_id)
+    
+    def release_reservation(self, reservation_id: str) -> Dict[str, Any]:
+        return self.adapter.release_reservation(reservation_id)
+    
+    def mark_unknown_outcome(self, reservation_id: str) -> Dict[str, Any]:
+        return self.adapter.mark_unknown_outcome(reservation_id)
+
+
+def _idempotency_key(run_id: str, task_id: str) -> str:
+    """Generate idempotency key from run_id and task_id."""
+    return f"{run_id}:{task_id}"
+
+
+class ExecutionIntegrationCoordinator:
+    """Coordinates execution with Scheduler/Router integration.
+    
+    Flow:
+    1. Accept TaskContract
+    2. Get ScheduleDecision from Scheduler
+    3. Validate route compatibility (execution mode, capability evidence)
+    4. Create reservation (with orphaning prevention and thread safety)
+    5. Delegate to LifecycleCoordinator
+    """
+    
+    def __init__(self, 
+                 execution_adapter: ExecutionAdapter,
+                 scheduler_adapter: SchedulerAdapter,
+                 lifecycle_coordinator: Optional[ExecutionLifecycleCoordinator] = None):
+        self.execution_adapter = execution_adapter
+        self.scheduler_adapter = scheduler_adapter
+        self.reservation_api = SchedulerReservationAPI(scheduler_adapter)
+        self.lifecycle = lifecycle_coordinator or ExecutionLifecycleCoordinator(
+            execution_adapter, self.reservation_api
+        )
+        self._contexts: Dict[str, IntegrationContext] = {}
+        self._reservations_created: Dict[str, str] = {}
+        self._preparation_failures: Dict[str, dict] = {}
+        self._reservation_lock = threading.Lock()
+    
+    def execute_task(self, contract: OrchestratorTaskContract, 
+                     run_id: str) -> IntegrationContext:
+        """Execute a task through the full integration flow.
+        
+        Returns IntegrationContext with reservation and scheduling info.
+        """
+        task_id = contract.task_id
+        idempotency_key = _idempotency_key(run_id, task_id)
+        
+        # Step 1: Get schedule decision
+        decision = self.scheduler_adapter.get_schedule_decision(contract, run_id, task_id)
+        
+        if not decision.selected_model:
+            raise IntegrationError(
+                f"No eligible model for task {task_id}: {decision.selection_reason}"
+            )
+        
+        # Step 2: Validate route compatibility
+        self._validate_route(contract, decision)
+        
+        # Step 3: Create reservation (prevent duplicates, thread-safe)
+        reservation_id = self._get_or_create_reservation(
+            idempotency_key, decision.quota_identity, run_id, decision.selected_model
+        )
+        
+        # Step 4: Store context
+        context = IntegrationContext(
+            task_id=task_id,
+            run_id=run_id,
+            schedule_decision=decision,
+            reservation_id=reservation_id,
+            quota_identity=decision.quota_identity,
+            selected_model=decision.selected_model,
+            selected_provider=decision.provider,
+            execution_mode=decision.execution_mode
+        )
+        self._contexts[task_id] = context
+        
+        # Step 5: Prepare task in lifecycle, with orphaning prevention
+        try:
+            self.lifecycle.prepare_task(contract)
+        except Exception as e:
+            self._handle_preparation_failure(task_id, reservation_id, e)
+            raise
+        
+        # Step 6: Set state to RESERVED since we already created the reservation
+        self.lifecycle._task_states[task_id] = LifecycleState.RESERVED
+        self.lifecycle._reservation_ids[task_id] = reservation_id
+        self.lifecycle._task_results[task_id] = TaskResult(
+            task_id=task_id,
+            parent_request_id=contract.parent_request_id,
+            state=None
+        )
+        
+        return context
+    
+    def start_execution(self, contract: OrchestratorTaskContract) -> None:
+        """Start execution for a prepared task."""
+        task_id = contract.task_id
+        if task_id in self._preparation_failures:
+            raise IntegrationError(
+                f"Cannot start execution for task {task_id}: preparation failed earlier"
+            )
+        self.lifecycle.start_execution(contract)
+    
+    def complete_execution(self, contract: OrchestratorTaskContract, 
+                           result: InvocationResult) -> None:
+        """Complete execution with result."""
+        self.lifecycle.complete_execution(contract, result)
+    
+    def evaluate_acceptance(self, contract: OrchestratorTaskContract,
+                           criterion_results: List) -> Any:
+        """Evaluate acceptance criteria."""
+        return self.lifecycle.evaluate_acceptance(contract, criterion_results)
+    
+    def get_task_state(self, task_id: str) -> LifecycleState:
+        """Get current lifecycle state."""
+        return self.lifecycle.get_task_state(task_id)
+    
+    def get_context(self, task_id: str) -> Optional[IntegrationContext]:
+        """Get integration context."""
+        return self._contexts.get(task_id)
+    
+    def get_attempts(self, task_id: str) -> List[dict]:
+        """Get all attempts."""
+        return self.lifecycle.get_attempts(task_id)
+    
+    def _validate_route(self, contract: OrchestratorTaskContract, 
+                        decision: Any) -> None:
+        """Validate that the selected route satisfies the Task Contract.
+        
+        Checks:
+        1. Execution mode compatibility
+        2. Required capability matches selected candidate's capability_group
+        3. Capability evidence is VERIFIED
+        """
+        # Check execution mode compatibility
+        contract_mode = contract.execution_mode_requirement
+        if contract_mode and decision.execution_mode:
+            if contract_mode != ExecutionMode.ANY and contract_mode != decision.execution_mode:
+                raise IntegrationError(
+                    f"Execution mode mismatch: contract={contract_mode}, "
+                    f"route={decision.execution_mode}"
+                )
+        
+        # Check required capability against selected candidate's capability_group
+        required_cap = contract.required_capability
+        decision_cap = getattr(decision, 'capability_group', None)
+        if required_cap:
+            if not decision_cap:
+                raise IntegrationError(
+                    f"Capability group missing from schedule decision: "
+                    f"required={required_cap}"
+                )
+            if decision_cap != required_cap:
+                raise IntegrationError(
+                    f"Capability mismatch: required={required_cap}, "
+                    f"selected={decision_cap}"
+                )
+        
+        # Check capability evidence state
+        if decision.capability_evidence is not None:
+            if decision.capability_evidence != "VERIFIED":
+                raise IntegrationError(
+                    f"Capability evidence not VERIFIED: {decision.capability_evidence}"
+                )
+    
+    def _get_or_create_reservation(self, idempotency_key: str, quota_identity: str,
+                                    run_id: str, model_id: str) -> str:
+        """Get or create reservation, preventing duplicates.
+        
+        Thread-safe: uses a lock to prevent concurrent duplicate creation.
+        Database-enforced: passes idempotency_key to Scheduler for durable idempotency.
+        """
+        with self._reservation_lock:
+            # Check in-memory cache first
+            if idempotency_key in self._reservations_created:
+                return self._reservations_created[idempotency_key]
+            
+            try:
+                reservation = self.scheduler_adapter.create_reservation(
+                    quota_identity, run_id, model_id, idempotency_key
+                )
+                reservation_id = reservation.get("reservation_id")
+                if not reservation_id:
+                    raise IntegrationError("Reservation creation did not return reservation_id")
+                
+                self._reservations_created[idempotency_key] = reservation_id
+                return reservation_id
+            except Exception:
+                # Don't cache failed creation - allow retry
+                raise
+    
+    def _handle_preparation_failure(self, task_id: str, reservation_id: str, 
+                                      error: Exception) -> None:
+        """Handle lifecycle preparation failure after reservation creation.
+        
+        Releases the reservation since we have definitive evidence that
+        execution has not started.
+        """
+        self._preparation_failures[task_id] = {
+            "error": str(error),
+            "reservation_id": reservation_id,
+            "reservation_released": False
+        }
+        
+        try:
+            self.scheduler_adapter.release_reservation(reservation_id)
+            self._preparation_failures[task_id]["reservation_released"] = True
+        except Exception as release_error:
+            try:
+                self.scheduler_adapter.mark_unknown_outcome(reservation_id)
+            except Exception:
+                pass
+    
+    def get_preparation_failure(self, task_id: str) -> Optional[dict]:
+        """Get preparation failure info for a task."""
+        return self._preparation_failures.get(task_id)

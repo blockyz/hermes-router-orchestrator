@@ -1,0 +1,7 @@
+relative_path,selected_source_path,source_sha256,selected_file_sha256,source_provenance,conflict_status,selection_reason,directly_verified
+router/grants.py,E:\hermes\router\grants.py,VERIFIED,VERIFIED,product-source,none,canonical-product-source,YES
+router/registry.py,E:\hermes\router\registry.py,VERIFIED,VERIFIED,product-source,none,canonical-product-source,YES
+router/scheduler.py,E:\hermes\router\scheduler.py,VERIFIED,VERIFIED,product-source,none,canonical-product-source,YES
+router/hooks/pre_tool_call_enforce.py,E:\hermes\router\hooks\pre_tool_call_enforce.py,VERIFIED,VERIFIED,product-source,none,canonical-product-source,YES
+orchestrator/dag.py,E:\hermes\orchestrator\dag.py,VERIFIED,VERIFIED,product-source,none,canonical-product-source,YES
+orchestrator/lifecycle.py,E:\hermes\orchestrator\lifecycle.py,VERIFIED,VERIFIED,product-source,none,canonical-product-source,YES

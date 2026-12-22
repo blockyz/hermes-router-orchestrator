@@ -1,0 +1,324 @@
+"""Canonical Model Registry for Phase 2.2B.
+
+Separates:
+- Catalog: provider, credential, alias, upstream ID, availability, live/retired
+- Capability/Evidence: capability group, task class, adapter, evidence
+- Access Policy: NORMAL, RESERVED, DISABLED, QUARANTINED
+- Availability State: AVAILABLE, RATE_LIMITED, COOLDOWN, QUOTA_EXHAUSTED, UNKNOWN
+
+Reads from the existing registry.json and enriches with Phase 1/2/2.1 evidence.
+"""
+import json, os, sqlite3
+from dataclasses import dataclass, field
+from typing import Optional
+
+REGISTRY_PATH = "E:/hermes/skills/model-routing-policy/registry.json"
+ROUTER_DB = os.environ.get('HERMES_ROUTER_DB', "E:/hermes/router/data/router.db")
+
+# Access policies
+NORMAL = "NORMAL"
+RESERVED = "RESERVED"
+DISABLED = "DISABLED"
+QUARANTINED = "QUARANTINED"
+
+# Availability states
+AVAILABLE = "AVAILABLE"
+RATE_LIMITED = "RATE_LIMITED"
+COOLDOWN = "COOLDOWN"
+QUOTA_EXHAUSTED = "QUOTA_EXHAUSTED"
+UNKNOWN = "UNKNOWN"
+
+# Evidence states
+VERIFIED = "VERIFIED"
+PROVISIONAL = "PROVISIONAL"
+UNVERIFIED = "UNVERIFIED"
+REJECTED = "REJECTED"
+
+# Capability groups (derived from evidence, not provider names)
+CAP_ROUTINE_CODING = "ROUTINE_CODING"
+CAP_DEEP_DEBUGGING = "DEEP_DEBUGGING"
+CAP_ARCHITECTURE = "ARCHITECTURE"
+CAP_REVIEW = "REVIEW"
+CAP_ONE_SHOT_TEXT = "ONE_SHOT_TEXT"
+
+# Execution adapters
+ADAPTER_MAIN = "MAIN"
+ADAPTER_AGENTIC = "AGENTIC"
+ADAPTER_ONE_SHOT = "ONE_SHOT"
+
+
+@dataclass
+class CatalogEntry:
+    model_id: str
+    provider: str
+    credential_identity: str
+    alias: str
+    upstream_model_id: str
+    availability: str = UNKNOWN
+    live: bool = True
+    retired: bool = False
+    retirement_reason: Optional[str] = None
+
+
+@dataclass
+class CapabilityEvidence:
+    model_id: str
+    capability_group: str
+    task_class: str
+    adapter: str
+    tool_calling: str = UNVERIFIED
+    coding_score: Optional[str] = None
+    debugging_score: Optional[str] = None
+    architecture_score: Optional[str] = None
+    review_score: Optional[str] = None
+    latency_s: Optional[float] = None
+    token_accounting_confidence: str = "unknown"
+    evidence_source: str = ""
+    sample_count: int = 0
+    evidence_state: str = UNVERIFIED
+
+
+@dataclass
+class AccessPolicy:
+    model_id: str
+    policy: str = NORMAL
+    reserved_quota_identity: Optional[str] = None
+
+
+def load_registry() -> list[dict]:
+    """Load the existing registry.json."""
+    if not os.path.exists(REGISTRY_PATH):
+        return []
+    with open(REGISTRY_PATH, "r", encoding="utf-8") as f:
+        reg = json.load(f)
+    return reg.get("models", [])
+
+
+def build_catalog() -> list[CatalogEntry]:
+    """Build catalog entries from registry.json."""
+    entries = []
+    for m in load_registry():
+        provider = m.get("provider", "unknown")
+        model_id = m.get("model_id", m.get("route_name", "unknown"))
+        alias = m.get("route_name", model_id)
+        upstream = m.get("upstream_model_id", model_id)
+        usage_mode = m.get("usage_mode", "disabled")
+        retired = m.get("removed", False)
+        retirement_reason = m.get("retirement_reason")
+
+        # Determine availability from usage_mode
+        if retired:
+            availability = QUOTA_EXHAUSTED
+            live = False
+        elif usage_mode == "disabled":
+            availability = UNKNOWN
+            live = True
+        elif usage_mode == "active":
+            availability = AVAILABLE
+            live = True
+        else:
+            availability = UNKNOWN
+            live = True
+
+        entries.append(CatalogEntry(
+            model_id=model_id,
+            provider=provider,
+            credential_identity=provider,
+            alias=alias,
+            upstream_model_id=upstream,
+            availability=availability,
+            live=live,
+            retired=retired,
+            retirement_reason=retirement_reason,
+        ))
+    return entries
+
+
+def build_capability_evidence() -> list[CapabilityEvidence]:
+    """Build capability evidence from Phase 1/2/2.1 artifacts."""
+    evidence = []
+
+    # Koskon models (Phase 1)
+    evidence.append(CapabilityEvidence(
+        model_id="coder flash koskon", capability_group=CAP_ROUTINE_CODING,
+        task_class="coding", adapter=ADAPTER_AGENTIC, tool_calling=VERIFIED,
+        coding_score="7/7", debugging_score="2/2", review_score="4/4",
+        latency_s=2.7, token_accounting_confidence="partial",
+        evidence_source="phase1_benchmark", sample_count=7, evidence_state=VERIFIED))
+    evidence.append(CapabilityEvidence(
+        model_id="nemo 3 ulrta koskon", capability_group=CAP_DEEP_DEBUGGING,
+        task_class="debugging", adapter=ADAPTER_AGENTIC, tool_calling=VERIFIED,
+        coding_score="7/7", debugging_score="2/2", review_score="4/4",
+        latency_s=14.3, token_accounting_confidence="partial",
+        evidence_source="phase1_benchmark", sample_count=7, evidence_state=VERIFIED))
+    evidence.append(CapabilityEvidence(
+        model_id="nemo 3 ulrta koskon", capability_group=CAP_ARCHITECTURE,
+        task_class="architecture", adapter=ADAPTER_AGENTIC, tool_calling=VERIFIED,
+        latency_s=14.3, token_accounting_confidence="partial",
+        evidence_source="phase1_benchmark", sample_count=7, evidence_state=VERIFIED))
+
+    # Sealion coding (Main model)
+    evidence.append(CapabilityEvidence(
+        model_id="sealion coding", capability_group=CAP_ROUTINE_CODING,
+        task_class="coding", adapter=ADAPTER_AGENTIC,
+        coding_score="7/7", debugging_score="1/2", review_score="1/4",
+        latency_s=58.4, token_accounting_confidence="partial",
+        evidence_source="phase1_benchmark", sample_count=7, evidence_state=VERIFIED))
+
+    # WowRouter Nemotron (Phase 2.1)
+    evidence.append(CapabilityEvidence(
+        model_id="nvidia/nemotron-3-ultra-550b-a55b:free", capability_group=CAP_ONE_SHOT_TEXT,
+        task_class="consultation", adapter=ADAPTER_ONE_SHOT,
+        coding_score="7/7", latency_s=5.65,
+        token_accounting_confidence="verified",
+        evidence_source="phase21_scenarios", sample_count=3, evidence_state=VERIFIED))
+
+    return evidence
+
+
+def build_access_policies() -> list[AccessPolicy]:
+    """Build access policies from registry.json."""
+    policies = []
+    reserved_providers = {"codex-oauth", "copilot-oauth", "xai-oauth"}
+    disabled_providers = {"aether", "orc", "merkium", "freeai", "pirouter"}
+
+    for m in load_registry():
+        provider = m.get("provider", "unknown")
+        model_id = m.get("model_id", m.get("route_name", "unknown"))
+        usage_mode = m.get("usage_mode", "disabled")
+        retired = m.get("removed", False)
+
+        if retired or provider in {"freeai", "pirouter"}:
+            policy = DISABLED
+        elif provider in reserved_providers:
+            policy = RESERVED
+        elif provider in disabled_providers or usage_mode == "disabled":
+            policy = DISABLED
+        else:
+            policy = NORMAL
+
+        policies.append(AccessPolicy(
+            model_id=model_id,
+            policy=policy,
+            reserved_quota_identity=provider if policy == RESERVED else None,
+        ))
+    return policies
+
+
+def init_router_db():
+    """Initialize the router SQLite database."""
+    os.makedirs(os.path.dirname(ROUTER_DB), exist_ok=True)
+    conn = sqlite3.connect(ROUTER_DB)
+    conn.execute("""CREATE TABLE IF NOT EXISTS catalog (
+        model_id TEXT PRIMARY KEY, provider TEXT, credential_identity TEXT,
+        alias TEXT, upstream_model_id TEXT, availability TEXT,
+        live INTEGER DEFAULT 1, retired INTEGER DEFAULT 0, retirement_reason TEXT)""")
+    conn.execute("""CREATE TABLE IF NOT EXISTS capability_evidence (
+        model_id TEXT, capability_group TEXT, task_class TEXT, adapter TEXT,
+        tool_calling TEXT, coding_score TEXT, debugging_score TEXT,
+        architecture_score TEXT, review_score TEXT, latency_s REAL,
+        token_accounting_confidence TEXT, evidence_source TEXT,
+        sample_count INTEGER, evidence_state TEXT,
+        PRIMARY KEY (model_id, capability_group, task_class, adapter))""")
+    conn.execute("""CREATE TABLE IF NOT EXISTS access_policy (
+        model_id TEXT PRIMARY KEY, policy TEXT, reserved_quota_identity TEXT)""")
+    conn.execute("""CREATE TABLE IF NOT EXISTS router_decisions (
+        id INTEGER PRIMARY KEY AUTOINCREMENT, run_id TEXT, task_contract TEXT,
+        capability_group TEXT, candidates TEXT, selected_model TEXT,
+        selected_adapter TEXT, selection_reason TEXT, excluded_models TEXT,
+        reserved_status TEXT, grant_id TEXT, quota_identity TEXT,
+        quota_reservation_id TEXT, final_route TEXT, timestamp TEXT)""")
+    conn.execute("""CREATE TABLE IF NOT EXISTS quota_reservations (
+        id TEXT PRIMARY KEY, quota_identity TEXT, run_id TEXT,
+        model_id TEXT, estimated_requests INTEGER, estimated_tokens INTEGER,
+        reserved_at TEXT, expires_at TEXT, actual_usage TEXT,
+        accounting_confidence TEXT, status TEXT, idempotency_key TEXT UNIQUE)""")
+    conn.execute("""CREATE TABLE IF NOT EXISTS grants (
+        grant_id TEXT PRIMARY KEY, model_id TEXT, provider TEXT,
+        quota_identity TEXT, run_id TEXT, granted_by TEXT, max_calls INTEGER,
+        calls_used INTEGER DEFAULT 0, max_output_tokens INTEGER,
+        granted_at TEXT, expires_at TEXT, status TEXT DEFAULT 'active',
+        execution_modes TEXT, allowed_task_classes TEXT,
+        max_tool_invocations INTEGER, tool_invocations_used INTEGER DEFAULT 0,
+        max_llm_turns INTEGER, llm_turns_used INTEGER DEFAULT 0,
+        max_upstream_attempts INTEGER, upstream_attempts_used INTEGER DEFAULT 0,
+        output_tokens_used INTEGER DEFAULT 0)""")
+    conn.commit()
+    conn.close()
+
+
+def migrate_router_db():
+    """Migrate the router database schema.
+    
+    Adds idempotency_key column to quota_reservations if missing.
+    """
+    conn = sqlite3.connect(ROUTER_DB)
+    
+    # Check if idempotency_key column exists
+    cursor = conn.execute("PRAGMA table_info(quota_reservations)")
+    columns = [row[1] for row in cursor.fetchall()]
+    
+    # Check if id is TEXT
+    id_col = [row for row in cursor.fetchall() if row[1] == "id"]
+    id_type = id_col[0][2] if id_col else "TEXT"
+    
+    needs_migration = "idempotency_key" not in columns or id_type == "INTEGER"
+    
+    if needs_migration:
+        # Table rebuild required to add UNIQUE constraint or change id type
+        conn.execute("BEGIN IMMEDIATE")
+        
+        conn.execute("""CREATE TABLE quota_reservations_new (
+            id TEXT PRIMARY KEY, quota_identity TEXT, run_id TEXT,
+            model_id TEXT, estimated_requests INTEGER, estimated_tokens INTEGER,
+            reserved_at TEXT, expires_at TEXT, actual_usage TEXT,
+            accounting_confidence TEXT, status TEXT, idempotency_key TEXT UNIQUE)""")
+        
+        # Copy data - convert INTEGER id to TEXT
+        conn.execute("""INSERT INTO quota_reservations_new 
+            (id, quota_identity, run_id, model_id, estimated_requests, 
+             estimated_tokens, reserved_at, expires_at, actual_usage,
+             accounting_confidence, status, idempotency_key)
+            SELECT CAST(id AS TEXT), quota_identity, run_id, model_id, estimated_requests,
+             estimated_tokens, reserved_at, expires_at, actual_usage,
+             accounting_confidence, status, NULL
+            FROM quota_reservations""")
+        
+        conn.execute("DROP TABLE quota_reservations")
+        conn.execute("ALTER TABLE quota_reservations_new RENAME TO quota_reservations")
+        conn.execute("COMMIT")
+    
+    conn.close()
+
+
+def populate_router_db():
+    """Populate the router DB from the registry and evidence."""
+    init_router_db()
+    conn = sqlite3.connect(ROUTER_DB)
+
+    # Catalog
+    for c in build_catalog():
+        conn.execute(
+            "INSERT OR REPLACE INTO catalog VALUES (?,?,?,?,?,?,?,?,?)",
+            (c.model_id, c.provider, c.credential_identity, c.alias,
+             c.upstream_model_id, c.availability, c.live, c.retired,
+             c.retirement_reason))
+
+    # Capability evidence
+    for e in build_capability_evidence():
+        conn.execute(
+            "INSERT OR REPLACE INTO capability_evidence VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+            (e.model_id, e.capability_group, e.task_class, e.adapter,
+             e.tool_calling, e.coding_score, e.debugging_score,
+             e.architecture_score, e.review_score, e.latency_s,
+             e.token_accounting_confidence, e.evidence_source,
+             e.sample_count, e.evidence_state))
+
+    # Access policy
+    for p in build_access_policies():
+        conn.execute(
+            "INSERT OR REPLACE INTO access_policy VALUES (?,?,?)",
+            (p.model_id, p.policy, p.reserved_quota_identity))
+
+    conn.commit()
+    conn.close()

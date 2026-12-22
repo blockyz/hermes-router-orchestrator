@@ -1,0 +1,696 @@
+"""Quality-Aware Quota Scheduler.
+
+Deterministic, quality-aware model selection with quota constraints,
+token/latency optimization, and classified fallback.
+"""
+import json
+import sqlite3
+import time
+import uuid
+from datetime import datetime, timedelta, timezone
+from dataclasses import dataclass, field
+from typing import Optional
+
+from registry import ROUTER_DB
+
+
+class IdempotencyConflictError(Exception):
+    """Raised when an idempotency key is reused with conflicting reservation identity."""
+    pass
+
+
+def _parse_score(score_str: Optional[str]) -> Optional[float]:
+    """Parse a score string like '7/7' into a float (0.0-1.0).
+
+    Returns None if the score is missing or unparseable.
+    """
+    if not score_str:
+        return None
+    try:
+        parts = score_str.strip().split("/")
+        if len(parts) != 2:
+            return None
+        correct = int(parts[0])
+        total = int(parts[1])
+        if total == 0:
+            return None
+        return correct / total
+    except (ValueError, ZeroDivisionError):
+        return None
+
+
+def _compute_quality_score(coding: Optional[str], debugging: Optional[str],
+                           architecture: Optional[str], review: Optional[str]) -> tuple:
+    """Compute a composite quality score from evidence scores.
+
+    Returns (score, provenance, comparable) where:
+    - score: float or None if no evidence (diagnostic only)
+    - provenance: description of the evidence source
+    - comparable: False — comparability cannot be verified from current metadata
+
+    NOTE: A shared evidence_source string does NOT prove comparability.
+    Evaluation criteria, methodology version, and Task Contract metadata
+    are not stored in the database. Diagnostic scores are preserved for
+    visibility but must not influence candidate ranking.
+    """
+    scores = []
+    labels = []
+    if coding:
+        s = _parse_score(coding)
+        if s is not None:
+            scores.append(s)
+            labels.append("coding")
+    if debugging:
+        s = _parse_score(debugging)
+        if s is not None:
+            scores.append(s)
+            labels.append("debugging")
+    if architecture:
+        s = _parse_score(architecture)
+        if s is not None:
+            scores.append(s)
+            labels.append("architecture")
+    if review:
+        s = _parse_score(review)
+        if s is not None:
+            scores.append(s)
+            labels.append("review")
+
+    if not scores:
+        return None, None, False
+
+    avg = sum(scores) / len(scores)
+    provenance = "avg(%s) from phase1_benchmark [DIAGNOSTIC ONLY]" % "+".join(labels)
+    return avg, provenance, False
+
+# ---------------------------------------------------------------------------
+# Data classes
+# ---------------------------------------------------------------------------
+
+@dataclass
+class TaskContract:
+    capability: str
+    task_class: str
+    required_repository_access: bool = False
+    required_tools: list = field(default_factory=list)
+    side_effect_scope: str = "none"
+    output_kind: str = "text"
+    risk_level: str = "low"
+    context_budget: int = 32768
+    acceptance_criteria: str = ""
+    allowed_execution_adapters: list = field(default_factory=list)
+
+
+@dataclass
+class Candidate:
+    model_id: str
+    provider: str
+    quota_identity: str
+    capability_group: str
+    task_class: str
+    execution_mode: str
+    quality_score: float
+    evidence_state: str
+    lifecycle: str
+    latency_p50_s: Optional[float] = None
+    token_efficiency: Optional[float] = None
+    rpm_limit: Optional[int] = None
+    available: bool = True
+    reserved: bool = False
+    disabled: bool = False
+    policy: str = "NORMAL"
+    rejection_reasons: list = field(default_factory=list)
+    quality_provenance: Optional[str] = None
+    quality_comparable: bool = False
+
+
+@dataclass
+class ScheduleDecision:
+    task_id: str
+    run_id: str
+    task_class: str
+    execution_mode: str
+    candidates: list
+    rejected: list
+    selected_model: Optional[str]
+    provider: Optional[str]
+    quota_identity: Optional[str]
+    capability_evidence: Optional[str]
+    selection_reason: str
+    quota_state: str
+    budget_reservations: dict
+    usage_state: str
+    fallback_eligible: bool
+    decision_timestamp: str
+    shadow_mode: bool = False
+    current_route: Optional[str] = None
+    proposed_route: Optional[str] = None
+    capability_group: Optional[str] = None
+
+
+# ---------------------------------------------------------------------------
+# Scheduler
+# ---------------------------------------------------------------------------
+
+class Scheduler:
+    def __init__(self, db_path: str = ROUTER_DB, shadow_mode: bool = False):
+        self.db_path = db_path
+        self.shadow_mode = shadow_mode
+
+    def schedule(self, contract: TaskContract, run_id: str, task_id: str,
+                 current_route: Optional[str] = None) -> ScheduleDecision:
+        """Run the deterministic scheduling decision.
+
+        Returns a ScheduleDecision with the selected model and all evidence.
+        """
+        now = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+        # Step 1: Discover candidates
+        candidates = self._discover_candidates(contract)
+
+        # Step 2: Filter eligibility
+        eligible = self._filter_eligible(candidates, contract)
+
+        # Step 3: Rank by quality
+        ranked = self._rank_by_quality(eligible, contract)
+
+        # Step 4: Check quota and capacity
+        quota_ok = self._check_quota(ranked, contract)
+
+        # Step 5: Select best
+        selected = quota_ok[0] if quota_ok else None
+
+        # Step 6: Build decision record
+        decision = ScheduleDecision(
+            task_id=task_id,
+            run_id=run_id,
+            task_class=contract.task_class,
+            execution_mode=contract.allowed_execution_adapters[0] if contract.allowed_execution_adapters else "AGENTIC",
+            candidates=[self._candidate_to_dict(c) for c in candidates],
+            rejected=[{"model_id": c.model_id, "reasons": c.rejection_reasons}
+                      for c in candidates if c not in eligible],
+            selected_model=selected.model_id if selected else None,
+            provider=selected.provider if selected else None,
+            quota_identity=selected.quota_identity if selected else None,
+            capability_evidence=selected.evidence_state if selected else None,
+            capability_group=selected.capability_group if selected else None,
+            selection_reason=self._selection_reason(selected, contract, ranked),
+            quota_state="OK" if selected else "NO_ELIGIBLE_MODEL",
+            budget_reservations={},
+            usage_state="UNKNOWN",
+            fallback_eligible=bool(quota_ok),
+            decision_timestamp=now,
+            shadow_mode=self.shadow_mode,
+            current_route=current_route,
+            proposed_route=selected.model_id if selected else None,
+        )
+
+        return decision
+
+    def _discover_candidates(self, contract: TaskContract) -> list:
+        """Discover candidate models from the registry."""
+        conn = sqlite3.connect(self.db_path)
+        rows = conn.execute(
+            "SELECT c.model_id, c.provider, c.credential_identity, "
+            "ce.capability_group, ce.task_class, ce.adapter, "
+            "ce.evidence_state, c.availability, c.live, c.retired, "
+            "ap.policy, ce.coding_score, ce.debugging_score, "
+            "ce.architecture_score, ce.review_score, ce.evidence_source "
+            "FROM catalog c "
+            "LEFT JOIN capability_evidence ce ON c.model_id = ce.model_id "
+            "LEFT JOIN access_policy ap ON c.model_id = ap.model_id "
+            "WHERE ce.task_class = ? OR ce.task_class IS NULL",
+            (contract.task_class,)).fetchall()
+        conn.close()
+
+        candidates = []
+        for row in rows:
+            model_id, provider, credential_identity, cap_group, task_class, \
+                adapter, evidence_state, availability, live, retired, policy, \
+                coding_score, debugging_score, arch_score, review_score, \
+                evidence_source = row
+
+            # Compute quality score from evidence
+            q_score, q_prov, q_comparable = _compute_quality_score(
+                coding_score, debugging_score, arch_score, review_score)
+
+            candidate = Candidate(
+                model_id=model_id,
+                provider=provider,
+                quota_identity=credential_identity or provider,
+                capability_group=cap_group or "UNKNOWN",
+                task_class=task_class or contract.task_class,
+                execution_mode=adapter or "AGENTIC",
+                quality_score=q_score if q_score is not None else 0.0,
+                evidence_state=evidence_state or "UNVERIFIED",
+                lifecycle="active" if (live and not retired) else "retired",
+                reserved=(policy == "RESERVED"),
+                disabled=(policy == "DISABLED"),
+                policy=policy,
+                quality_provenance=q_prov,
+                quality_comparable=q_comparable,
+            )
+            candidates.append(candidate)
+        return candidates
+
+    def _filter_eligible(self, candidates: list, contract: TaskContract) -> list:
+        """Filter candidates by eligibility requirements."""
+        eligible = []
+        for c in candidates:
+            # 1. Not disabled
+            if c.disabled:
+                c.rejection_reasons.append("disabled")
+                continue
+            # 2. Not retired
+            if c.lifecycle != "active":
+                c.rejection_reasons.append("retired")
+                continue
+            # 3. Reserved without explicit authorization
+            if c.reserved:
+                c.rejection_reasons.append("reserved_requires_grant")
+                continue
+            # 4. Quarantined models are blocked
+            if c.policy == "QUARANTINED":
+                c.rejection_reasons.append("quarantined")
+                continue
+            # 4b. NULL/unknown policy fails closed
+            if c.policy is None:
+                c.rejection_reasons.append("unknown_access_policy")
+                continue
+            # 4c. Empty string policy fails closed
+            if c.policy == "":
+                c.rejection_reasons.append("empty_access_policy")
+                continue
+            # 4d. Only established policy values may proceed
+            if c.policy not in ("NORMAL", "RESERVED", "DISABLED", "QUARANTINED"):
+                c.rejection_reasons.append("invalid_access_policy")
+                continue
+            # 5. Execution mode compatibility
+            if contract.allowed_execution_adapters:
+                if c.execution_mode not in contract.allowed_execution_adapters:
+                    c.rejection_reasons.append("incompatible_execution_mode")
+                    continue
+            # 6. Evidence state - only VERIFIED for production eligibility
+            if c.evidence_state != "VERIFIED":
+                c.rejection_reasons.append("insufficient_evidence")
+                continue
+            eligible.append(c)
+        return eligible
+
+    def _rank_by_quality(self, eligible: list, contract: TaskContract) -> list:
+        """Rank eligible candidates by quality.
+
+        Ranking safety gate:
+        - If ALL candidates have verified comparable evidence: rank by quality score
+        - If ANY candidate lacks comparable evidence: fall back to deterministic model_id ordering
+        - Diagnostic scores are preserved for visibility but do not influence ranking
+
+        Ranking priority (when comparable):
+        1. Quality score descending
+        2. Latency ascending
+        3. Model ID alphabetical
+
+        Fallback priority (when incomparable):
+        1. Model ID alphabetical (deterministic, NOT quality)
+        """
+        # Check comparability
+        comparable = [c for c in eligible if c.quality_comparable]
+        all_comparable = len(comparable) == len(eligible) and len(eligible) > 0
+
+        if all_comparable:
+            # Rule 1: All candidates have comparable evidence
+            return sorted(eligible, key=lambda c: (-c.quality_score,
+                                                   c.latency_p50_s if c.latency_p50_s is not None else float('inf'),
+                                                   c.model_id))
+        else:
+            # Rule 2: Incomparable or unknown evidence
+            # Fall back to deterministic model_id ordering (NOT quality-based)
+            return sorted(eligible, key=lambda c: c.model_id)
+
+    def _check_quota(self, ranked: list, contract: TaskContract) -> list:
+        """Check quota and capacity for ranked candidates.
+
+        Implements atomic internal quota reservations.
+        Internal reservations are NOT provider quota deductions.
+        """
+        conn = sqlite3.connect(self.db_path)
+        conn.execute("BEGIN IMMEDIATE")
+        eligible = []
+
+        for candidate in ranked:
+            # Check if there's an active reservation for this quota identity
+            active = conn.execute(
+                "SELECT COUNT(*) FROM quota_reservations "
+                "WHERE quota_identity=? AND status='RESERVED' AND expires_at > ?",
+                (candidate.quota_identity, datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"))
+            ).fetchone()[0]
+
+            # Conservative internal ceiling: 10 concurrent requests per quota identity
+            # This is an operator-defined safety ceiling, not a provider limit.
+            internal_ceiling = 10
+            if active < internal_ceiling:
+                eligible.append(candidate)
+            else:
+                candidate.rejection_reasons.append("capacity_exceeded")
+
+        conn.execute("COMMIT")
+        conn.close()
+        return eligible
+
+    def create_reservation(self, quota_identity: str, run_id: str, model_id: str,
+                           estimated_requests: int = 1, ttl_seconds: int = 300,
+                           idempotency_key: Optional[str] = None) -> dict:
+        """Create an atomic internal quota reservation.
+        
+        This is NOT a provider quota deduction. It is an internal admission control.
+        
+        If idempotency_key is provided:
+        - If a reservation with that key exists, return it (idempotent).
+        - If a reservation with that key exists with conflicting parameters, raise IntegrationError.
+        - Otherwise, create a new reservation with that key.
+        """
+        now = datetime.now(timezone.utc)
+        expires = now + timedelta(seconds=ttl_seconds)
+        reservation_id = str(uuid.uuid4())[:12]
+        
+        conn = sqlite3.connect(self.db_path)
+        conn.execute("BEGIN IMMEDIATE")
+        
+        try:
+            # If idempotency key is provided, check for existing reservation
+            if idempotency_key:
+                existing = conn.execute(
+                    "SELECT id, quota_identity, run_id, model_id, status "
+                    "FROM quota_reservations WHERE idempotency_key=?",
+                    (idempotency_key,)).fetchone()
+                
+                if existing:
+                    existing_id, existing_quota, existing_run, existing_model, existing_status = existing
+                    
+                    # Compare immutable reservation identity
+                    # (quota_identity, run_id, model_id)
+                    if existing_quota != quota_identity or existing_run != run_id or existing_model != model_id:
+                        conn.execute("ROLLBACK")
+                        conn.close()
+                        raise IdempotencyConflictError(
+                            f"Idempotency key conflict: key={idempotency_key}, "
+                            f"existing=({existing_quota}, {existing_run}, {existing_model}), "
+                            f"requested=({quota_identity}, {run_id}, {model_id})"
+                        )
+                    
+                    # Return existing reservation (idempotent)
+                    conn.execute("ROLLBACK")
+                    conn.close()
+                    return {
+                        "reservation_id": existing_id,
+                        "quota_identity": existing_quota,
+                        "run_id": existing_run,
+                        "model_id": existing_model,
+                        "status": existing_status,
+                        "idempotent": True
+                    }
+            
+            # Check capacity
+            active = conn.execute(
+                "SELECT COUNT(*) FROM quota_reservations "
+                "WHERE quota_identity=? AND status='RESERVED' AND expires_at > ?",
+                (quota_identity, now.strftime("%Y-%m-%dT%H:%M:%SZ"))).fetchone()[0]
+            
+            internal_ceiling = 10
+            if active >= internal_ceiling:
+                conn.execute("ROLLBACK")
+                conn.close()
+                raise PermissionError("Capacity exceeded for quota identity: %s" % quota_identity)
+            
+            # Create reservation
+            if idempotency_key:
+                conn.execute(
+                    "INSERT INTO quota_reservations "
+                    "(id, quota_identity, run_id, model_id, estimated_requests, "
+                    "reserved_at, expires_at, actual_usage, accounting_confidence, status, idempotency_key) "
+                    "VALUES (?,?,?,?,?,?,?,?,?,'RESERVED',?)",
+                    (reservation_id, quota_identity, run_id, model_id, estimated_requests,
+                     now.strftime("%Y-%m-%dT%H:%M:%SZ"),
+                     expires.strftime("%Y-%m-%dT%H:%M:%SZ"), None, "UNKNOWN", idempotency_key))
+            else:
+                conn.execute(
+                    "INSERT INTO quota_reservations "
+                    "(id, quota_identity, run_id, model_id, estimated_requests, "
+                    "reserved_at, expires_at, actual_usage, accounting_confidence, status) "
+                    "VALUES (?,?,?,?,?,?,?,?,?,'RESERVED')",
+                    (reservation_id, quota_identity, run_id, model_id, estimated_requests,
+                     now.strftime("%Y-%m-%dT%H:%M:%SZ"),
+                     expires.strftime("%Y-%m-%dT%H:%M:%SZ"), None, "UNKNOWN"))
+            
+            conn.execute("COMMIT")
+            conn.close()
+            
+            return {"reservation_id": reservation_id, "quota_identity": quota_identity,
+                    "run_id": run_id, "model_id": model_id, "status": "RESERVED",
+                    "idempotent": False}
+        except PermissionError:
+            raise
+        except Exception:
+            try:
+                conn.execute("ROLLBACK")
+            except Exception:
+                pass
+            try:
+                conn.close()
+            except Exception:
+                pass
+            raise
+    
+    def get_reservation_by_idempotency_key(self, idempotency_key: str) -> Optional[dict]:
+        """Retrieve a reservation by its idempotency key.
+        
+        Returns the reservation dict if found, None otherwise.
+        """
+        conn = sqlite3.connect(self.db_path)
+        row = conn.execute(
+            "SELECT id, quota_identity, run_id, model_id, status "
+            "FROM quota_reservations WHERE idempotency_key=?",
+            (idempotency_key,)).fetchone()
+        conn.close()
+        
+        if row:
+            return {
+                "reservation_id": row[0],
+                "quota_identity": row[1],
+                "run_id": row[2],
+                "model_id": row[3],
+                "status": row[4]
+            }
+        return None
+
+    def consume_reservation(self, reservation_id: str) -> dict:
+        """Mark a reservation as consumed.
+        
+        Returns CONSUMED if the reservation existed and was in a valid state.
+        Returns None if the reservation did not exist.
+        Raises ValueError if the reservation is in an invalid state for consumption.
+        """
+        conn = sqlite3.connect(self.db_path)
+        conn.execute("BEGIN IMMEDIATE")
+        
+        # Check current state
+        row = conn.execute("SELECT status FROM quota_reservations WHERE id=?", (reservation_id,)).fetchone()
+        
+        if row is None:
+            conn.execute("ROLLBACK")
+            conn.close()
+            return None  # Non-existent reservation
+        
+        if row[0] not in ("RESERVED", "UNKNOWN_OUTCOME"):
+            conn.execute("ROLLBACK")
+            conn.close()
+            raise ValueError(f"Cannot consume reservation in state: {row[0]}")
+        
+        conn.execute("UPDATE quota_reservations SET status='CONSUMED' WHERE id=?", (reservation_id,))
+        conn.execute("COMMIT")
+        conn.close()
+        return {"reservation_id": reservation_id, "status": "CONSUMED"}
+
+    def release_reservation(self, reservation_id: str) -> dict:
+        """Release a reservation (request not started or rejected).
+        
+        Returns RELEASED if the reservation existed and was in a valid state.
+        Returns None if the reservation did not exist.
+        Raises ValueError if the reservation is in an invalid state for release.
+        """
+        conn = sqlite3.connect(self.db_path)
+        conn.execute("BEGIN IMMEDIATE")
+        
+        # Check current state
+        row = conn.execute("SELECT status FROM quota_reservations WHERE id=?", (reservation_id,)).fetchone()
+        
+        if row is None:
+            conn.execute("ROLLBACK")
+            conn.close()
+            return None  # Non-existent reservation
+        
+        if row[0] not in ("RESERVED", "UNKNOWN_OUTCOME"):
+            conn.execute("ROLLBACK")
+            conn.close()
+            raise ValueError(f"Cannot release reservation in state: {row[0]}")
+        
+        conn.execute("UPDATE quota_reservations SET status='RELEASED' WHERE id=?", (reservation_id,))
+        conn.execute("COMMIT")
+        conn.close()
+        return {"reservation_id": reservation_id, "status": "RELEASED"}
+
+    def mark_unknown_outcome(self, reservation_id: str) -> dict:
+        """Mark a reservation with ambiguous outcome (timeout, network failure)."""
+        conn = sqlite3.connect(self.db_path)
+        conn.execute("BEGIN IMMEDIATE")
+        conn.execute("UPDATE quota_reservations SET status='UNKNOWN_OUTCOME' WHERE id=?", (reservation_id,))
+        conn.execute("COMMIT")
+        conn.close()
+        return {"reservation_id": reservation_id, "status": "UNKNOWN_OUTCOME"}
+
+    def reconcile_unknown_outcome(self, reservation_id: str, final_status: str) -> dict:
+        """Reconcile an UNKNOWN_OUTCOME reservation to CONSUMED or RELEASED.
+        
+        Requires authoritative evidence for the final status.
+        Returns the reconciliation result if successful.
+        Returns None if the reservation does not exist.
+        Raises ValueError if the reservation is not in UNKNOWN_OUTCOME state.
+        Raises ValueError if final_status is not CONSUMED or RELEASED.
+        """
+        if final_status not in ("CONSUMED", "RELEASED"):
+            raise ValueError(f"Invalid final_status: {final_status}. Must be CONSUMED or RELEASED.")
+        
+        conn = sqlite3.connect(self.db_path)
+        conn.execute("BEGIN IMMEDIATE")
+        
+        # Check current state
+        row = conn.execute("SELECT status FROM quota_reservations WHERE id=?", (reservation_id,)).fetchone()
+        
+        if row is None:
+            conn.execute("ROLLBACK")
+            conn.close()
+            return None  # Non-existent reservation
+        
+        if row[0] != "UNKNOWN_OUTCOME":
+            conn.execute("ROLLBACK")
+            conn.close()
+            raise ValueError(f"Cannot reconcile reservation in state: {row[0]}")
+        
+        conn.execute("UPDATE quota_reservations SET status=? WHERE id=?", (final_status, reservation_id))
+        conn.execute("COMMIT")
+        conn.close()
+        return {"reservation_id": reservation_id, "status": final_status, "reconciled": True}
+
+    def _candidate_to_dict(self, c: Candidate) -> dict:
+        return {
+            "model_id": c.model_id,
+            "provider": c.provider,
+            "quota_identity": c.quota_identity,
+            "capability_group": c.capability_group,
+            "task_class": c.task_class,
+            "execution_mode": c.execution_mode,
+            "quality_score": c.quality_score,
+            "quality_provenance": c.quality_provenance,
+            "quality_comparable": c.quality_comparable,
+            "evidence_state": c.evidence_state,
+            "lifecycle": c.lifecycle,
+            "latency_p50_s": c.latency_p50_s,
+            "token_efficiency": c.token_efficiency,
+            "rpm_limit": c.rpm_limit,
+            "available": c.available,
+            "reserved": c.reserved,
+            "disabled": c.disabled,
+            "rejection_reasons": c.rejection_reasons,
+        }
+
+    def _selection_reason(self, selected: Optional[Candidate], contract: TaskContract,
+                          ranked: Optional[list] = None) -> str:
+        if not selected:
+            return "No eligible model found"
+
+        # Determine quality comparability
+        if ranked is None:
+            ranked = []
+        comparable_candidates = [c for c in ranked if c.quality_comparable]
+        all_comparable = len(comparable_candidates) == len(ranked) and len(ranked) > 0
+
+        if not all_comparable:
+            # Rule B: Insufficient comparable quality evidence
+            if len(comparable_candidates) == 0:
+                return ("INSUFFICIENT_COMPARABLE_QUALITY_EVIDENCE: %s selected via deterministic "
+                        "tie-break (model_id alphabetical). No quality evidence available for any candidate."
+                        % selected.model_id)
+            else:
+                return ("INSUFFICIENT_COMPARABLE_QUALITY_EVIDENCE: %s selected via deterministic "
+                        "tie-break (model_id alphabetical). Only %d of %d candidates have comparable quality evidence."
+                        % (selected.model_id, len(comparable_candidates), len(ranked)))
+
+        # Rule A or C: All candidates have comparable evidence
+        scores = set(round(c.quality_score, 10) for c in comparable_candidates)
+        if len(scores) == 1:
+            # Genuine quality tie
+            return ("QUALITY_TIE: %s selected via deterministic tie-break (model_id alphabetical). "
+                    "All candidates have comparable quality evidence with equal score %.2f. Provenance: %s"
+                    % (selected.model_id, selected.quality_score, selected.quality_provenance))
+        else:
+            # Comparable unequal scores
+            return ("QUALITY_RANKED: %s selected as highest-quality candidate (score %.2f). "
+                    "Provenance: %s"
+                    % (selected.model_id, selected.quality_score, selected.quality_provenance))
+
+
+# ---------------------------------------------------------------------------
+# Fallback Policy
+# ---------------------------------------------------------------------------
+
+FAILURE_CATEGORIES = {
+    "policy_rejection": {"fallback": False, "cooldown": False, "credential_unhealthy": False},
+    "model_unavailable": {"fallback": True, "cooldown": True, "credential_unhealthy": False},
+    "quota_exhausted": {"fallback": True, "cooldown": True, "credential_unhealthy": False},
+    "rpm_rate_limit": {"fallback": True, "cooldown": False, "credential_unhealthy": False},
+    "concurrency_saturation": {"fallback": True, "cooldown": False, "credential_unhealthy": False},
+    "auth_credential_failure": {"fallback": False, "cooldown": False, "credential_unhealthy": True},
+    "network_failure": {"fallback": True, "cooldown": False, "credential_unhealthy": False},
+    "upstream_timeout": {"fallback": True, "cooldown": False, "credential_unhealthy": False},
+    "provider_server_error": {"fallback": True, "cooldown": True, "credential_unhealthy": False},
+    "empty_malformed_output": {"fallback": True, "cooldown": False, "credential_unhealthy": False},
+    "output_truncation": {"fallback": False, "cooldown": False, "credential_unhealthy": False},
+    "contract_incompatibility": {"fallback": False, "cooldown": False, "credential_unhealthy": False},
+    "quality_validation_failure": {"fallback": True, "cooldown": False, "credential_unhealthy": False},
+}
+
+
+def classify_failure(error_type: str, status_code: Optional[int] = None) -> str:
+    """Classify a failure into a category.
+    
+    NOTE: status_code may be None for errors that occur before HTTP dispatch
+    (e.g., connection reset, timeout). String-based classification for timeout
+    and network errors is checked before numeric status_code comparisons.
+    """
+    # String-based classification first (works with status_code=None)
+    if "timeout" in str(error_type).lower():
+        return "upstream_timeout"
+    if "network" in str(error_type).lower() or "connection" in str(error_type).lower():
+        return "network_failure"
+    if "empty" in str(error_type).lower() or "malformed" in str(error_type).lower():
+        return "empty_malformed_output"
+    
+    # Status-code-based classification (requires status_code not None)
+    if status_code is not None:
+        if status_code == 401 or status_code == 403:
+            return "auth_credential_failure"
+        if status_code == 402:
+            return "quota_exhausted"
+        if status_code == 429:
+            return "rpm_rate_limit"
+        if status_code == 400:
+            return "contract_incompatibility"
+        if status_code >= 500:
+            return "provider_server_error"
+    
+    return "model_unavailable"
+
+
+def get_fallback_policy(failure_category: str) -> dict:
+    """Get the fallback policy for a failure category."""
+    return FAILURE_CATEGORIES.get(failure_category, FAILURE_CATEGORIES["model_unavailable"])

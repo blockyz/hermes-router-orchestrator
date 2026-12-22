@@ -1,0 +1,27 @@
+TLC2 Version 2026.12.16.022133 (rev: 7c00e6c)
+Warning: Please run the Java VM, which executes TLC with a throughput optimized garbage collector, by passing the "-XX:+UseParallelGC" property.
+(Use the -nowarning option to disable this warning.)
+Running breadth-first search Model-Checking with fp 19 and seed -6130538124839774682 with 1 worker on 4 cores with 3042MB heap and 64MB offheap memory [pid: 10004] (Windows 11 10.0 amd64, Eclipse Adoptium 21.0.13.1 64bit, MSBDiskFPSet, DiskStateQueue).
+Parsing file E:\hermes\router\formal\contract_preserving_fallback.tla
+Parsing file C:\Users\parsayz\AppData\Local\Temp\tlc-17757404399210090838\_TLCTrace.tla (jar:file:/E:/tools/tlaplus/tla2tools.jar!/tla2sany/StandardModules/_TLCTrace.tla)
+Parsing file C:\Users\parsayz\AppData\Local\Temp\tlc-17757404399210090838\TLC.tla (jar:file:/E:/tools/tlaplus/tla2tools.jar!/tla2sany/StandardModules/TLC.tla)
+Parsing file C:\Users\parsayz\AppData\Local\Temp\tlc-17757404399210090838\TLCExt.tla (jar:file:/E:/tools/tlaplus/tla2tools.jar!/tla2sany/StandardModules/TLCExt.tla)
+Parsing file C:\Users\parsayz\AppData\Local\Temp\tlc-17757404399210090838\Sequences.tla (jar:file:/E:/tools/tlaplus/tla2tools.jar!/tla2sany/StandardModules/Sequences.tla)
+Parsing file C:\Users\parsayz\AppData\Local\Temp\tlc-17757404399210090838\Naturals.tla (jar:file:/E:/tools/tlaplus/tla2tools.jar!/tla2sany/StandardModules/Naturals.tla)
+Parsing file C:\Users\parsayz\AppData\Local\Temp\tlc-17757404399210090838\FiniteSets.tla (jar:file:/E:/tools/tlaplus/tla2tools.jar!/tla2sany/StandardModules/FiniteSets.tla)
+Parsing file C:\Users\parsayz\AppData\Local\Temp\tlc-17757404399210090838\Integers.tla (jar:file:/E:/tools/tlaplus/tla2tools.jar!/tla2sany/StandardModules/Integers.tla)
+Semantic processing of module Naturals
+Semantic processing of module Sequences
+Semantic processing of module FiniteSets
+Semantic processing of module TLC
+Semantic processing of module Integers
+Semantic processing of module TLCExt
+Semantic processing of module _TLCTrace
+Semantic processing of module contract_preserving_fallback
+Linting of module TLCExt
+Linting of module _TLCTrace
+Linting of module contract_preserving_fallback
+Starting... (2026-12-21 08:42:21)
+Error: The invariant ContractImmutable specified in the configuration file
+is not defined in the specification.
+Finished in 02s at (2026-12-21 08:42:21)

@@ -1,0 +1,41 @@
+STDOUT:
+TLC2 Version 2026.12.16.022133 (rev: 7c00e6c)
+Warning: Please run the Java VM, which executes TLC with a throughput optimized garbage collector, by passing the "-XX:+UseParallelGC" property.
+(Use the -nowarning option to disable this warning.)
+Running breadth-first search Model-Checking with fp 59 and seed -2087268180619136615 with 1 worker on 4 cores with 3042MB heap and 64MB offheap memory [pid: 18252] (Windows 11 10.0 amd64, Eclipse Adoptium 21.0.13.1 64bit, MSBDiskFPSet, DiskStateQueue).
+Parsing file E:\hermes\router\formal\contract_preserving_fallback.tla
+Parsing file C:\Users\parsayz\AppData\Local\Temp\tlc-2981990677046706046\Naturals.tla (jar:file:/E:/tools/tlaplus/tla2tools.jar!/tla2sany/StandardModules/Naturals.tla)
+Parsing file C:\Users\parsayz\AppData\Local\Temp\tlc-2981990677046706046\Sequences.tla (jar:file:/E:/tools/tlaplus/tla2tools.jar!/tla2sany/StandardModules/Sequences.tla)
+Parsing file C:\Users\parsayz\AppData\Local\Temp\tlc-2981990677046706046\FiniteSets.tla (jar:file:/E:/tools/tlaplus/tla2tools.jar!/tla2sany/StandardModules/FiniteSets.tla)
+Parsing file C:\Users\parsayz\AppData\Local\Temp\tlc-2981990677046706046\_TLCTrace.tla (jar:file:/E:/tools/tlaplus/tla2tools.jar!/tla2sany/StandardModules/_TLCTrace.tla)
+Parsing file C:\Users\parsayz\AppData\Local\Temp\tlc-2981990677046706046\TLC.tla (jar:file:/E:/tools/tlaplus/tla2tools.jar!/tla2sany/StandardModules/TLC.tla)
+Parsing file C:\Users\parsayz\AppData\Local\Temp\tlc-2981990677046706046\TLCExt.tla (jar:file:/E:/tools/tlaplus/tla2tools.jar!/tla2sany/StandardModules/TLCExt.tla)
+Parsing file C:\Users\parsayz\AppData\Local\Temp\tlc-2981990677046706046\Integers.tla (jar:file:/E:/tools/tlaplus/tla2tools.jar!/tla2sany/StandardModules/Integers.tla)
+Semantic processing of module Naturals
+Semantic processing of module Sequences
+Semantic processing of module FiniteSets
+Semantic processing of module TLC
+Semantic processing of module Integers
+Semantic processing of module TLCExt
+Semantic processing of module _TLCTrace
+Semantic processing of module contract_preserving_fallback
+Linting of module TLCExt
+Linting of module _TLCTrace
+Linting of module contract_preserving_fallback
+Starting... (2026-12-21 10:37:17)
+Computing initial states...
+Finished computing initial states: 1 distinct state generated at 2026-12-21 10:37:18.
+Model checking completed. No error has been found.
+  Estimates of the probability that TLC did not check all reachable states
+  because two distinct states had the same fingerprint:
+  calculated (optimistic):  val = 2.8E-16
+189 states generated, 33 distinct states found, 0 states left on queue.
+The depth of the complete state graph search is 9.
+The average outdegree of the complete state graph is 1 (minimum is 0, the maximum 3 and the 95th percentile is 3).
+Finished in 01s at (2026-12-21 10:37:18)
+
+
+STDERR:
+
+
+EXIT_CODE:0

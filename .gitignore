@@ -1,0 +1,34 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+*.pyo
+.pytest_cache/
+
+# Backup - preserve locally but don't commit sensitive/bulky contents
+.backup/test-runs/**
+.backup/legacy-*/**
+.backup/databases/**
+.backup/config-snapshots/**
+.backup/previous-*/**
+.backup/source-candidates/**
+
+# Runtime data
+data/runtime/**
+*.db
+*.db-wal
+*.db-shm
+
+# Shadow Logs
+*.json
+
+# Secrets
+.env
+.env.*
+*.key
+*.token
+
+# Build
+build/
+dist/
+*.egg-info/

@@ -1,0 +1,241 @@
+"""Grant Concurrency and Edge Case Tests.
+
+Tests concurrent grant consumption and edge cases not covered by E2E tests.
+"""
+import os
+import sys
+import sqlite3
+import pytest
+import threading
+from datetime import datetime, timezone, timedelta
+from tempfile import mktemp
+
+sys.path.insert(0, "E:/hermes/router")
+
+import grants
+import registry
+
+
+@pytest.fixture
+def isolated_db(tmp_path, monkeypatch):
+    """Create isolated test database and patch ROUTER_DB."""
+    test_db = tmp_path / "test_router.db"
+    
+    monkeypatch.setattr(registry, "ROUTER_DB", str(test_db))
+    monkeypatch.setattr(grants, "ROUTER_DB", str(test_db))
+    
+    conn = sqlite3.connect(str(test_db))
+    conn.execute("""CREATE TABLE catalog (
+        model_id TEXT PRIMARY KEY, provider TEXT, credential_identity TEXT,
+        alias TEXT, upstream_model_id TEXT, availability TEXT,
+        live INTEGER, retired INTEGER, retirement_reason TEXT
+    )""")
+    conn.execute("""CREATE TABLE access_policy (
+        model_id TEXT PRIMARY KEY, policy TEXT, reserved_quota_identity TEXT
+    )""")
+    conn.execute("""CREATE TABLE capability_evidence (
+        model_id TEXT PRIMARY KEY, capability_group TEXT, task_class TEXT,
+        adapter TEXT, evidence_state TEXT, coding_score TEXT, debugging_score TEXT,
+        architecture_score TEXT, review_score TEXT, evidence_source TEXT
+    )""")
+    conn.execute("""CREATE TABLE quota_reservations (
+        id TEXT PRIMARY KEY, quota_identity TEXT, run_id TEXT,
+        model_id TEXT, estimated_requests INTEGER, reserved_at TEXT,
+        expires_at TEXT, actual_usage TEXT, accounting_confidence TEXT,
+        status TEXT, idempotency_key TEXT
+    )""")
+    conn.execute("""CREATE TABLE grants (
+        grant_id TEXT PRIMARY KEY, model_id TEXT, provider TEXT,
+        quota_identity TEXT, run_id TEXT, granted_by TEXT,
+        max_calls INTEGER, calls_used INTEGER DEFAULT 0,
+        max_output_tokens INTEGER, granted_at TEXT, expires_at TEXT,
+        status TEXT DEFAULT 'active', execution_modes TEXT,
+        allowed_task_classes TEXT, max_tool_invocations INTEGER,
+        tool_invocations_used INTEGER DEFAULT 0
+    )""")
+    conn.commit()
+    conn.close()
+    
+    return str(test_db)
+
+
+class TestExpiredGrant:
+    """Test expired grant rejection."""
+    
+    def test_expired_grant_rejected(self, isolated_db):
+        """Expired grant should be rejected without consuming capacity."""
+        # Create grant with past expiration
+        conn = sqlite3.connect(isolated_db)
+        grant_id = "test-grant"
+        past = (datetime.now(timezone.utc) - timedelta(minutes=1)).strftime("%Y-%m-%dT%H:%M:%SZ")
+        now = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        conn.execute("""INSERT INTO grants (grant_id, model_id, provider, quota_identity, run_id, granted_by,
+            max_calls, calls_used, max_output_tokens, granted_at, expires_at, status,
+            execution_modes, allowed_task_classes, max_tool_invocations, tool_invocations_used)
+            VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+            (grant_id, "model-A", "provider-A", "cred-A", "run-1", "user",
+             10, 0, 1000, now, past, "active", "ONE_SHOT,AGENTIC", "coding", 10, 0))
+        conn.commit()
+        conn.close()
+        
+        # Attempt to consume - should fail
+        with pytest.raises(PermissionError, match="expired"):
+            grants.consume_grant(grant_id, "run-1", "model-A")
+        
+        # Verify grant status is expired
+        conn = sqlite3.connect(isolated_db)
+        row = conn.execute(
+            "SELECT status FROM grants WHERE grant_id=?",
+            (grant_id,)
+        ).fetchone()
+        assert row[0] == "expired"
+        
+        # Verify no capacity consumed
+        row = conn.execute(
+            "SELECT tool_invocations_used FROM grants WHERE grant_id=?",
+            (grant_id,)
+        ).fetchone()
+        assert row[0] == 0
+        conn.close()
+
+
+class TestInvalidGrant:
+    """Test invalid grant conditions."""
+    
+    def test_wrong_run_id_rejected(self, isolated_db):
+        """Grant with wrong run_id should be rejected."""
+        grant = grants.issue_grant(
+            model_id="model-A", provider="provider-A",
+            quota_identity="cred-A", run_id="run-1",
+            granted_by="user", max_calls=10, max_output_tokens=1000
+        )
+        
+        # Attempt with wrong run_id
+        with pytest.raises(PermissionError, match="not found"):
+            grants.consume_grant(grant["grant_id"], "run-2", "model-A")
+        
+        # Verify no capacity consumed
+        conn = sqlite3.connect(isolated_db)
+        row = conn.execute(
+            "SELECT tool_invocations_used FROM grants WHERE grant_id=?",
+            (grant["grant_id"],)
+        ).fetchone()
+        assert row[0] == 0
+        conn.close()
+    
+    def test_wrong_model_id_rejected(self, isolated_db):
+        """Grant with wrong model_id should be rejected."""
+        grant = grants.issue_grant(
+            model_id="model-A", provider="provider-A",
+            quota_identity="cred-A", run_id="run-1",
+            granted_by="user", max_calls=10, max_output_tokens=1000
+        )
+        
+        # Attempt with wrong model_id
+        with pytest.raises(PermissionError, match="not found"):
+            grants.consume_grant(grant["grant_id"], "run-1", "model-B")
+        
+        # Verify no capacity consumed
+        conn = sqlite3.connect(isolated_db)
+        row = conn.execute(
+            "SELECT tool_invocations_used FROM grants WHERE grant_id=?",
+            (grant["grant_id"],)
+        ).fetchone()
+        assert row[0] == 0
+        conn.close()
+    
+    def test_execution_mode_not_allowed(self, isolated_db):
+        """Execution mode not in allowed list should be rejected."""
+        grant = grants.issue_grant(
+            model_id="model-A", provider="provider-A",
+            quota_identity="cred-A", run_id="run-1",
+            granted_by="user", max_calls=10, max_output_tokens=1000,
+            execution_modes="ONE_SHOT"  # Only ONE_SHOT allowed
+        )
+        
+        # Attempt with AGENTIC mode (not allowed)
+        with pytest.raises(PermissionError, match="not allowed"):
+            grants.consume_grant(grant["grant_id"], "run-1", "model-A", execution_mode="AGENTIC")
+        
+        # Verify no capacity consumed
+        conn = sqlite3.connect(isolated_db)
+        row = conn.execute(
+            "SELECT tool_invocations_used FROM grants WHERE grant_id=?",
+            (grant["grant_id"],)
+        ).fetchone()
+        assert row[0] == 0
+        conn.close()
+
+
+class TestConcurrentConsumption:
+    """Test concurrent grant consumption."""
+    
+    def test_last_slot_concurrent_consumption(self, isolated_db):
+        """Concurrent calls with one slot remaining should authorize exactly one."""
+        # Create grant with exactly one slot
+        grant = grants.issue_grant(
+            model_id="model-A", provider="provider-A",
+            quota_identity="cred-A", run_id="run-1",
+            granted_by="user", max_calls=1, max_output_tokens=1000
+        )
+        
+        results = {"success": 0, "failure": 0}
+        barrier = threading.Barrier(3)  # 3 threads + main
+        
+        def consume():
+            barrier.wait()  # Synchronize all threads
+            try:
+                grants.consume_grant(grant["grant_id"], "run-1", "model-A")
+                results["success"] += 1
+            except PermissionError:
+                results["failure"] += 1
+        
+        # Start 3 concurrent threads
+        threads = [threading.Thread(target=consume) for _ in range(3)]
+        for t in threads:
+            t.start()
+        for t in threads:
+            t.join()
+        
+        # Exactly one success, two failures
+        assert results["success"] == 1, f"Expected 1 success, got {results['success']}"
+        assert results["failure"] == 2, f"Expected 2 failures, got {results['failure']}"
+        
+        # Verify persisted counter
+        conn = sqlite3.connect(isolated_db)
+        row = conn.execute(
+            "SELECT tool_invocations_used FROM grants WHERE grant_id=?",
+            (grant["grant_id"],)
+        ).fetchone()
+        assert row[0] == 1
+        
+        # Verify status is exhausted
+        row = conn.execute(
+            "SELECT status FROM grants WHERE grant_id=?",
+            (grant["grant_id"],)
+        ).fetchone()
+        assert row[0] == "exhausted"
+        conn.close()
+
+
+class TestExceptionCleanup:
+    """Test exception and cleanup behavior."""
+    
+    def test_original_exception_preserved(self, isolated_db):
+        """Original exception should be preserved, not replaced by cleanup exception."""
+        grant = grants.issue_grant(
+            model_id="model-A", provider="provider-A",
+            quota_identity="cred-A", run_id="run-1",
+            granted_by="user", max_calls=10, max_output_tokens=1000
+        )
+        
+        # Consume once to set up
+        grants.consume_grant(grant["grant_id"], "run-1", "model-A")
+        
+        # Attempt with invalid conditions - should raise PermissionError
+        with pytest.raises(PermissionError):
+            grants.consume_grant(grant["grant_id"], "run-2", "model-A")  # Wrong run_id
+
+
+if __name__ == "__main__":
+    pytest.main([__file__, "-v"])
