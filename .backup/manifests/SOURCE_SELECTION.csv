@@ -1,7 +1,7 @@
-relative_path,selected_source_path,source_sha256,selected_file_sha256,source_provenance,conflict_status,selection_reason,directly_verified
-router/grants.py,E:\hermes\router\grants.py,VERIFIED,VERIFIED,product-source,none,canonical-product-source,YES
-router/registry.py,E:\hermes\router\registry.py,VERIFIED,VERIFIED,product-source,none,canonical-product-source,YES
-router/scheduler.py,E:\hermes\router\scheduler.py,VERIFIED,VERIFIED,product-source,none,canonical-product-source,YES
-router/hooks/pre_tool_call_enforce.py,E:\hermes\router\hooks\pre_tool_call_enforce.py,VERIFIED,VERIFIED,product-source,none,canonical-product-source,YES
-orchestrator/dag.py,E:\hermes\orchestrator\dag.py,VERIFIED,VERIFIED,product-source,none,canonical-product-source,YES
-orchestrator/lifecycle.py,E:\hermes\orchestrator\lifecycle.py,VERIFIED,VERIFIED,product-source,none,canonical-product-source,YES
+relative_path,selected_source_path,source_sha256,canonical_sha256,source_provenance,conflict_status,selection_reason,directly_verified
+router/grants.py,.backup/legacy-snapshots/E-hermes-router-20261223/grants.py,01d672438e484967f038f61fe723f1c34e1cc407fd84737fb345635e8b2ec81a,01d672438e484967f038f61fe723f1c34e1cc407fd84737fb345635e8b2ec81a,legacy-backup,none,canonical-product-source,YES
+router/registry.py,.backup/legacy-snapshots/E-hermes-router-20261223/registry.py,4cfb4677bae2ac5eaa773e4d506248dd13f9572f67a588b5744d3105a5b88275,4cfb4677bae2ac5eaa773e4d506248dd13f9572f67a588b5744d3105a5b88275,legacy-backup,none,canonical-product-source,YES
+router/scheduler.py,.backup/legacy-snapshots/E-hermes-router-20261223/scheduler.py,7969b6e36e6e1bda520b9061591101fc4f9f5b8a1501b8e9b3127d81ed82a030,7969b6e36e6e1bda520b9061591101fc4f9f5b8a1501b8e9b3127d81ed82a030,legacy-backup,none,canonical-product-source,YES
+router/hooks/pre_tool_call_enforce.py,.backup/legacy-snapshots/E-hermes-router-20261223/hooks/pre_tool_call_enforce.py,700d09af48ef1c893354809049e579c3aeb7e86b77e94580c4fc98e018bb6163,99eb89bd5f33dd346b010faee1cebe043abe216ec9c360a36de04baece5fad4e,legacy-backup,none,canonical-product-source,YES
+orchestrator/dag.py,.backup/legacy-snapshots/E-hermes-orchestrator-20261223/dag.py,7a2951cf06981dfe26fbb07ed0b1444df949a819affb3f7fd731b0a4b99bcccd,9f65f76712eaf4c19e0192f43e734254a0d49067bce2c9818635f0a9a08ab82e,legacy-backup,none,canonical-product-source,YES
+orchestrator/lifecycle.py,.backup/legacy-snapshots/E-hermes-orchestrator-20261223/lifecycle.py,c1255868f00d400b4afd0e4ffb22cfd1095c2694b71c27edf6d8cefd01054fb4,c1255868f00d400b4afd0e4ffb22cfd1095c2694b71c27edf6d8cefd01054fb4,legacy-backup,none,canonical-product-source,YES

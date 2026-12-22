@@ -9,10 +9,10 @@ fail_closed: if this script fails, the tool call is blocked.
 import sys, json, os, sqlite3
 from datetime import datetime, timezone
 
-ROUTER_DB = os.environ.get('HERMES_ROUTER_DB', "E:/hermes/router/data/router.db")
-HERMES_CONFIG = os.environ.get('HERMES_CONFIG', "E:/hermes/config.yaml")
-sys.path.insert(0, "E:/hermes/router")
-sys.path.insert(0, "E:/hermes")
+ROUTER_DB = os.environ.get('HERMES_ROUTER_DB', str(Path(__file__).resolve().parent.parent.parent / 'data' / 'runtime' / 'router.db'))
+HERMES_CONFIG = os.environ.get('HERMES_CONFIG')
+# sys.path: canonical workspace root already on path
+# sys.path: canonical workspace root already on path
 
 from grants import consume_grant
 
@@ -220,7 +220,7 @@ def _shadow_observe(tool_name, tool_input, session_id):
     import json, os, time
     from datetime import datetime, timezone
     
-    shadow_log_path = "E:/hermes/router/data/shadow_log.json"
+    shadow_log_path = os.environ.get('HERMES_SHADOW_LOG', str(Path(__file__).resolve().parent.parent.parent / 'data' / 'runtime' / 'shadow_log.json'))
     
     try:
         # Build Task Contract from actual tool input
@@ -256,7 +256,7 @@ def _run_shadow(task_id, run_id, option, goal, context, exec_mode, shadow_log_pa
     try:
         from scheduler import Scheduler, TaskContract
         
-        db_path = "E:/hermes/router/data/router.db"
+        db_path = ROUTER_DB
         scheduler = Scheduler(db_path)
         
         # Infer capability from option (simple mapping for Shadow)

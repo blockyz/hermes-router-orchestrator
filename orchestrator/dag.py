@@ -89,7 +89,7 @@ def _detect_cycle(tasks: List[TaskContract]) -> List[str]:
 
 
 # Artifact root for canonical identity
-ARTIFACT_ROOT = "E:/hermes/orchestrator"
+ARTIFACT_ROOT = str(Path(__file__).resolve().parent.parent)
 
 
 def _is_within_root(path_segments: List[str], root_segments: List[str]) -> bool:

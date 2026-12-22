@@ -14,13 +14,9 @@ __pycache__/
 .backup/source-candidates/**
 
 # Runtime data
-data/runtime/**
-*.db
+data/runtime/
 *.db-wal
 *.db-shm
-
-# Shadow Logs
-*.json
 
 # Secrets
 .env

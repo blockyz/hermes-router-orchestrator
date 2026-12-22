@@ -1,0 +1,68 @@
+{
+  "timestamp": "2026-12-21T10:37:14.133076",
+  "description": "Final Phase 3 TLC run manifest with semantic corrections",
+  "java_path": "E:\\tools\\temurin-21\\bin\\java.exe",
+  "jar_path": "E:\\tools\\tlaplus\\tla2tools.jar",
+  "runs": [
+    {
+      "model": "routing_eligibility",
+      "tla_sha256": "ff1aaea855735b5bd7b22d3d9ee64786c7508d4c2ebcff7b6d5a9485ddf23936",
+      "cfg_sha256": "4396620939682b2f7a7e4e6f1425222d459b7fef494df8c664bec164a61b2b0a",
+      "jar_sha256": "b6cd3c359d6b9f5ee8af6699fb8e0e87606cbbff644954fbe79fd8f4b68da6f7",
+      "command": "E:\\tools\\temurin-21\\bin\\java.exe -jar E:\\tools\\tlaplus\\tla2tools.jar -config E:\\hermes\\router\\formal\\routing_eligibility.cfg E:\\hermes\\router\\formal\\routing_eligibility.tla",
+      "exit_code": 0,
+      "output_path": "E:\\hermes\\router\\formal\\results\\routing_eligibility_output.txt",
+      "output_sha256": "a6199daecf85fe868bf025e520156e39b3731bc81f5b91ae303046d918975d66",
+      "states_generated": 823,
+      "distinct_states": 168,
+      "depth": 0,
+      "invariant_checked": "SelectedModelEligible",
+      "result": "PASS"
+    },
+    {
+      "model": "contract_preserving_fallback",
+      "tla_sha256": "c0c3d9ae3f1701ab2ec7c18d935f4c34224a03d17b3c623b58383ae3c98925f7",
+      "cfg_sha256": "f5235ac3e827daec39d218c46f9a4f7e3d784e9b6505905ac248073020ee45f1",
+      "jar_sha256": "b6cd3c359d6b9f5ee8af6699fb8e0e87606cbbff644954fbe79fd8f4b68da6f7",
+      "command": "E:\\tools\\temurin-21\\bin\\java.exe -jar E:\\tools\\tlaplus\\tla2tools.jar -config E:\\hermes\\router\\formal\\contract_preserving_fallback.cfg E:\\hermes\\router\\formal\\contract_preserving_fallback.tla",
+      "exit_code": 0,
+      "output_path": "E:\\hermes\\router\\formal\\results\\contract_preserving_fallback_output.txt",
+      "output_sha256": "cdb782992283865c7188f90a5934c51b332f7859dc9dd1565599e7662c938e9e",
+      "states_generated": 189,
+      "distinct_states": 33,
+      "depth": 0,
+      "invariant_checked": "FallbackPreservesContract",
+      "result": "PASS"
+    },
+    {
+      "model": "resource_reservation_safety",
+      "tla_sha256": "17132b97cd65bacea97a48449c7d342cf90c0d7fef11fe69161881ae2e0a3c08",
+      "cfg_sha256": "62f064fd2b5572e07c300b38215e69aa151407d37ca5c28539cea0ea0ac136a7",
+      "jar_sha256": "b6cd3c359d6b9f5ee8af6699fb8e0e87606cbbff644954fbe79fd8f4b68da6f7",
+      "command": "E:\\tools\\temurin-21\\bin\\java.exe -jar E:\\tools\\tlaplus\\tla2tools.jar -config E:\\hermes\\router\\formal\\resource_reservation_safety.cfg E:\\hermes\\router\\formal\\resource_reservation_safety.tla",
+      "exit_code": 0,
+      "output_path": "E:\\hermes\\router\\formal\\results\\resource_reservation_safety_output.txt",
+      "output_sha256": "939cc5b54a0742533e039ff29aed261377893b8bc9bba75fde721d2d6d88acaf",
+      "states_generated": 14633,
+      "distinct_states": 4673,
+      "depth": 0,
+      "invariant_checked": "CapacityRespected",
+      "result": "PASS"
+    },
+    {
+      "model": "candidate_authorization_lifecycle",
+      "tla_sha256": "6c1443e9ed56720dd27b3746cfe925ab59194c4af069871a7a5f50677e677fd1",
+      "cfg_sha256": "6d8202ab8da3a0ec32782cbdbe89f3f5921dcc29fff785e09e92158d1c370654",
+      "jar_sha256": "b6cd3c359d6b9f5ee8af6699fb8e0e87606cbbff644954fbe79fd8f4b68da6f7",
+      "command": "E:\\tools\\temurin-21\\bin\\java.exe -jar E:\\tools\\tlaplus\\tla2tools.jar -config E:\\hermes\\router\\formal\\candidate_authorization_lifecycle.cfg E:\\hermes\\router\\formal\\candidate_authorization_lifecycle.tla",
+      "exit_code": 0,
+      "output_path": "E:\\hermes\\router\\formal\\results\\candidate_authorization_lifecycle_output.txt",
+      "output_sha256": "4b455f729d139eb22a1aacf80175e2f13b8ef23b38c0fea08462819d8a5387ce",
+      "states_generated": 241,
+      "distinct_states": 64,
+      "depth": 0,
+      "invariant_checked": "EligibleCandidatesValid",
+      "result": "PASS"
+    }
+  ]
+}
