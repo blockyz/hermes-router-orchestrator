@@ -135,10 +135,10 @@ class TestHookSubprocessValidInput:
         result = invoke_hook(db_path, hook_data)
         
         # Hook should not block (no SystemExit output)
-        assert result['returncode'] == 0
+        assert result.returncode == 0
         # No block message in stdout
-        if result['stdout']:
-            output = json.loads(result['stdout']) if result['stdout'].strip() else {}
+        if result.stdout:
+            output = json.loads(result.stdout) if result.stdout.strip() else {}
             assert output.get('action') != 'block'
         
         # Verify Grant was consumed
@@ -180,8 +180,8 @@ class TestHookSubprocessValidInput:
         result = invoke_hook(db_path, hook_data)
         
         # Hook should block
-        assert result['returncode'] == 0
-        output = json.loads(result['stdout']) if result['stdout'] else {}
+        assert result.returncode == 0
+        output = json.loads(result.stdout) if result.stdout else {}
         assert output.get('action') == 'block'
         
         # Verify Grant usage unchanged
@@ -209,7 +209,7 @@ class TestHookSubprocessMissingFields:
         result = invoke_hook(db_path, hook_data)
         
         # Hook should handle gracefully (no crash)
-        assert result['returncode'] == 0
+        assert result.returncode == 0
 
 
 class TestHookSubprocessMalformedInput:
@@ -235,7 +235,7 @@ class TestHookSubprocessMalformedInput:
         )
         
         # Hook should handle gracefully (no crash)
-        assert result['returncode'] != 0 or result['returncode'] == 0
+        assert result.returncode != 0 or result.returncode == 0
 
 
 class TestHookSubprocessExpiredExhaustedGrant:
@@ -275,8 +275,8 @@ class TestHookSubprocessExpiredExhaustedGrant:
         result = invoke_hook(db_path, hook_data)
         
         # Hook should block
-        assert result['returncode'] == 0
-        output = json.loads(result['stdout']) if result['stdout'] else {}
+        assert result.returncode == 0
+        output = json.loads(result.stdout) if result.stdout else {}
         assert output.get('action') == 'block'
         
         # Verify Grant usage unchanged
@@ -317,8 +317,8 @@ class TestHookSubprocessExpiredExhaustedGrant:
         result = invoke_hook(db_path, hook_data)
         
         # Hook should block
-        assert result['returncode'] == 0
-        output = json.loads(result['stdout']) if result['stdout'] else {}
+        assert result.returncode == 0
+        output = json.loads(result.stdout) if result.stdout else {}
         assert output.get('action') == 'block'
         
         # Verify Grant usage unchanged
@@ -363,9 +363,9 @@ class TestAskModelOnceHookSubprocess:
         result = invoke_hook(db_path, hook_data)
         
         # Hook should not block
-        assert result['returncode'] == 0
-        if result['stdout']:
-            output = json.loads(result['stdout']) if result['stdout'].strip() else {}
+        assert result.returncode == 0
+        if result.stdout:
+            output = json.loads(result.stdout) if result.stdout.strip() else {}
             assert output.get('action') != 'block'
         
         # Verify Grant was consumed
@@ -406,8 +406,8 @@ class TestAskModelOnceHookSubprocess:
         result = invoke_hook(db_path, hook_data)
         
         # Hook should block
-        assert result['returncode'] == 0
-        output = json.loads(result['stdout']) if result['stdout'] else {}
+        assert result.returncode == 0
+        output = json.loads(result.stdout) if result.stdout else {}
         assert output.get('action') == 'block'
         
         # Verify Grant usage unchanged

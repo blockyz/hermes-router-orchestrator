@@ -157,7 +157,7 @@ class TestDelegateTaskHook:
         now = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
         future = (datetime.now(timezone.utc) + timedelta(hours=1)).strftime("%Y-%m-%dT%H:%M:%SZ")
         conn.execute("INSERT INTO catalog VALUES ('model-A', 'provider-A', 'cred-A', 'alias-A', 'upstream-A', 'AVAILABLE', 1, 0, NULL)")
-        conn.execute("INSERT INTO access_policy VALUES ('model-A', 'NORMAL', 'cred-A')")
+        conn.execute("INSERT INTO access_policy VALUES ('model-A', 'RESERVED', 'cred-A')")
         conn.execute("""INSERT INTO capability_evidence VALUES (?,?,?,?,?,?,?,?,?,?)""",
             ("model-A", "CODING", "coding", "AGENTIC", "VERIFIED", "90/100", "85/100", "80/100", "75/100", "test"))
         conn.execute("""INSERT INTO grants VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
@@ -215,7 +215,7 @@ class TestAskModelOnceHook:
         now = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
         future = (datetime.now(timezone.utc) + timedelta(hours=1)).strftime("%Y-%m-%dT%H:%M:%SZ")
         conn.execute("INSERT INTO catalog VALUES ('model-A', 'provider-A', 'cred-A', 'alias-A', 'upstream-A', 'AVAILABLE', 1, 0, NULL)")
-        conn.execute("INSERT INTO access_policy VALUES ('model-A', 'NORMAL', 'cred-A')")
+        conn.execute("INSERT INTO access_policy VALUES ('model-A', 'RESERVED', 'cred-A')")
         conn.execute("""INSERT INTO capability_evidence VALUES (?,?,?,?,?,?,?,?,?,?)""",
             ("model-A", "CODING", "coding", "AGENTIC", "VERIFIED", "90/100", "85/100", "80/100", "75/100", "test"))
         conn.execute("""INSERT INTO grants VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
