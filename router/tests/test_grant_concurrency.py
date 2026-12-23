@@ -373,5 +373,306 @@ class TestExceptionCleanup:
         conn.close()
 
 
+class TestGrantFaultInjection:
+    """Deterministic fault injection for Grant transaction/connection lifecycle."""
+
+    def test_connection_creation_failure_propagates_no_close(self, isolated_db, monkeypatch):
+        """Connection creation failure propagates; no close attempted."""
+        import sqlite3
+        monkeypatch.setattr(grants, "ROUTER_DB", str(isolated_db))
+
+        # Pre-create grant using direct DB BEFORE monkeypatching connect
+        conn = sqlite3.connect(str(isolated_db))
+        conn.execute("""CREATE TABLE IF NOT EXISTS grants (
+            grant_id TEXT PRIMARY KEY, model_id TEXT, provider TEXT,
+            quota_identity TEXT, run_id TEXT, granted_by TEXT,
+            max_calls INTEGER, calls_used INTEGER DEFAULT 0,
+            max_output_tokens INTEGER, granted_at TEXT, expires_at TEXT,
+            status TEXT DEFAULT 'active', execution_modes TEXT,
+            allowed_task_classes TEXT, max_tool_invocations INTEGER,
+            tool_invocations_used INTEGER DEFAULT 0
+        )""")
+        from datetime import datetime, timezone
+        now = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        future = (datetime.now(timezone.utc) + timedelta(hours=1)).strftime("%Y-%m-%dT%H:%M:%SZ")
+        conn.execute("""INSERT INTO grants VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+            ("grant-1", "model-A", "provider-A", "cred-A", "run-1", "user",
+             10, 0, 1000, now, future, "active", "ONE_SHOT,AGENTIC", "coding", 10, 0))
+        conn.commit()
+        conn.close()
+
+        # Save original connect for verification, then monkeypatch to fail
+        original_connect = sqlite3.connect
+        def failing_connect(*args, **kwargs):
+            raise sqlite3.Error("Connection creation failed")
+        monkeypatch.setattr(sqlite3, "connect", failing_connect)
+
+        with pytest.raises(sqlite3.Error, match="Connection creation failed"):
+            grants.consume_grant("grant-1", "run-1", "model-A", task_class="coding")
+
+        # No partial consumption - verify with original connect
+        conn = original_connect(str(isolated_db))
+        row = conn.execute("SELECT tool_invocations_used FROM grants WHERE grant_id='grant-1'").fetchone()
+        assert row[0] == 0
+        conn.close()
+
+    def test_begin_immediate_failure_connection_closed_no_rollback(self, isolated_db, monkeypatch):
+        """BEGIN IMMEDIATE failure: connection closed, no rollback."""
+        import sqlite3
+        monkeypatch.setattr(grants, "ROUTER_DB", str(isolated_db))
+
+        close_count = []
+        rollback_count = []
+        original_connect = sqlite3.connect
+
+        class FailingBeginConnection:
+            def __init__(self, *args, **kwargs):
+                self._conn = original_connect(*args, **kwargs)
+            def execute(self, *args, **kwargs):
+                if args[0] == "BEGIN IMMEDIATE":
+                    raise sqlite3.Error("BEGIN IMMEDIATE failed")
+                if args[0] == "ROLLBACK":
+                    rollback_count.append(1)
+                    return self._conn.execute(*args, **kwargs)
+                return self._conn.execute(*args, **kwargs)
+            def close(self):
+                close_count.append(1)
+                self._conn.close()
+            def __getattr__(self, name):
+                return getattr(self._conn, name)
+
+        monkeypatch.setattr(sqlite3, "connect", FailingBeginConnection)
+
+        # Pre-create grant
+        conn = original_connect(str(isolated_db))
+        from datetime import datetime, timezone
+        now = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        future = (datetime.now(timezone.utc) + timedelta(hours=1)).strftime("%Y-%m-%dT%H:%M:%SZ")
+        conn.execute("""INSERT INTO grants VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+            ("grant-1", "model-A", "provider-A", "cred-A", "run-1", "user",
+             10, 0, 1000, now, future, "active", "ONE_SHOT,AGENTIC", "coding", 10, 0))
+        conn.commit()
+        conn.close()
+
+        with pytest.raises(sqlite3.Error, match="BEGIN IMMEDIATE failed"):
+            grants.consume_grant("grant-1", "run-1", "model-A", task_class="coding")
+
+        assert len(close_count) == 1, f"Expected 1 close, got {len(close_count)}"
+        assert len(rollback_count) == 0, "No rollback should be attempted"
+
+    def test_sql_failure_during_transaction_rollback_attempted(self, isolated_db, monkeypatch):
+        """SQL failure mid-transaction: rollback attempted, connection closed."""
+        import sqlite3
+        monkeypatch.setattr(grants, "ROUTER_DB", str(isolated_db))
+
+        rollback_count = []
+        close_count = []
+        original_connect = sqlite3.connect
+
+        class FailingSelectConnection:
+            def __init__(self, *args, **kwargs):
+                self._conn = original_connect(*args, **kwargs)
+            def execute(self, *args, **kwargs):
+                if args[0] == "BEGIN IMMEDIATE":
+                    return self._conn.execute(*args, **kwargs)
+                if args[0].startswith("SELECT * FROM grants"):
+                    raise sqlite3.Error("SQL execution failed mid-transaction")
+                if args[0] == "ROLLBACK":
+                    rollback_count.append(1)
+                    return self._conn.execute(*args, **kwargs)
+                return self._conn.execute(*args, **kwargs)
+            def close(self):
+                close_count.append(1)
+                self._conn.close()
+            def __getattr__(self, name):
+                return getattr(self._conn, name)
+
+        monkeypatch.setattr(sqlite3, "connect", FailingSelectConnection)
+
+        # Pre-create grant
+        conn = original_connect(str(isolated_db))
+        from datetime import datetime, timezone
+        now = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        future = (datetime.now(timezone.utc) + timedelta(hours=1)).strftime("%Y-%m-%dT%H:%M:%SZ")
+        conn.execute("""INSERT INTO grants VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+            ("grant-1", "model-A", "provider-A", "cred-A", "run-1", "user",
+             10, 0, 1000, now, future, "active", "ONE_SHOT,AGENTIC", "coding", 10, 0))
+        conn.commit()
+        conn.close()
+
+        with pytest.raises(sqlite3.Error, match="SQL execution failed"):
+            grants.consume_grant("grant-1", "run-1", "model-A", task_class="coding")
+
+        assert len(rollback_count) == 1, "Rollback should be attempted"
+        assert len(close_count) == 1, "Connection should be closed"
+
+    def test_rollback_failure_preserves_primary_exception(self, isolated_db, monkeypatch):
+        """Rollback failure: primary exception preserved, rollback failure diagnosable."""
+        import sqlite3
+        monkeypatch.setattr(grants, "ROUTER_DB", str(isolated_db))
+
+        original_connect = sqlite3.connect
+
+        class FailingRollbackConnection:
+            def __init__(self, *args, **kwargs):
+                self._conn = original_connect(*args, **kwargs)
+            def execute(self, *args, **kwargs):
+                if args[0] == "BEGIN IMMEDIATE":
+                    return self._conn.execute(*args, **kwargs)
+                if args[0].startswith("SELECT * FROM grants"):
+                    raise sqlite3.Error("Primary SQL failure")
+                if args[0] == "ROLLBACK":
+                    raise sqlite3.Error("Rollback also failed")
+                return self._conn.execute(*args, **kwargs)
+            def close(self):
+                self._conn.close()
+            def __getattr__(self, name):
+                return getattr(self._conn, name)
+
+        monkeypatch.setattr(sqlite3, "connect", FailingRollbackConnection)
+
+        # Pre-create grant
+        conn = original_connect(str(isolated_db))
+        from datetime import datetime, timezone
+        now = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        future = (datetime.now(timezone.utc) + timedelta(hours=1)).strftime("%Y-%m-%dT%H:%M:%SZ")
+        conn.execute("""INSERT INTO grants VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+            ("grant-1", "model-A", "provider-A", "cred-A", "run-1", "user",
+             10, 0, 1000, now, future, "active", "ONE_SHOT,AGENTIC", "coding", 10, 0))
+        conn.commit()
+        conn.close()
+
+        with pytest.raises(sqlite3.Error, match="Primary SQL failure") as ctx:
+            grants.consume_grant("grant-1", "run-1", "model-A", task_class="coding")
+        # Rollback failure should be chained as cause
+        assert ctx.value.__cause__ is not None
+        assert "Rollback also failed" in str(ctx.value.__cause__)
+
+    def test_commit_failure_does_not_return_success(self, isolated_db, monkeypatch):
+        """Commit failure: operation does not return success."""
+        import sqlite3
+        monkeypatch.setattr(grants, "ROUTER_DB", str(isolated_db))
+
+        original_connect = sqlite3.connect
+
+        class FailingCommitConnection:
+            def __init__(self, *args, **kwargs):
+                self._conn = original_connect(*args, **kwargs)
+            def execute(self, *args, **kwargs):
+                if args[0] == "BEGIN IMMEDIATE":
+                    return self._conn.execute(*args, **kwargs)
+                if args[0].startswith("SELECT * FROM grants"):
+                    return self._conn.execute(*args, **kwargs)
+                if args[0] == "UPDATE grants SET tool_invocations_used":
+                    return self._conn.execute(*args, **kwargs)
+                if args[0] == "COMMIT":
+                    raise sqlite3.Error("Commit failed")
+                return self._conn.execute(*args, **kwargs)
+            def close(self):
+                self._conn.close()
+            def __getattr__(self, name):
+                return getattr(self._conn, name)
+
+        monkeypatch.setattr(sqlite3, "connect", FailingCommitConnection)
+
+        # Pre-create grant
+        conn = original_connect(str(isolated_db))
+        from datetime import datetime, timezone
+        now = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        future = (datetime.now(timezone.utc) + timedelta(hours=1)).strftime("%Y-%m-%dT%H:%M:%SZ")
+        conn.execute("""INSERT INTO grants VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+            ("grant-1", "model-A", "provider-A", "cred-A", "run-1", "user",
+             10, 0, 1000, now, future, "active", "ONE_SHOT,AGENTIC", "coding", 10, 0))
+        conn.commit()
+        conn.close()
+
+        with pytest.raises(sqlite3.Error, match="Commit failed"):
+            grants.consume_grant("grant-1", "run-1", "model-A", task_class="coding")
+
+    def test_close_failure_preserves_primary_exception(self, isolated_db, monkeypatch):
+        """Close failure: primary exception preserved, close failure diagnosable."""
+        import sqlite3
+        monkeypatch.setattr(grants, "ROUTER_DB", str(isolated_db))
+
+        original_connect = sqlite3.connect
+
+        class FailingCloseConnection:
+            def __init__(self, *args, **kwargs):
+                self._conn = original_connect(*args, **kwargs)
+            def execute(self, *args, **kwargs):
+                if args[0] == "BEGIN IMMEDIATE":
+                    return self._conn.execute(*args, **kwargs)
+                if args[0].startswith("SELECT * FROM grants"):
+                    raise sqlite3.Error("Primary SQL failure")
+                return self._conn.execute(*args, **kwargs)
+            def close(self):
+                raise sqlite3.Error("Close failed")
+            def __getattr__(self, name):
+                return getattr(self._conn, name)
+
+        monkeypatch.setattr(sqlite3, "connect", FailingCloseConnection)
+
+        # Pre-create grant
+        conn = original_connect(str(isolated_db))
+        from datetime import datetime, timezone
+        now = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        future = (datetime.now(timezone.utc) + timedelta(hours=1)).strftime("%Y-%m-%dT%H:%M:%SZ")
+        conn.execute("""INSERT INTO grants VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+            ("grant-1", "model-A", "provider-A", "cred-A", "run-1", "user",
+             10, 0, 1000, now, future, "active", "ONE_SHOT,AGENTIC", "coding", 10, 0))
+        conn.commit()
+        conn.close()
+
+        with pytest.raises(sqlite3.Error, match="Primary SQL failure") as ctx:
+            grants.consume_grant("grant-1", "run-1", "model-A", task_class="coding")
+        assert ctx.value.__cause__ is not None
+        assert "Close failed" in str(ctx.value.__cause__)
+
+    def test_successful_lifecycle_exactly_one_commit_no_rollback(self, isolated_db, monkeypatch):
+        """Successful lifecycle: exactly one commit, no rollback, one close."""
+        monkeypatch.setattr(grants, "ROUTER_DB", str(isolated_db))
+
+        commit_count = []
+        rollback_count = []
+        close_count = []
+        original_connect = sqlite3.connect
+
+        class TracingConnection:
+            def __init__(self, *args, **kwargs):
+                self._conn = original_connect(*args, **kwargs)
+            def execute(self, *args, **kwargs):
+                if args[0] == "COMMIT":
+                    commit_count.append(1)
+                    return self._conn.execute(*args, **kwargs)
+                if args[0] == "ROLLBACK":
+                    rollback_count.append(1)
+                    return self._conn.execute(*args, **kwargs)
+                return self._conn.execute(*args, **kwargs)
+            def close(self):
+                close_count.append(1)
+                self._conn.close()
+            def __getattr__(self, name):
+                return getattr(self._conn, name)
+
+        monkeypatch.setattr(sqlite3, "connect", TracingConnection)
+
+        # Pre-create grant
+        conn = original_connect(str(isolated_db))
+        from datetime import datetime, timezone
+        now = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        future = (datetime.now(timezone.utc) + timedelta(hours=1)).strftime("%Y-%m-%dT%H:%M:%SZ")
+        conn.execute("""INSERT INTO grants VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+            ("grant-1", "model-A", "provider-A", "cred-A", "run-1", "user",
+             10, 0, 1000, now, future, "active", "ONE_SHOT,AGENTIC", "coding", 10, 0))
+        conn.commit()
+        conn.close()
+
+        result = grants.consume_grant("grant-1", "run-1", "model-A", task_class="coding")
+        assert result["tool_invocations_used"] == 1
+        assert len(commit_count) == 1, f"Expected 1 commit, got {len(commit_count)}"
+        assert len(rollback_count) == 0, "No rollback after successful commit"
+        assert len(close_count) == 1, f"Expected 1 close, got {len(close_count)}"
+
+
 if __name__ == "__main__":
     pytest.main([__file__, "-v"])

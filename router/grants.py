@@ -12,23 +12,7 @@ def issue_grant(model_id: str, provider: str, quota_identity: str, run_id: str,
                 granted_by: str, max_calls: int, max_output_tokens: int,
                 ttl_minutes: int = 60, execution_modes: str = "ONE_SHOT,AGENTIC",
                 allowed_task_classes: str = "coding,consultation") -> dict:
-    """Issue a new grant for a reserved model.
-
-    Args:
-        model_id: The model ID.
-        provider: The provider.
-        quota_identity: The quota identity.
-        run_id: The run ID this grant is scoped to.
-        granted_by: Who granted it (user-controlled).
-        max_calls: Maximum number of tool invocations allowed.
-        max_output_tokens: Maximum output tokens per call.
-        ttl_minutes: Grant validity in minutes.
-        execution_modes: Comma-separated list of allowed execution modes.
-        allowed_task_classes: Comma-separated list of allowed task classes.
-
-    Returns:
-        dict with grant details.
-    """
+    """Issue a new grant for a reserved model."""
     grant_id = str(uuid.uuid4())[:12]
     now = datetime.now(timezone.utc)
     expires = now + timedelta(minutes=ttl_minutes)
@@ -65,13 +49,17 @@ def consume_grant(grant_id: str, run_id: str, model_id: str,
     expiration, call count, run_id, model_id, execution mode, and task class
     within the same transaction. Returns the updated grant or raises an exception.
 
-    Note: This consumes a TOOL INVOCATION, not an LLM turn or upstream attempt.
-    A single delegate_task tool invocation may result in multiple LLM turns and
-    multiple upstream attempts. Only tool invocations are counted here.
+    Cleanup lifecycle:
+    - Connection created exactly once.
+    - Transaction started inside protected handling.
+    - Rollback attempted only when transaction is actually active.
+    - Connection closed exactly once.
+    - Primary exception preserved; cleanup failures attached via exception chaining.
     """
     conn = None
     transaction_active = False
     primary_exception = None
+    cleanup_exception = None
 
     try:
         conn = sqlite3.connect(ROUTER_DB)
@@ -85,10 +73,6 @@ def consume_grant(grant_id: str, run_id: str, model_id: str,
             "SELECT * FROM grants WHERE grant_id=? AND run_id=? AND model_id=? AND status='active'",
             (grant_id, run_id, model_id)).fetchone()
         if not grant:
-            conn.execute("ROLLBACK")
-            transaction_active = False
-            conn.close()
-            conn = None
             raise PermissionError("Grant not found, wrong run_id, wrong model_id, or inactive")
 
         grant_id_db, model_id_db, provider, quota_identity, run_id_db, granted_by, \
@@ -103,18 +87,12 @@ def consume_grant(grant_id: str, run_id: str, model_id: str,
             conn.execute("UPDATE grants SET status='expired' WHERE grant_id=?", (grant_id,))
             conn.execute("COMMIT")
             transaction_active = False
-            conn.close()
-            conn = None
             raise PermissionError("Grant expired")
 
         # Check execution mode
         if execution_modes:
             allowed_modes = [m.strip() for m in execution_modes.split(",")]
             if execution_mode not in allowed_modes:
-                conn.execute("ROLLBACK")
-                transaction_active = False
-                conn.close()
-                conn = None
                 raise PermissionError("Execution mode '%s' not allowed by grant (allowed: %s)" % (execution_mode, execution_modes))
 
         # Check task class
@@ -122,58 +100,48 @@ def consume_grant(grant_id: str, run_id: str, model_id: str,
             parts = allowed_task_classes.split(",")
             normalized = [p.strip() for p in parts]
             if not normalized or any(not p for p in normalized):
-                conn.execute("ROLLBACK")
-                transaction_active = False
-                conn.close()
-                conn = None
                 raise PermissionError("Malformed restricted grant allowlist")
             allowed_classes = normalized
             if task_class is None:
-                conn.execute("ROLLBACK")
-                transaction_active = False
-                conn.close()
-                conn = None
                 raise PermissionError("Task class required by restricted grant but not provided")
             if task_class not in allowed_classes:
-                conn.execute("ROLLBACK")
-                transaction_active = False
-                conn.close()
-                conn = None
                 raise PermissionError("Task class '%s' not allowed by grant (allowed: %s)" % (task_class, allowed_task_classes))
 
         # Check tool invocation count
         if tool_invocations_used >= max_tool_invocations:
             conn.execute("UPDATE grants SET status='exhausted' WHERE grant_id=?", (grant_id,))
             conn.execute("COMMIT")
-            transaction_active = False
-            conn.close()
             raise PermissionError("Grant tool invocation budget exhausted")
 
         # Consume one tool invocation (atomic within transaction)
         conn.execute("UPDATE grants SET tool_invocations_used=tool_invocations_used+1, calls_used=calls_used+1 WHERE grant_id=?", (grant_id,))
         conn.execute("COMMIT")
-        transaction_active = False
-        conn.close()
-        conn = None
+        transaction_active = False  # Commit completed transaction
 
         return {"grant_id": grant_id, "tool_invocations_used": tool_invocations_used + 1,
                 "max_tool_invocations": max_tool_invocations, "execution_mode": execution_mode}
+
     except Exception as e:
         primary_exception = e
         raise
+
     finally:
+        # Centralized cleanup: rollback if transaction active, then close once
         if transaction_active and conn is not None:
             try:
                 conn.execute("ROLLBACK")
-            except Exception:
-                pass
-            finally:
-                transaction_active = False
+            except Exception as ce:
+                cleanup_exception = ce
         if conn is not None:
             try:
                 conn.close()
-            except Exception:
-                pass
+            except Exception as ce:
+                cleanup_exception = ce
+
+        # Chain cleanup exception if primary exists
+        if primary_exception is not None and cleanup_exception is not None:
+            # Attach cleanup failure as context for diagnosis
+            primary_exception.__cause__ = cleanup_exception
 
 
 def get_valid_grants(run_id: str) -> list:
