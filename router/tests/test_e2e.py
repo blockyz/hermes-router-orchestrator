@@ -288,12 +288,12 @@ class TestE2EGrantEnforcement:
         )
         
         # Consume once using patched ROUTER_DB
-        consumed = grants.consume_grant(grant["grant_id"], "run-1", "model-reserved")
+        consumed = grants.consume_grant(grant["grant_id"], "run-1", "model-reserved", task_class="coding")
         assert consumed["tool_invocations_used"] == 1
         
         # Second consumption fails
         try:
-            grants.consume_grant(grant["grant_id"], "run-1", "model-reserved")
+            grants.consume_grant(grant["grant_id"], "run-1", "model-reserved", task_class="coding")
             assert False, "Should have raised"
         except PermissionError as e:
             assert "exhausted" in str(e).lower()

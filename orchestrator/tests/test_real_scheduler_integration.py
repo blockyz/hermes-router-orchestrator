@@ -170,7 +170,7 @@ class TestRealSchedulerIntegration(unittest.TestCase):
         
         context = coordinator.execute_task(contract, "run-1")
         self.assertIsNotNone(context.reservation_id)
-        self.assertEqual(context.selected_model, "test-model-coding")
+        self.assertEqual(context.selected_model, "model-A")
         self.assertEqual(coordinator.get_task_state("t1"), LifecycleState.RESERVED)
         
         # Verify capability_group in decision

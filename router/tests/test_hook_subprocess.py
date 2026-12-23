@@ -128,7 +128,7 @@ class TestHookSubprocessValidInput:
                     {"option": "model-reserved", "goal": "test", "task_class": "coding"}
                 ]
             },
-            "session_id": "session-1",
+            "session_id": "run-1",
             "cwd": os.getcwd()
         }
         
@@ -364,7 +364,7 @@ class TestAskModelOnceHookSubprocess:
                 "task": "test",
                 "task_class": "coding"
             },
-            "session_id": "session-1",
+            "session_id": "run-1",
             "cwd": os.getcwd()
         }
         

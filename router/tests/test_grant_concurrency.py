@@ -186,7 +186,7 @@ class TestConcurrentConsumption:
         def consume():
             barrier.wait()  # Synchronize all threads
             try:
-                grants.consume_grant(grant["grant_id"], "run-1", "model-A")
+                grants.consume_grant(grant["grant_id"], "run-1", "model-A", task_class="coding")
                 with results_lock: results["success"] += 1
             except PermissionError:
                 with results_lock: results["failure"] += 1
@@ -231,7 +231,7 @@ class TestExceptionCleanup:
         )
         
         # Consume once to set up
-        grants.consume_grant(grant["grant_id"], "run-1", "model-A")
+        grants.consume_grant(grant["grant_id"], "run-1", "model-A", task_class="coding")
         
         # Attempt with invalid conditions - should raise PermissionError
         with pytest.raises(PermissionError):

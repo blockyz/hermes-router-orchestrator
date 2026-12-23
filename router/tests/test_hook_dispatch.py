@@ -228,7 +228,8 @@ class TestAskModelOnceHook:
         
         tool_input = {
             "model_route": "model-A",
-            "prompt": "test"
+            "prompt": "test",
+            "task_class": "coding"
         }
         
         # Valid grant - should allow (no SystemExit)
