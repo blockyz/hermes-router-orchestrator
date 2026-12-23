@@ -7,6 +7,7 @@ import json
 import sqlite3
 import time
 import uuid
+from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
 from dataclasses import dataclass, field
 from typing import Optional
@@ -159,6 +160,60 @@ class Scheduler:
     def __init__(self, db_path: str = ROUTER_DB, shadow_mode: bool = False):
         self.db_path = db_path
         self.shadow_mode = shadow_mode
+
+    @contextmanager
+    def _transaction(self):
+        """Robust SQLite immediate-transaction context manager.
+
+        Mirrors the consume_grant() cleanup lifecycle:
+        - Exactly one connection is created and closed exactly once.
+        - BEGIN IMMEDIATE is started inside protected handling.
+        - On success: COMMIT (transaction_active cleared).
+        - On exception: ROLLBACK only when a transaction is actually active,
+          then re-raise the primary exception, chaining any cleanup failure
+          as the primary exception's __cause__.
+        - If connection creation or BEGIN itself fails, the connection is
+          closed and no ROLLBACK is attempted (no active transaction).
+
+        Usage:
+            with self._transaction() as conn:
+                conn.execute(...)
+            # COMMIT on normal exit; ROLLBACK + close on exception.
+        """
+        conn = None
+        transaction_active = False
+        primary_exception = None
+        cleanup_exception = None
+
+        try:
+            conn = sqlite3.connect(self.db_path)
+            conn.execute("BEGIN IMMEDIATE")
+            transaction_active = True
+            try:
+                yield conn
+            except Exception as e:
+                primary_exception = e
+                raise
+            else:
+                conn.execute("COMMIT")
+                transaction_active = False
+        except Exception as e:
+            if primary_exception is None:
+                primary_exception = e
+            raise
+        finally:
+            if transaction_active and conn is not None:
+                try:
+                    conn.execute("ROLLBACK")
+                except Exception as ce:
+                    cleanup_exception = ce
+            if conn is not None:
+                try:
+                    conn.close()
+                except Exception as ce:
+                    cleanup_exception = ce
+            if primary_exception is not None and cleanup_exception is not None:
+                primary_exception.__cause__ = cleanup_exception
 
     def schedule(self, contract: TaskContract, run_id: str, task_id: str,
                  current_route: Optional[str] = None) -> ScheduleDecision:
@@ -336,34 +391,31 @@ class Scheduler:
         Implements atomic internal quota reservations.
         Internal reservations are NOT provider quota deductions.
         """
-        conn = sqlite3.connect(self.db_path)
-        conn.execute("BEGIN IMMEDIATE")
         eligible = []
 
-        for candidate in ranked:
-            # Check if there's an active reservation for this quota identity.
-            # UNKNOWN_OUTCOME reservations continue consuming internal capacity
-            # until authoritative reconciliation (no expires_at filter).
-            # RESERVED reservations consume capacity until their expires_at.
-            active = conn.execute(
-                "SELECT COUNT(*) FROM quota_reservations "
-                "WHERE quota_identity=? AND ("
-                "  (status='RESERVED' AND expires_at > ?)"
-                "  OR status='UNKNOWN_OUTCOME'"
-                ")",
-                (candidate.quota_identity, datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"))
-            ).fetchone()[0]
+        with self._transaction() as conn:
+            for candidate in ranked:
+                # Check if there's an active reservation for this quota identity.
+                # UNKNOWN_OUTCOME reservations continue consuming internal capacity
+                # until authoritative reconciliation (no expires_at filter).
+                # RESERVED reservations consume capacity until their expires_at.
+                active = conn.execute(
+                    "SELECT COUNT(*) FROM quota_reservations "
+                    "WHERE quota_identity=? AND ("
+                    "  (status='RESERVED' AND expires_at > ?)"
+                    "  OR status='UNKNOWN_OUTCOME'"
+                    ")",
+                    (candidate.quota_identity, datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"))
+                ).fetchone()[0]
 
-            # Conservative internal ceiling: 10 concurrent requests per quota identity
-            # This is an operator-defined safety ceiling, not a provider limit.
-            internal_ceiling = 10
-            if active < internal_ceiling:
-                eligible.append(candidate)
-            else:
-                candidate.rejection_reasons.append("capacity_exceeded")
+                # Conservative internal ceiling: 10 concurrent requests per quota identity
+                # This is an operator-defined safety ceiling, not a provider limit.
+                internal_ceiling = 10
+                if active < internal_ceiling:
+                    eligible.append(candidate)
+                else:
+                    candidate.rejection_reasons.append("capacity_exceeded")
 
-        conn.execute("COMMIT")
-        conn.close()
         return eligible
 
     def create_reservation(self, quota_identity: str, run_id: str, model_id: str,
@@ -381,35 +433,29 @@ class Scheduler:
         now = datetime.now(timezone.utc)
         expires = now + timedelta(seconds=ttl_seconds)
         reservation_id = str(uuid.uuid4())[:12]
-        
-        conn = sqlite3.connect(self.db_path)
-        conn.execute("BEGIN IMMEDIATE")
-        
-        try:
+
+        with self._transaction() as conn:
             # If idempotency key is provided, check for existing reservation
             if idempotency_key:
                 existing = conn.execute(
                     "SELECT id, quota_identity, run_id, model_id, status "
                     "FROM quota_reservations WHERE idempotency_key=?",
                     (idempotency_key,)).fetchone()
-                
+
                 if existing:
                     existing_id, existing_quota, existing_run, existing_model, existing_status = existing
-                    
+
                     # Compare immutable reservation identity
                     # (quota_identity, run_id, model_id)
                     if existing_quota != quota_identity or existing_run != run_id or existing_model != model_id:
-                        conn.execute("ROLLBACK")
-                        conn.close()
                         raise IdempotencyConflictError(
                             f"Idempotency key conflict: key={idempotency_key}, "
                             f"existing=({existing_quota}, {existing_run}, {existing_model}), "
                             f"requested=({quota_identity}, {run_id}, {model_id})"
                         )
-                    
-                    # Return existing reservation (idempotent)
-                    conn.execute("ROLLBACK")
-                    conn.close()
+
+                    # Return existing reservation (idempotent). No changes were
+                    # made, so the context manager's COMMIT is a no-op.
                     return {
                         "reservation_id": existing_id,
                         "quota_identity": existing_quota,
@@ -418,7 +464,7 @@ class Scheduler:
                         "status": existing_status,
                         "idempotent": True
                     }
-            
+
             # Check capacity. UNKNOWN_OUTCOME reservations continue consuming
             # internal capacity until authoritative reconciliation (no expires_at
             # filter). RESERVED reservations consume capacity until expires_at.
@@ -429,13 +475,11 @@ class Scheduler:
                 "  OR status='UNKNOWN_OUTCOME'"
                 ")",
                 (quota_identity, now.strftime("%Y-%m-%dT%H:%M:%SZ"))).fetchone()[0]
-            
+
             internal_ceiling = 10
             if active >= internal_ceiling:
-                conn.execute("ROLLBACK")
-                conn.close()
                 raise PermissionError("Capacity exceeded for quota identity: %s" % quota_identity)
-            
+
             # Create reservation
             if idempotency_key:
                 conn.execute(
@@ -455,38 +499,25 @@ class Scheduler:
                     (reservation_id, quota_identity, run_id, model_id, estimated_requests,
                      now.strftime("%Y-%m-%dT%H:%M:%SZ"),
                      expires.strftime("%Y-%m-%dT%H:%M:%SZ"), None, "UNKNOWN"))
-            
-            conn.execute("COMMIT")
-            conn.close()
-            
-            return {"reservation_id": reservation_id, "quota_identity": quota_identity,
-                    "run_id": run_id, "model_id": model_id, "status": "RESERVED",
-                    "idempotent": False}
-        except PermissionError:
-            raise
-        except Exception:
-            try:
-                conn.execute("ROLLBACK")
-            except Exception:
-                pass
-            try:
-                conn.close()
-            except Exception:
-                pass
-            raise
-    
+
+        return {"reservation_id": reservation_id, "quota_identity": quota_identity,
+                "run_id": run_id, "model_id": model_id, "status": "RESERVED",
+                "idempotent": False}
+
     def get_reservation_by_idempotency_key(self, idempotency_key: str) -> Optional[dict]:
         """Retrieve a reservation by its idempotency key.
-        
+
         Returns the reservation dict if found, None otherwise.
         """
         conn = sqlite3.connect(self.db_path)
-        row = conn.execute(
-            "SELECT id, quota_identity, run_id, model_id, status "
-            "FROM quota_reservations WHERE idempotency_key=?",
-            (idempotency_key,)).fetchone()
-        conn.close()
-        
+        try:
+            row = conn.execute(
+                "SELECT id, quota_identity, run_id, model_id, status "
+                "FROM quota_reservations WHERE idempotency_key=?",
+                (idempotency_key,)).fetchone()
+        finally:
+            conn.close()
+
         if row:
             return {
                 "reservation_id": row[0],
@@ -504,25 +535,13 @@ class Scheduler:
         Returns None if the reservation did not exist.
         Raises ValueError if the reservation is in an invalid state for consumption.
         """
-        conn = sqlite3.connect(self.db_path)
-        conn.execute("BEGIN IMMEDIATE")
-        
-        # Check current state
-        row = conn.execute("SELECT status FROM quota_reservations WHERE id=?", (reservation_id,)).fetchone()
-        
-        if row is None:
-            conn.execute("ROLLBACK")
-            conn.close()
-            return None  # Non-existent reservation
-        
-        if row[0] not in ("RESERVED", "UNKNOWN_OUTCOME"):
-            conn.execute("ROLLBACK")
-            conn.close()
-            raise ValueError(f"Cannot consume reservation in state: {row[0]}")
-        
-        conn.execute("UPDATE quota_reservations SET status='CONSUMED' WHERE id=?", (reservation_id,))
-        conn.execute("COMMIT")
-        conn.close()
+        with self._transaction() as conn:
+            row = conn.execute("SELECT status FROM quota_reservations WHERE id=?", (reservation_id,)).fetchone()
+            if row is None:
+                return None  # Non-existent reservation
+            if row[0] not in ("RESERVED", "UNKNOWN_OUTCOME"):
+                raise ValueError(f"Cannot consume reservation in state: {row[0]}")
+            conn.execute("UPDATE quota_reservations SET status='CONSUMED' WHERE id=?", (reservation_id,))
         return {"reservation_id": reservation_id, "status": "CONSUMED"}
 
     def release_reservation(self, reservation_id: str) -> dict:
@@ -532,34 +551,19 @@ class Scheduler:
         Returns None if the reservation did not exist.
         Raises ValueError if the reservation is in an invalid state for release.
         """
-        conn = sqlite3.connect(self.db_path)
-        conn.execute("BEGIN IMMEDIATE")
-        
-        # Check current state
-        row = conn.execute("SELECT status FROM quota_reservations WHERE id=?", (reservation_id,)).fetchone()
-        
-        if row is None:
-            conn.execute("ROLLBACK")
-            conn.close()
-            return None  # Non-existent reservation
-        
-        if row[0] not in ("RESERVED", "UNKNOWN_OUTCOME"):
-            conn.execute("ROLLBACK")
-            conn.close()
-            raise ValueError(f"Cannot release reservation in state: {row[0]}")
-        
-        conn.execute("UPDATE quota_reservations SET status='RELEASED' WHERE id=?", (reservation_id,))
-        conn.execute("COMMIT")
-        conn.close()
+        with self._transaction() as conn:
+            row = conn.execute("SELECT status FROM quota_reservations WHERE id=?", (reservation_id,)).fetchone()
+            if row is None:
+                return None  # Non-existent reservation
+            if row[0] not in ("RESERVED", "UNKNOWN_OUTCOME"):
+                raise ValueError(f"Cannot release reservation in state: {row[0]}")
+            conn.execute("UPDATE quota_reservations SET status='RELEASED' WHERE id=?", (reservation_id,))
         return {"reservation_id": reservation_id, "status": "RELEASED"}
 
     def mark_unknown_outcome(self, reservation_id: str) -> dict:
         """Mark a reservation with ambiguous outcome (timeout, network failure)."""
-        conn = sqlite3.connect(self.db_path)
-        conn.execute("BEGIN IMMEDIATE")
-        conn.execute("UPDATE quota_reservations SET status='UNKNOWN_OUTCOME' WHERE id=?", (reservation_id,))
-        conn.execute("COMMIT")
-        conn.close()
+        with self._transaction() as conn:
+            conn.execute("UPDATE quota_reservations SET status='UNKNOWN_OUTCOME' WHERE id=?", (reservation_id,))
         return {"reservation_id": reservation_id, "status": "UNKNOWN_OUTCOME"}
 
     def reconcile_unknown_outcome(self, reservation_id: str, final_status: str) -> dict:
@@ -574,25 +578,13 @@ class Scheduler:
         if final_status not in ("CONSUMED", "RELEASED"):
             raise ValueError(f"Invalid final_status: {final_status}. Must be CONSUMED or RELEASED.")
         
-        conn = sqlite3.connect(self.db_path)
-        conn.execute("BEGIN IMMEDIATE")
-        
-        # Check current state
-        row = conn.execute("SELECT status FROM quota_reservations WHERE id=?", (reservation_id,)).fetchone()
-        
-        if row is None:
-            conn.execute("ROLLBACK")
-            conn.close()
-            return None  # Non-existent reservation
-        
-        if row[0] != "UNKNOWN_OUTCOME":
-            conn.execute("ROLLBACK")
-            conn.close()
-            raise ValueError(f"Cannot reconcile reservation in state: {row[0]}")
-        
-        conn.execute("UPDATE quota_reservations SET status=? WHERE id=?", (final_status, reservation_id))
-        conn.execute("COMMIT")
-        conn.close()
+        with self._transaction() as conn:
+            row = conn.execute("SELECT status FROM quota_reservations WHERE id=?", (reservation_id,)).fetchone()
+            if row is None:
+                return None  # Non-existent reservation
+            if row[0] != "UNKNOWN_OUTCOME":
+                raise ValueError(f"Cannot reconcile reservation in state: {row[0]}")
+            conn.execute("UPDATE quota_reservations SET status=? WHERE id=?", (final_status, reservation_id))
         return {"reservation_id": reservation_id, "status": final_status, "reconciled": True}
 
     def claim_dispatch(self, reservation_id: str) -> dict:
@@ -611,76 +603,60 @@ class Scheduler:
                         RELEASED) or in UNKNOWN_OUTCOME (must be reconciled first).
             None: if the reservation does not exist.
         """
-        conn = sqlite3.connect(self.db_path)
-        conn.execute("BEGIN IMMEDIATE")
+        with self._transaction() as conn:
+            row = conn.execute(
+                "SELECT status, dispatched_at FROM quota_reservations WHERE id=?",
+                (reservation_id,)
+            ).fetchone()
 
-        row = conn.execute(
-            "SELECT status, dispatched_at FROM quota_reservations WHERE id=?",
-            (reservation_id,)
-        ).fetchone()
+            if row is None:
+                return None
 
-        if row is None:
-            conn.execute("ROLLBACK")
-            conn.close()
-            return None
+            status, dispatched_at = row[0], row[1]
 
-        status, dispatched_at = row[0], row[1]
+            if status in ("CONSUMED", "RELEASED"):
+                raise ValueError(
+                    f"Cannot claim dispatch for reservation in terminal state: {status}"
+                )
 
-        if status in ("CONSUMED", "RELEASED"):
-            conn.execute("ROLLBACK")
-            conn.close()
-            raise ValueError(
-                f"Cannot claim dispatch for reservation in terminal state: {status}"
+            if status == "UNKNOWN_OUTCOME":
+                raise ValueError(
+                    "Cannot claim dispatch for reservation in UNKNOWN_OUTCOME state; "
+                    "reconcile first"
+                )
+
+            if status != "RESERVED":
+                raise ValueError(f"Cannot claim dispatch for reservation in state: {status}")
+
+            if dispatched_at is not None:
+                # Already claimed by a prior caller (durable idempotency).
+                # No changes made; the context manager's COMMIT is a no-op.
+                return {
+                    "reservation_id": reservation_id,
+                    "status": status,
+                    "dispatched_at": dispatched_at,
+                    "already_dispatched": True,
+                }
+
+            now = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+            conn.execute(
+                "UPDATE quota_reservations SET dispatched_at=? WHERE id=?",
+                (now, reservation_id)
             )
-
-        if status == "UNKNOWN_OUTCOME":
-            conn.execute("ROLLBACK")
-            conn.close()
-            raise ValueError(
-                "Cannot claim dispatch for reservation in UNKNOWN_OUTCOME state; "
-                "reconcile first"
-            )
-
-        if status != "RESERVED":
-            conn.execute("ROLLBACK")
-            conn.close()
-            raise ValueError(f"Cannot claim dispatch for reservation in state: {status}")
-
-        if dispatched_at is not None:
-            # Already claimed by a prior caller (durable idempotency).
-            conn.execute("ROLLBACK")
-            conn.close()
             return {
                 "reservation_id": reservation_id,
                 "status": status,
-                "dispatched_at": dispatched_at,
-                "already_dispatched": True,
+                "dispatched_at": now,
+                "already_dispatched": False,
             }
-
-        now = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-        conn.execute(
-            "UPDATE quota_reservations SET dispatched_at=? WHERE id=?",
-            (now, reservation_id)
-        )
-        conn.execute("COMMIT")
-        conn.close()
-        return {
-            "reservation_id": reservation_id,
-            "status": status,
-            "dispatched_at": now,
-            "already_dispatched": False,
-        }
 
     def clear_dispatch(self, reservation_id: str) -> None:
         """Clear the dispatched_at marker (used when a dispatch is rolled back)."""
-        conn = sqlite3.connect(self.db_path)
-        conn.execute("BEGIN IMMEDIATE")
-        conn.execute(
-            "UPDATE quota_reservations SET dispatched_at=NULL WHERE id=? AND dispatched_at IS NOT NULL",
-            (reservation_id,)
-        )
-        conn.execute("COMMIT")
-        conn.close()
+        with self._transaction() as conn:
+            conn.execute(
+                "UPDATE quota_reservations SET dispatched_at=NULL WHERE id=? AND dispatched_at IS NOT NULL",
+                (reservation_id,)
+            )
 
     def _candidate_to_dict(self, c: Candidate) -> dict:
         return {
