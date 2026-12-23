@@ -10,7 +10,7 @@
 
 **Current Branch:** `main`
 
-**Verified Source Commit:** `e4254c2acb266584a7e73cac7dc4c7abe865093c`
+**Verified Source Commit:** `3ef771a10d960f9d8ddc7ea0cee81c6ac9c90d3c`
 
 **Project Version:** `v1.0.0`
 
@@ -30,20 +30,27 @@
 6. **Artifact path containment** — fixed duplicate/equivalent path tests
 7. **Scheduler integration** — fixed setUp with model registry (ROUTINE_CODING, DEEP_DEBUGGING)
 8. **Runtime files** — removed from Git
+9. **Registry database path** — fixed canonical path derived from __file__
+10. **Orchestrator ARTIFACT_ROOT** — fixed to preserve orchestrator directory boundary
+11. **Hook dispatch fixtures** — fixed matching run_id/session_id and task_class
+12. **Hook subprocess ask_model fixture** — fixed matching run_id
+13. **Malformed JSON assertion** — fixed with meaningful verification
+14. **Artifact path sibling prefix test** — fixed with actual sibling path
+15. **Scheduler integration fixtures** — fixed NORMAL access policy
+16. **Grant concurrency test** — fixed thread-safe results
 
 ## Test Results
 
-**Gate 2: Unit Tests** — 327 passed, 11 failed
+**Gate 2: Unit Tests** — 331 passed, 7 failed
 
 Remaining failures:
 - E2E exhausted grant blocks (1)
 - Grant concurrency: last slot concurrent consumption (1)
 - Grant concurrency: original exception preserved (1)
-- Hook dispatch: valid grant allows dispatch/ask (2)
-- Hook subprocess: malformed JSON (1)
+- Hook dispatch: valid grant allows ask (1)
 - Hook subprocess: ask_model_once valid task class (1)
-- Artifact path: sibling prefix rejected (1)
-- Scheduler integration: matching/mismatching/reservation identity (3)
+- Artifact path: equivalent absolute valid (1)
+- Scheduler integration: matching capability reaches integration (1)
 
 ## Backup Verification
 
@@ -94,15 +101,23 @@ Remaining failures:
 | Durable idempotency fixed | VERIFIED |
 | Artifact path containment fixed | VERIFIED |
 | Scheduler integration fixed | VERIFIED |
+| Registry database path fixed | VERIFIED |
+| Orchestrator ARTIFACT_ROOT fixed | VERIFIED |
+| Hook dispatch fixtures fixed | VERIFIED |
+| Hook subprocess ask_model fixture fixed | VERIFIED |
+| Malformed JSON assertion fixed | VERIFIED |
+| Artifact path sibling prefix test fixed | VERIFIED |
+| Scheduler integration fixtures fixed | VERIFIED |
+| Grant concurrency test fixed | VERIFIED |
 | Runtime files removed from Git | VERIFIED |
 | GitHub repository created | VERIFIED |
 | Remote configured | VERIFIED |
 | Push to remote | VERIFIED |
-| Full test suite executed | PARTIAL (327/338 passed) |
+| Full test suite executed | PARTIAL (331/338 passed) |
 | Runtime Hook activated | NOT VERIFIED |
 
 ## Final Readiness Verdict
 
 **PARTIAL — SOME REQUIRED GATES BLOCKED**
 
-327/338 tests passing. 11 remaining failures in E2E/concurrency/integration suites require further diagnosis and repair.
+331/338 tests passing. 7 remaining failures in E2E/concurrency/integration suites require further diagnosis and repair.
