@@ -8,7 +8,7 @@ VARIABLES model_evidence, model_lifecycle, model_policy, selected_model
 (* model_lifecycle: [model_id |-> active/retired] *)
 (* model_policy: [model_id |-> NORMAL/RESERVED/DISABLED/QUARANTINED] *)
 
-CONSTANTS Models, EvidenceStates, LifecycleStates, AccessPolicies, TaskClass, RequiredCapability, ExecutionMode
+CONSTANTS Models, EvidenceStates, LifecycleStates, AccessPolicies
 
 TypeOK ==
     /\ model_evidence \in [Models -> EvidenceStates]
@@ -26,6 +26,13 @@ Init ==
 VerifyEvidence(m) ==
     /\ model_evidence[m] \in {"UNVERIFIED", "PROVISIONAL"}
     /\ model_evidence' = [model_evidence EXCEPT ![m] = "VERIFIED"]
+    /\ model_lifecycle' = model_lifecycle
+    /\ model_policy' = model_policy
+    /\ selected_model' = selected_model
+
+PromoteToProvisional(m) ==
+    /\ model_evidence[m] = "UNVERIFIED"
+    /\ model_evidence' = [model_evidence EXCEPT ![m] = "PROVISIONAL"]
     /\ model_lifecycle' = model_lifecycle
     /\ model_policy' = model_policy
     /\ selected_model' = selected_model
@@ -60,6 +67,20 @@ EnableModel(m) ==
     /\ model_lifecycle' = model_lifecycle
     /\ selected_model' = selected_model
 
+ReserveModel(m) ==
+    /\ model_policy[m] = "NORMAL"
+    /\ model_policy' = [model_policy EXCEPT ![m] = "RESERVED"]
+    /\ model_evidence' = model_evidence
+    /\ model_lifecycle' = model_lifecycle
+    /\ selected_model' = selected_model
+
+QuarantineModel(m) ==
+    /\ model_policy[m] \in {"NORMAL", "RESERVED", "DISABLED"}
+    /\ model_policy' = [model_policy EXCEPT ![m] = "QUARANTINED"]
+    /\ model_evidence' = model_evidence
+    /\ model_lifecycle' = model_lifecycle
+    /\ selected_model' = IF selected_model = m THEN "none" ELSE selected_model
+
 (* Selection - only eligible models *)
 SelectEligible(m) ==
     /\ model_lifecycle[m] = "active"
@@ -79,10 +100,13 @@ Deselect ==
 
 Next ==
     \/ \E m \in Models : VerifyEvidence(m)
+    \/ \E m \in Models : PromoteToProvisional(m)
     \/ \E m \in Models : DowngradeEvidence(m)
     \/ \E m \in Models : RetireModel(m)
     \/ \E m \in Models : DisableModel(m)
     \/ \E m \in Models : EnableModel(m)
+    \/ \E m \in Models : ReserveModel(m)
+    \/ \E m \in Models : QuarantineModel(m)
     \/ \E m \in Models : SelectEligible(m)
     \/ Deselect
 
@@ -101,7 +125,8 @@ NoUnauthorizedSelected ==
        /\ model_lifecycle[selected_model] = "active"
 
 RegistrationNotEligibility ==
-    \E m \in Models : model_evidence[m] \in {"UNVERIFIED", "PROVISIONAL"}
-    => selected_model # m
+    \A m \in Models :
+        model_evidence[m] \in {"UNVERIFIED", "PROVISIONAL"}
+        => selected_model # m
 
 =============================================================================

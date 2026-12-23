@@ -277,6 +277,7 @@ def create_isolated_test_db(
     grant_status: str = "active",
     grant_execution_modes: str = "ONE_SHOT,AGENTIC",
     grant_allowed_task_classes: str = "coding",
+    overwrite: bool = False,
 ) -> str:
     """Create a fully reproducible isolated test database.
 
@@ -284,8 +285,18 @@ def create_isolated_test_db(
     deterministic model fixture and one deterministic grant fixture.
 
     Returns the db_path.
+
+    Non-destructive by default: if the target database file already exists, this
+    raises FileExistsError unless ``overwrite=True`` is explicitly passed. This
+    makes initialization safe and explicit, so a test can never silently destroy
+    an existing database.
     """
     if os.path.exists(db_path):
+        if not overwrite:
+            raise FileExistsError(
+                f"refusing to overwrite existing database: {db_path} "
+                f"(pass overwrite=True to explicitly replace it)"
+            )
         os.remove(db_path)
 
     create_schema(db_path)

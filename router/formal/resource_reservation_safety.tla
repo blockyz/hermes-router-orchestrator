@@ -24,8 +24,13 @@ CONSTANTS QuotaIdentities, ReservationStates, CapacityCeiling, MaxReservations
    The actual implementation capacity ceiling is 10 (scheduler.py:_check_quota).
 *)
 
+(* 
+   TYPEOK FIX: Use a proper set-of-records comprehension.
+   [state \in A, quota_identity \in B] is the SET of all records with those
+   fields. The old [state |-> A, quota_identity |-> B] was a record of sets.
+*)
 TypeOK ==
-    /\ reservations \in [1..MaxReservations -> [state |-> ReservationStates, quota_identity |-> QuotaIdentities \union {"none"}]]
+    /\ reservations \in [1..MaxReservations -> [state : ReservationStates, quota_identity : QuotaIdentities \union {"none"}]]
     /\ active_count \in [QuotaIdentities -> 0..CapacityCeiling]
     /\ next_id \in 1..(MaxReservations + 1)
 
@@ -58,12 +63,15 @@ ReleaseReservation(rid) ==
     /\ active_count' = [active_count EXCEPT ![reservations[rid].quota_identity] = @ - 1]
     /\ next_id' = next_id
 
-(* Mark unknown outcome *)
+(* Mark unknown outcome.
+   FIX: Does NOT decrement active_count. UNKNOWN_OUTCOME reservations continue
+   consuming internal capacity until authoritative reconciliation, matching
+   router/scheduler.py:345-352 and :422-431 (no expires_at filter). *)
 MarkUnknown(rid) ==
     /\ rid \in DOMAIN reservations
     /\ reservations[rid].state = "RESERVED"
     /\ reservations' = [reservations EXCEPT ![rid].state = "UNKNOWN_OUTCOME"]
-    /\ active_count' = [active_count EXCEPT ![reservations[rid].quota_identity] = @ - 1]
+    /\ active_count' = active_count   (* No decrement: UNKNOWN_OUTCOME consumes capacity *)
     /\ next_id' = next_id
 
 Next ==
@@ -77,21 +85,34 @@ Spec == Init /\ [][Next]_<<reservations, active_count, next_id>>
 (* INVARIANTS *)
 CapacityRespected == \A q \in QuotaIdentities : active_count[q] <= CapacityCeiling
 
-IdempotencyKeyUnique ==
-    \A rid1, rid2 \in DOMAIN reservations :
-        rid1 # rid2
-        /\ reservations[rid1].state = "RESERVED"
-        /\ reservations[rid2].state = "RESERVED"
-        /\ reservations[rid1].quota_identity = reservations[rid2].quota_identity
-        => rid1 = rid2
+(* FIX: IdempotencyKeyUnique is now expressed as a conservation invariant:
+   each quota identity can have at most CapacityCeiling active (RESERVED or
+   UNKNOWN_OUTCOME) reservations. The model does not track per-reservation
+   idempotency keys (the actual key is derived from run_id:model_id in
+   scheduler.py); this invariant bounds concurrent active reservations.
+   The full idempotency-key uniqueness is SOURCE-VERIFIED in scheduler.py. *)
+(* Helper: count active (RESERVED or UNKNOWN_OUTCOME) reservations for a quota
+   identity. Used by ActiveReservationBounded and ActiveCountConservation. *)
+ActiveResCount(q) ==
+    Cardinality({rid \in DOMAIN reservations :
+        /\ reservations[rid].quota_identity = q
+        /\ reservations[rid].state \in {"RESERVED", "UNKNOWN_OUTCOME"}
+    })
+
+ActiveReservationBounded ==
+    \A q \in QuotaIdentities :
+        ActiveResCount(q) <= CapacityCeiling
 
 ValidStateTransitions ==
     \A rid \in DOMAIN reservations :
         reservations[rid].state \in ReservationStates
 
-UnknownOutcomeTracked ==
-    \A rid \in DOMAIN reservations :
-        reservations[rid].state = "UNKNOWN_OUTCOME"
-        => active_count[reservations[rid].quota_identity] < CapacityCeiling
+(* FIX: UnknownOutcomeTracked now reflects the implementation: UNKNOWN_OUTCOME
+   reservations consume capacity (active_count is NOT decremented). The invariant
+   checks that the active_count correctly reflects the number of RESERVED +
+   UNKNOWN_OUTCOME reservations per quota identity. *)
+ActiveCountConservation ==
+    \A q \in QuotaIdentities :
+        active_count[q] = ActiveResCount(q)
 
 =============================================================================

@@ -10,8 +10,14 @@ VARIABLES candidates, eligible_candidates
 
 CONSTANTS Candidates, LifecycleStates, AuthorizationStates
 
+(* 
+   TYPEOK FIX: Use the TLA+ type notation [field : Set] for a set of records.
+   [state : LifecycleStates, authorization : AuthorizationStates] is the SET of
+   all records with those fields. The old [state |-> LifecycleStates,
+   authorization |-> AuthorizationStates] was a record of sets.
+*)
 TypeOK ==
-    /\ candidates \in [Candidates -> [state |-> LifecycleStates, authorization |-> AuthorizationStates]]
+    /\ candidates \in [Candidates -> [state : LifecycleStates, authorization : AuthorizationStates]]
     /\ eligible_candidates \in SUBSET Candidates
 
 Init ==
@@ -31,10 +37,15 @@ GrantAuth(c) ==
     /\ candidates' = [candidates EXCEPT ![c].authorization = "granted"]
     /\ eligible_candidates' = IF candidates'[c].state = "activated" THEN eligible_candidates \union {c} ELSE eligible_candidates
 
-(* Revoke authorization *)
+(* Revoke authorization.
+   FIX: If the candidate was activated, revocation also deactivates it.
+   This ensures ActivationRequiresAuthorization holds: an activated candidate
+   must have authorization = granted. *)
 RevokeAuth(c) ==
     /\ candidates[c].authorization = "granted"
-    /\ candidates' = [candidates EXCEPT ![c].authorization = "revoked"]
+    /\ candidates' = [candidates EXCEPT ![c] = 
+        [state |-> IF candidates[c].state = "activated" THEN "deactivated" ELSE candidates[c].state,
+         authorization |-> "revoked"]]
     /\ eligible_candidates' = eligible_candidates \ {c}
 
 (* Activate a candidate (requires authorization) *)
@@ -97,10 +108,12 @@ EligibleCandidatesValid ==
     \A c \in eligible_candidates :
         candidates[c].state = "activated" /\ candidates[c].authorization = "granted"
 
-NoInvalidTransitionToAuthorized ==
-    \A c \in Candidates :
-        candidates'[c].authorization = "granted"
-        => candidates[c].authorization = "granted"
-           \/ (candidates[c].state = "registered" /\ candidates[c].authorization = "pending")
+(* 
+   NoInvalidTransitionToAuthorized is REMOVED: it referenced primed candidates'
+   and was valid only as an action property, not a checkable invariant. The
+   model already enforces the equivalent constraint structurally: GrantAuth
+   requires authorization = "pending" (not "revoked"), so a revoked candidate
+   cannot be re-authorized.
+*)
 
 =============================================================================

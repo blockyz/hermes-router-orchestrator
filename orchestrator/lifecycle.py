@@ -765,31 +765,38 @@ class ExecutionLifecycleCoordinator:
         """Evaluate acceptance criteria.
         
         Requires EXECUTION_SUCCEEDED state.
-        
+
+        The authoritative TaskResult owned by this Lifecycle is evaluated and
+        transitioned. The Lifecycle reaches FINALIZED only when the TaskResult
+        transition to SUCCEEDED genuinely succeeds (a valid, task-matching
+        acceptance evaluation). Otherwise it transitions to ACCEPTANCE_REJECTED
+        and the TaskResult is FAILED.
+
         Invocation ID lifecycle:
         - Clears invocation ID after recording the final trace (success or rejection).
         """
         self._check_and_set_state(task.task_id, LifecycleState.EXECUTION_SUCCEEDED, LifecycleState.EXECUTION_SUCCEEDED)
         
-        evaluation = evaluate_acceptance(
-            task.task_id,
-            task.acceptance_criteria,
-            criterion_results
-        )
+        task_result = self._task_results.get(task.task_id)
+        if task_result is None:
+            raise LifecycleError(f"No TaskResult for task {task.task_id}")
         
-        if evaluation.success:
-            # Transition task result to SUCCEEDED
-            task_result = self._task_results.get(task.task_id)
-            if task_result:
-                task_result.evaluate_and_transition_to_success(task.acceptance_criteria)
+        # Record the criterion results on the authoritative TaskResult, then
+        # evaluate acceptance and transition it. The transition returns True
+        # only when acceptance genuinely passed with a valid, task-matching
+        # evaluation.
+        task_result.criterion_results = list(criterion_results)
+        transitioned = task_result.evaluate_and_transition_to_success(task.acceptance_criteria)
+        evaluation = task_result.acceptance_evaluation
+        
+        if transitioned and evaluation is not None and evaluation.success and evaluation.is_valid():
+            # FINALIZED only when the TaskResult transition to SUCCEEDED succeeded.
             self._check_and_set_state(task.task_id, LifecycleState.EXECUTION_SUCCEEDED, LifecycleState.FINALIZED)
             # Clear invocation ID after final success trace
             self._clear_invocation_id(task.task_id)
         else:
             self._check_and_set_state(task.task_id, LifecycleState.EXECUTION_SUCCEEDED, LifecycleState.ACCEPTANCE_REJECTED)
-            # Transition task result to FAILED
-            task_result = self._task_results.get(task.task_id)
-            if task_result:
+            if task_result.state != TaskState.FAILED:
                 task_result.state = TaskState.FAILED
             # Record trace for acceptance rejection with explicit invocation ID
             invocation_id = self._invocation_ids.get(task.task_id)
@@ -817,6 +824,18 @@ class ExecutionLifecycleCoordinator:
         reservation_id = self._reservation_ids.get(task.task_id)
         if reservation_id:
             self.reservation_api.release_reservation(reservation_id)
+    
+    def adopt_reservation(self, task: TaskContract, reservation_id: str) -> None:
+        """Adopt an externally-created reservation for this task.
+
+        Transitions READY -> RESERVED and stores the reservation_id. This is the
+        public alternative to directly mutating the Lifecycle's private state;
+        the authoritative TaskResult created by prepare_task() is preserved.
+
+        Requires READY state.
+        """
+        self._check_and_set_state(task.task_id, LifecycleState.READY, LifecycleState.RESERVED)
+        self._reservation_ids[task.task_id] = reservation_id
     
     def get_task_state(self, task_id: str) -> LifecycleState:
         """Get current lifecycle state for a task."""

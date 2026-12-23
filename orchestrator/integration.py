@@ -13,8 +13,7 @@ from .lifecycle import (
     ExecutionLifecycleCoordinator, ExecutionAdapter, ReservationAPI,
     InvocationResult, InvocationOutcome, LifecycleState, LifecycleError,
     ConfirmationResult, DefinitivePreDispatchError
-)
-from .results import TaskResult, FailureCategory
+ )
 
 
 class IntegrationError(Exception):
@@ -260,14 +259,15 @@ class ExecutionIntegrationCoordinator:
             self._handle_preparation_failure(task_id, reservation_id, e)
             raise
         
-        # Step 6: Set state to RESERVED since we already created the reservation
-        self.lifecycle._task_states[task_id] = LifecycleState.RESERVED
-        self.lifecycle._reservation_ids[task_id] = reservation_id
-        self.lifecycle._task_results[task_id] = TaskResult(
-            task_id=task_id,
-            parent_request_id=contract.parent_request_id,
-            state=None
-        )
+        # Step 6: Adopt the reservation in the lifecycle coordinator. This
+        # transitions READY -> RESERVED and stores the reservation_id via the
+        # public API, preserving the authoritative TaskResult created by
+        # prepare_task() (state=PENDING).
+        self.lifecycle.adopt_reservation(contract, reservation_id)
+        if self.lifecycle.get_task_state(task_id) != LifecycleState.RESERVED:
+            raise IntegrationError(
+                f"Task {task_id} did not reach RESERVED after reservation"
+            )
         
         return context
     

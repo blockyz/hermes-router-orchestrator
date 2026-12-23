@@ -50,6 +50,7 @@ from orchestrator.lifecycle import (
     ExecutionLifecycleCoordinator, ExecutionAdapter, ReservationAPI,
     InvocationResult, InvocationOutcome, LifecycleError,
 )
+from orchestrator.states import TaskState
 from orchestrator.integration import IntegrationError
 import importlib.util as _importlib_util
 import os as _os
@@ -664,6 +665,379 @@ class TestMultiprocessConcurrency(unittest.TestCase):
             self.assertEqual(grant["status"], "exhausted")
             self.assertEqual(grant["calls_used"], 5)
             self.assertEqual(grant["tool_invocations_used"], 5)
+
+
+class TestAuthoritativeTaskResultFlow(unittest.TestCase):
+    """The single authoritative TaskResult flow.
+
+    A successful Task must satisfy all relevant invariants:
+    - Acceptance is genuinely valid for the Task Contract.
+    - The actual Lifecycle-owned TaskResult records the relevant criterion
+      results and valid evaluation.
+    - Its state is genuinely TaskState.SUCCEEDED.
+    - The Lifecycle reaches FINALIZED only when the TaskResult transition
+      succeeds.
+    - The final response is constructed from that same authoritative
+      TaskResult.
+    - ParentResult serialization works for the resulting TaskResult.
+    - Rejection and failure paths remain internally consistent.
+
+    A test must never silently pass merely because the response was not
+    successful. We assert the expected status and all required state
+    transitions.
+    """
+
+    def test_success_taskresult_is_authoritative_and_succeeded(self):
+        with _TempDB() as db:
+            slice_ = WP2AVerticalSlice(db_path=db.db_path, run_id=WP2A_RUN_ID)
+            contract = _make_contract("auth-1")
+            task_id = contract.task_id
+
+            response = slice_.execute(contract)
+
+            # Assert the expected status (never silently pass).
+            self.assertEqual(response["status"], "success")
+
+            # The Lifecycle reached FINALIZED.
+            self.assertEqual(slice_.lifecycle.get_task_state(task_id),
+                             LifecycleState.FINALIZED)
+
+            # The Lifecycle-owned TaskResult is genuinely SUCCEEDED.
+            task_result = slice_.lifecycle.get_task_result(task_id)
+            self.assertIsNotNone(task_result)
+            self.assertEqual(task_result.state, TaskState.SUCCEEDED)
+
+            # The TaskResult records the relevant criterion results.
+            self.assertEqual(len(task_result.criterion_results), 1)
+            self.assertEqual(task_result.criterion_results[0].criterion_id,
+                             "objective-satisfied")
+            self.assertEqual(task_result.criterion_results[0].verification_outcome,
+                             VerificationOutcome.PASSED)
+
+            # The TaskResult holds a valid, task-matching acceptance evaluation.
+            evaluation = task_result.acceptance_evaluation
+            self.assertIsNotNone(evaluation)
+            self.assertTrue(evaluation.success)
+            self.assertTrue(evaluation.is_valid())
+            self.assertEqual(evaluation.task_id, task_id)
+
+            # The final response is constructed from the same authoritative
+            # TaskResult (task_state reflects its genuine state).
+            self.assertEqual(response["result"]["task_state"],
+                             TaskState.SUCCEEDED.value)
+
+    def test_failure_path_is_internally_consistent(self):
+        """When acceptance fails, the Lifecycle is ACCEPTANCE_REJECTED and the
+        TaskResult is FAILED (not SUCCEEDED)."""
+        with _TempDB() as db:
+            slice_ = WP2AVerticalSlice(db_path=db.db_path, run_id=WP2A_RUN_ID)
+            contract = _make_contract("auth-fail")
+            task_id = contract.task_id
+
+            # Drive to EXECUTION_SUCCEEDED, then evaluate with a FAILING criterion.
+            context = slice_.coordinator.execute_task(contract, WP2A_RUN_ID)
+            slice_.protected_adapter.set_route_identity(
+                context.selected_model, context.selected_provider,
+                context.quota_identity, context.execution_mode,
+            )
+            slice_.coordinator.start_execution(contract)
+            result = slice_.protected_adapter.last_result
+            slice_.coordinator.complete_execution(contract, result)
+            self.assertEqual(slice_.lifecycle.get_task_state(task_id),
+                             LifecycleState.EXECUTION_SUCCEEDED)
+
+            # Evaluate acceptance with a FAILING criterion result.
+            failing_criteria = [
+                CriterionResult(
+                    criterion_id="objective-satisfied",
+                    verification_outcome=VerificationOutcome.FAILED,
+                    verification_provenance="local-deterministic",
+                )
+            ]
+            acceptance = slice_.coordinator.evaluate_acceptance(
+                contract, failing_criteria
+            )
+
+            # Acceptance failed.
+            self.assertFalse(acceptance.success)
+            # The Lifecycle is ACCEPTANCE_REJECTED (terminal), not FINALIZED.
+            self.assertEqual(slice_.lifecycle.get_task_state(task_id),
+                             LifecycleState.ACCEPTANCE_REJECTED)
+            # The authoritative TaskResult is FAILED, not SUCCEEDED.
+            task_result = slice_.lifecycle.get_task_result(task_id)
+            self.assertEqual(task_result.state, TaskState.FAILED)
+
+    def test_parentresult_serialization_works(self):
+        """ParentResult serialization works for the resulting TaskResult."""
+        from orchestrator.results import ParentResult
+        with _TempDB() as db:
+            slice_ = WP2AVerticalSlice(db_path=db.db_path, run_id=WP2A_RUN_ID)
+            contract = _make_contract("auth-parent")
+            task_id = contract.task_id
+
+            response = slice_.execute(contract)
+            self.assertEqual(response["status"], "success")
+
+            task_result = slice_.lifecycle.get_task_result(task_id)
+            self.assertEqual(task_result.state, TaskState.SUCCEEDED)
+
+            # ParentResult serialization produces a valid envelope.
+            parent = ParentResult(parent_request_id=task_id,
+                                  task_results=[task_result])
+            envelope = parent.to_dict()
+            self.assertEqual(envelope["parent_request_id"], task_id)
+            self.assertEqual(envelope["task_results"][0]["task_id"], task_id)
+            self.assertEqual(envelope["task_results"][0]["state"],
+                             TaskState.SUCCEEDED.value)
+
+
+def _mp_claim_dispatch(db_path, reservation_id, result_queue):
+    """Worker: claim dispatch for a reservation in a separate process."""
+    import sys as _sys
+    import os as _os
+    import importlib.util as _importlib_util
+    _root = _os.path.dirname(_os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))))
+    if _root not in _sys.path:
+        _sys.path.insert(0, _root)
+    try:
+        from router.scheduler import Scheduler
+    except ImportError:
+        _spec = _importlib_util.spec_from_file_location(
+            "wp2a_mp_scheduler", _os.path.join(_root, "router", "scheduler.py"))
+        _sched_mod = _importlib_util.module_from_spec(_spec)
+        _spec.loader.exec_module(_sched_mod)
+        Scheduler = _sched_mod.Scheduler
+    try:
+        scheduler = Scheduler(db_path=db_path)
+        result = scheduler.claim_dispatch(reservation_id)
+        result_queue.put(("success", result))
+    except Exception as e:
+        result_queue.put(("error", str(e)))
+
+
+def _mp_start_execution(db_path, run_id, model_id, quota_identity, task_id,
+                        result_queue):
+    """Worker: run start_execution in a separate process against a shared DB.
+
+    Uses the real coordinator + Scheduler-backed reservation API. Returns the
+    outcome (dispatched / already-dispatched error) and the invocation count.
+    """
+    import sys as _sys
+    import os as _os
+    import importlib.util as _importlib_util
+    _root = _os.path.dirname(_os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))))
+    if _root not in _sys.path:
+        _sys.path.insert(0, _root)
+    try:
+        from router.scheduler import Scheduler
+    except ImportError:
+        _spec = _importlib_util.spec_from_file_location(
+            "wp2a_mp_sched2", _os.path.join(_root, "router", "scheduler.py"))
+        _sched_mod = _importlib_util.module_from_spec(_spec)
+        _spec.loader.exec_module(_sched_mod)
+        Scheduler = _sched_mod.Scheduler
+    from orchestrator.lifecycle import (
+        ExecutionLifecycleCoordinator, ExecutionAdapter, ReservationAPI,
+        InvocationResult, InvocationOutcome, ConfirmationResult,
+    )
+    from orchestrator.contracts import (
+        TaskContract, AcceptanceCriterion, VerificationType, ExecutionMode,
+    )
+
+    class _Adapter(ExecutionAdapter):
+        def __init__(self):
+            self.count = 0
+        def invoke(self, task, reservation_id=None):
+            self.count += 1
+            return InvocationResult(outcome=InvocationOutcome.STARTED,
+                                    task_id=task.task_id, resolved_model=model_id)
+        def confirm_start(self, invocation_id):
+            return ConfirmationResult.CONFIRMED
+
+    class _Res(ReservationAPI):
+        def __init__(self, sched):
+            self._s = sched
+        def create_reservation(self, quota_identity, run_id, model_id,
+                               estimated_requests=1, ttl_seconds=300):
+            return self._s.create_reservation(quota_identity, run_id, model_id,
+                                              idempotency_key=f"{run_id}:{model_id}")
+        def consume_reservation(self, rid):
+            return self._s.consume_reservation(rid)
+        def release_reservation(self, rid):
+            return self._s.release_reservation(rid)
+        def mark_unknown_outcome(self, rid):
+            return self._s.mark_unknown_outcome(rid)
+        def claim_dispatch(self, rid):
+            return self._s.claim_dispatch(rid)
+        def clear_dispatch(self, rid):
+            self._s.clear_dispatch(rid)
+
+    try:
+        scheduler = Scheduler(db_path=db_path)
+        # Re-create (idempotent) the reservation with the same key.
+        reservation = scheduler.create_reservation(
+            quota_identity, run_id, model_id,
+            idempotency_key=f"{run_id}:{model_id}")
+        reservation_id = reservation["reservation_id"]
+
+        adapter = _Adapter()
+        coordinator = ExecutionLifecycleCoordinator(adapter, _Res(scheduler),
+                                                     run_id=run_id)
+        criteria = [AcceptanceCriterion(
+            criterion_id="objective-satisfied",
+            description="objective",
+            verification_type=VerificationType.AUTO,
+            mandatory=True,
+        )]
+        contract = TaskContract(
+            task_id=task_id, parent_request_id=run_id,
+            objective="o", required_capability="ROUTINE_CODING",
+            task_class="coding",
+            execution_mode_requirement=ExecutionMode.ANY,
+            acceptance_criteria=criteria,
+        )
+        coordinator.prepare_task(contract)
+        coordinator.adopt_reservation(contract, reservation_id)
+        coordinator.set_model_identity(task_id, model_id)
+        try:
+            coordinator.start_execution(contract)
+            result_queue.put(("dispatched", adapter.count))
+        except Exception as e:
+            result_queue.put(("error", type(e).__name__, str(e)))
+    except Exception as e:
+        result_queue.put(("fatal", str(e)))
+
+
+class TestCrossProcessDispatchIdempotency(unittest.TestCase):
+    """Genuine cross-process durable dispatch idempotency using a shared
+    persistent SQLite database.
+
+    The in-process per-task RLock and the SQLite dispatch claim are useful, but
+    they do not by themselves prove every possible concurrency or restart
+    guarantee. These tests run the dispatch claim and re-dispatch attempts in
+    separate operating-system processes sharing one database, verifying that a
+    request which already claimed/dispatched its Attempt cannot dispatch the
+    side effect again after a coordinator restart or a new process.
+
+    The implementation establishes AT-MOST-ONCE dispatch protection, not
+    exactly-once external execution. See test_crash_window_honest_limitation.
+    """
+
+    def _new_db(self):
+        tmp = tempfile.mkdtemp(prefix="wp2a-xproc-")
+        db_path = os.path.join(tmp, "wp2a_test.db")
+        create_isolated_test_db(db_path)
+        return tmp, db_path
+
+    def test_claim_dispatch_in_separate_process_is_durable(self):
+        """A dispatch claim made in one process is visible to a second process
+        (shared persistent SQLite), preventing re-dispatch."""
+        tmp, db_path = self._new_db()
+        try:
+            from router.scheduler import Scheduler
+            scheduler = Scheduler(db_path=db_path)
+            reservation = scheduler.create_reservation(
+                WP2A_QUOTA_IDENTITY, WP2A_RUN_ID, WP2A_MODEL_ID,
+                idempotency_key=f"{WP2A_RUN_ID}:{WP2A_MODEL_ID}")
+            reservation_id = reservation["reservation_id"]
+
+            # Claim dispatch in a separate process.
+            result_queue = multiprocessing.Queue()
+            p = multiprocessing.Process(
+                target=_mp_claim_dispatch,
+                args=(db_path, reservation_id, result_queue),
+            )
+            p.start()
+            p.join(timeout=30)
+            self.assertFalse(p.is_alive(), "claim worker did not finish")
+            status, result = result_queue.get_nowait()
+            self.assertEqual(status, "success")
+            self.assertFalse(result["already_dispatched"])
+
+            # In the main process (a "restart"), the claim is visible.
+            scheduler2 = Scheduler(db_path=db_path)
+            claim2 = scheduler2.claim_dispatch(reservation_id)
+            self.assertTrue(claim2["already_dispatched"])
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+
+    def test_second_process_cannot_redispatch_after_claim(self):
+        """After start_execution in one process claims dispatch, a new process
+        with the same reservation cannot re-dispatch the side effect."""
+        tmp, db_path = self._new_db()
+        run_id, model_id, quota = WP2A_RUN_ID, WP2A_MODEL_ID, WP2A_QUOTA_IDENTITY
+        task_id = "xproc-task"
+        try:
+            # First process: start_execution claims dispatch and invokes once.
+            result_queue = multiprocessing.Queue()
+            p1 = multiprocessing.Process(
+                target=_mp_start_execution,
+                args=(db_path, run_id, model_id, quota, task_id, result_queue),
+            )
+            p1.start()
+            p1.join(timeout=30)
+            self.assertFalse(p1.is_alive(), "first worker did not finish")
+            first = result_queue.get_nowait()
+            self.assertEqual(first[0], "dispatched")
+            self.assertEqual(first[1], 1)
+
+            # Second process: same reservation, must NOT re-dispatch.
+            result_queue2 = multiprocessing.Queue()
+            p2 = multiprocessing.Process(
+                target=_mp_start_execution,
+                args=(db_path, run_id, model_id, quota, task_id, result_queue2),
+            )
+            p2.start()
+            p2.join(timeout=30)
+            self.assertFalse(p2.is_alive(), "second worker did not finish")
+            second = result_queue2.get_nowait()
+            # The second process must fail to dispatch (already dispatched).
+            self.assertEqual(second[0], "error")
+            self.assertEqual(second[1], "LifecycleError")
+            self.assertIn("already dispatched", second[2])
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+
+    def test_crash_window_honest_limitation(self):
+        """The crash window between the durable dispatch claim and the actual
+        adapter invocation is documented honestly.
+
+        If a process crashes AFTER claim_dispatch (dispatched_at set) but BEFORE
+        the adapter.invoke() side effect, the reservation is permanently marked
+        dispatched. A restarted coordinator sees already_dispatched=True and
+        refuses to dispatch, so the side effect is NEVER executed. This is
+        at-most-once dispatch protection, not exactly-once external execution.
+        """
+        tmp, db_path = self._new_db()
+        try:
+            from router.scheduler import Scheduler
+            scheduler = Scheduler(db_path=db_path)
+            reservation = scheduler.create_reservation(
+                WP2A_QUOTA_IDENTITY, WP2A_RUN_ID, WP2A_MODEL_ID,
+                idempotency_key=f"{WP2A_RUN_ID}:{WP2A_MODEL_ID}")
+            reservation_id = reservation["reservation_id"]
+
+            # Simulate a crash after the dispatch claim but before invocation:
+            # dispatched_at is set, but the reservation is still RESERVED.
+            claim = scheduler.claim_dispatch(reservation_id)
+            self.assertFalse(claim["already_dispatched"])
+
+            # A restarted coordinator (new process) cannot re-dispatch.
+            result_queue = multiprocessing.Queue()
+            p = multiprocessing.Process(
+                target=_mp_start_execution,
+                args=(db_path, WP2A_RUN_ID, WP2A_MODEL_ID, WP2A_QUOTA_IDENTITY,
+                      "crash-task", result_queue),
+            )
+            p.start()
+            p.join(timeout=30)
+            self.assertFalse(p.is_alive(), "worker did not finish")
+            result = result_queue.get_nowait()
+            # The side effect is NOT executed: at-most-once, not exactly-once.
+            self.assertEqual(result[0], "error")
+            self.assertIn("already dispatched", result[2])
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
 
 
 class TestStartExecutionRace(unittest.TestCase):

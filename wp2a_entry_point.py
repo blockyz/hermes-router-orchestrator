@@ -40,7 +40,6 @@ from orchestrator.integration import (
     IntegrationError,
 )
 from orchestrator.trace import ExecutionTraceStore
-from orchestrator.results import TaskResult
 from orchestrator.states import TaskState
 
 # Robust router imports: some test modules (e.g. router hook tests) put router/
@@ -418,22 +417,28 @@ class WP2AVerticalSlice:
         state = self.lifecycle.get_task_state(task_id)
 
         # Success requires: lifecycle FINALIZED + valid acceptance +
-        # a genuinely valid TaskResult.state == SUCCEEDED.
+        # a genuinely valid Lifecycle-owned TaskResult.state == SUCCEEDED.
+        # The authoritative TaskResult is owned by the Lifecycle; the response
+        # is constructed from that same object (not a second, separate one).
         if state == LifecycleState.FINALIZED and acceptance is not None and acceptance.success:
-            # Build a TaskResult with state SUCCEEDED and the acceptance evaluation.
-            task_result = TaskResult(
-                task_id=task_id,
-                state=TaskState.SUCCEEDED,
-                acceptance_evaluation=acceptance,
-            )
+            task_result = self.lifecycle.get_task_result(task_id)
 
-            if task_result.state != TaskState.SUCCEEDED:
+            # The authoritative TaskResult must genuinely be SUCCEEDED with a
+            # valid, task-matching acceptance evaluation.
+            if (task_result is None
+                    or task_result.state != TaskState.SUCCEEDED
+                    or task_result.acceptance_evaluation is None
+                    or not task_result.acceptance_evaluation.success
+                    or not task_result.acceptance_evaluation.is_valid()):
+                actual_state = getattr(task_result.state, "value",
+                                       getattr(task_result, "state", "MISSING"))
                 return {
                     "status": "failure",
                     "result": {
                         "task_id": task_id,
-                        "task_state": task_result.state.value,
-                        "error": f"TaskResult.state is {task_result.state.value}, not SUCCEEDED",
+                        "task_state": actual_state,
+                        "error": "Lifecycle is FINALIZED but the authoritative TaskResult "
+                                 "is not genuinely SUCCEEDED with a valid acceptance evaluation",
                     },
                 }
 
@@ -599,8 +604,9 @@ def execute_vertical_slice(host_request: HostRequest,
         db_path = WP2A_TEST_DB
 
     # Create the reproducible isolated test DB (schema + deterministic fixtures)
-    # so the environment is reproducible from a clean checkout.
-    create_isolated_test_db(db_path)
+    # so the environment is reproducible from a clean checkout. The database is
+    # a dedicated WP2-A test database, so overwriting is safe and expected.
+    create_isolated_test_db(db_path, overwrite=True)
 
     # The grant fixture is issued for WP2A_RUN_ID; use the session as the run_id
     # only when it matches the grant, otherwise fall back to the fixture run_id.

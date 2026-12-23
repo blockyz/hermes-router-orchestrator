@@ -249,13 +249,18 @@ def init_router_db():
     conn.close()
 
 
-def migrate_router_db():
+def migrate_router_db(db_path: str = None):
     """Migrate the router database schema.
     
     Adds idempotency_key and dispatched_at columns to quota_reservations if missing.
     Preserves existing idempotency keys and all legacy data during migration.
+
+    ``db_path`` defaults to the canonical ROUTER_DB. Pass an explicit path (e.g.
+    an isolated test database) to migrate a different database.
     """
-    conn = sqlite3.connect(ROUTER_DB)
+    if db_path is None:
+        db_path = ROUTER_DB
+    conn = sqlite3.connect(db_path)
     
     # Check if quota_reservations table exists
     table_exists = conn.execute(
@@ -267,12 +272,12 @@ def migrate_router_db():
         conn.close()
         return
     
-    # Check existing columns
-    cursor = conn.execute("PRAGMA table_info(quota_reservations)")
-    columns = [row[1] for row in cursor.fetchall()]
+    # Check existing columns (fetch once; the cursor is consumed after fetchall).
+    rows = conn.execute("PRAGMA table_info(quota_reservations)").fetchall()
+    columns = [row[1] for row in rows]
     
-    # Check if id is TEXT
-    id_col = [row for row in cursor.fetchall() if row[1] == "id"]
+    # Check if id is TEXT (from the same already-fetched rows).
+    id_col = [row for row in rows if row[1] == "id"]
     id_type = id_col[0][2] if id_col else "TEXT"
     
     has_idempotency_key = "idempotency_key" in columns

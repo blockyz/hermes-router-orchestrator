@@ -11,6 +11,9 @@ EXTENDS Naturals, Sequences, FiniteSets
    
    A fallback candidate must satisfy the ORIGINAL contract requirements.
    Contract preservation is VERIFIED through state transitions, not assumed.
+   
+   Capability and execution-mode predicates are modeled via real mappings
+   (Caps(m), Modes(m)) so that contract preservation is genuinely checked.
 *)
 
 VARIABLES 
@@ -29,6 +32,17 @@ CONSTANTS
     InitialCapability,    (* Initial capability requirement *)
     InitialMode           (* Initial execution mode requirement *)
 
+(* 
+   Capability and execution-mode mappings, defined as TLA+ operators so they
+   can be configured in the model file (not the config file, which does not
+   support function construction syntax).
+*)
+ModelCapabilities == [m \in Models |-> 
+    IF m = "model-1" THEN Capabilities ELSE {"tool-calling"}]
+
+ModelModes == [m \in Models |-> 
+    IF m = "model-1" THEN ExecutionModes ELSE {"ONE_SHOT", "ANY"}]
+
 TypeOK ==
     /\ selected_model \in Models \union {"none"}
     /\ fallback_count \in 0..3
@@ -43,11 +57,11 @@ Init ==
     /\ required_capability = InitialCapability
     /\ execution_mode = InitialMode
 
-(* Model has required capability *)
-HasCapability(m, cap) == TRUE  (* Abstract: model capability is external to this model *)
+(* Model has required capability (real mapping, not constant true) *)
+HasCapability(m, cap) == cap \in ModelCapabilities[m]
 
-(* Model supports execution mode *)
-SupportsMode(m, mode) == TRUE  (* Abstract: model execution mode is external *)
+(* Model supports execution mode (real mapping, not constant true) *)
+SupportsMode(m, mode) == mode \in ModelModes[m]
 
 (* Initial selection - must satisfy contract *)
 SelectModel(m) ==
@@ -70,7 +84,8 @@ Fail(f) ==
     /\ required_capability' = required_capability
     /\ execution_mode' = execution_mode
 
-(* Fallback to different model - MUST satisfy ORIGINAL contract *)
+(* Fallback to different model - MUST satisfy ORIGINAL contract.
+   last_failure is preserved (not reset) so NoFallbackWithoutFailure holds. *)
 Fallback(m) ==
     /\ m \in Models
     /\ m # selected_model              (* Different model identity *)
@@ -80,30 +95,17 @@ Fallback(m) ==
     /\ SupportsMode(m, InitialMode)         (* Preserves execution mode *)
     /\ selected_model' = m
     /\ fallback_count' = fallback_count + 1
-    /\ last_failure' = "none"
+    /\ last_failure' = last_failure    (* Preserve failure classification *)
     /\ required_capability' = required_capability
     /\ execution_mode' = execution_mode
 
-(* Final failure - terminal for auth/policy failures *)
+(* Final failure - terminal for auth/policy failures.
+   Preserves failure classification for audit. *)
 FinalFailure ==
     /\ last_failure \in {"auth_credential_failure", "policy_rejection"}
     /\ selected_model' = "none"
-    /\ fallback_count' = 0
-    /\ last_failure' = "none"
-    /\ required_capability' = required_capability
-    /\ execution_mode' = execution_mode
-
-(* No valid fallback exists - all candidates rejected *)
-NoValidFallback ==
-    /\ last_failure # "none"
-    /\ fallback_count < 3
-    /\ \A m \in Models :
-        m # selected_model
-        => ~HasCapability(m, required_capability)
-           \/ ~SupportsMode(m, execution_mode)
-    /\ selected_model' = selected_model
     /\ fallback_count' = fallback_count
-    /\ last_failure' = last_failure
+    /\ last_failure' = last_failure    (* Preserve failure classification *)
     /\ required_capability' = required_capability
     /\ execution_mode' = execution_mode
 
@@ -112,7 +114,6 @@ Next ==
     \/ \E f \in FailureCategories : Fail(f)
     \/ \E m \in Models : Fallback(m)
     \/ FinalFailure
-    \/ NoValidFallback
 
 Spec == Init /\ [][Next]_<<selected_model, fallback_count, last_failure, required_capability, execution_mode>>
 
@@ -122,17 +123,24 @@ Spec == Init /\ [][Next]_<<selected_model, fallback_count, last_failure, require
 CapabilityImmutable == required_capability = InitialCapability
 ModeImmutable == execution_mode = InitialMode
 
-(* Fallback preserves contract: selected model satisfies original requirements *)
+(* Fallback preserves contract: when a model IS selected after a fallback, it
+   satisfies the original contract. When selected_model = "none" (final
+   failure), the invariant does not apply. *)
 FallbackPreservesContract ==
-    fallback_count > 0 
-    => /\ selected_model # "none"
-       /\ HasCapability(selected_model, InitialCapability)
+    /\ fallback_count > 0
+    /\ selected_model \in Models
+    => /\ HasCapability(selected_model, InitialCapability)
        /\ SupportsMode(selected_model, InitialMode)
 
 (* No fallback without classified failure *)
 NoFallbackWithoutFailure == fallback_count > 0 => last_failure # "none"
 
-(* Fallback changes model identity *)
-FallbackChangesModel == fallback_count > 0 => selected_model # InitialModel
+(* Fallback changes model identity: when a model IS selected after a fallback,
+   it is different from the initial model. When selected_model = "none" (final
+   failure), the invariant does not apply. *)
+FallbackChangesModel ==
+    /\ fallback_count > 0
+    /\ selected_model \in Models
+    => selected_model # InitialModel
 
 =============================================================================
