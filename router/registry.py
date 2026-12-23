@@ -233,7 +233,8 @@ def init_router_db():
         id TEXT PRIMARY KEY, quota_identity TEXT, run_id TEXT,
         model_id TEXT, estimated_requests INTEGER, estimated_tokens INTEGER,
         reserved_at TEXT, expires_at TEXT, actual_usage TEXT,
-        accounting_confidence TEXT, status TEXT, idempotency_key TEXT UNIQUE)""")
+        accounting_confidence TEXT, status TEXT, idempotency_key TEXT UNIQUE,
+        dispatched_at TEXT)""")
     conn.execute("""CREATE TABLE IF NOT EXISTS grants (
         grant_id TEXT PRIMARY KEY, model_id TEXT, provider TEXT,
         quota_identity TEXT, run_id TEXT, granted_by TEXT, max_calls INTEGER,
@@ -251,11 +252,22 @@ def init_router_db():
 def migrate_router_db():
     """Migrate the router database schema.
     
-    Adds idempotency_key column to quota_reservations if missing.
+    Adds idempotency_key and dispatched_at columns to quota_reservations if missing.
+    Preserves existing idempotency keys and all legacy data during migration.
     """
     conn = sqlite3.connect(ROUTER_DB)
     
-    # Check if idempotency_key column exists
+    # Check if quota_reservations table exists
+    table_exists = conn.execute(
+        "SELECT name FROM sqlite_master WHERE type='table' AND name='quota_reservations'"
+    ).fetchone()
+    
+    if not table_exists:
+        # No table to migrate; init_router_db owns creation.
+        conn.close()
+        return
+    
+    # Check existing columns
     cursor = conn.execute("PRAGMA table_info(quota_reservations)")
     columns = [row[1] for row in cursor.fetchall()]
     
@@ -263,30 +275,55 @@ def migrate_router_db():
     id_col = [row for row in cursor.fetchall() if row[1] == "id"]
     id_type = id_col[0][2] if id_col else "TEXT"
     
-    needs_migration = "idempotency_key" not in columns or id_type == "INTEGER"
+    has_idempotency_key = "idempotency_key" in columns
+    has_dispatched_at = "dispatched_at" in columns
     
-    if needs_migration:
-        # Table rebuild required to add UNIQUE constraint or change id type
+    needs_table_rebuild = "idempotency_key" not in columns or id_type == "INTEGER"
+    needs_add_dispatched_at = not has_dispatched_at
+    
+    if needs_table_rebuild:
+        # Table rebuild required to add UNIQUE constraint or change id type.
+        # Preserves all existing data including idempotency keys.
         conn.execute("BEGIN IMMEDIATE")
         
         conn.execute("""CREATE TABLE quota_reservations_new (
             id TEXT PRIMARY KEY, quota_identity TEXT, run_id TEXT,
             model_id TEXT, estimated_requests INTEGER, estimated_tokens INTEGER,
             reserved_at TEXT, expires_at TEXT, actual_usage TEXT,
-            accounting_confidence TEXT, status TEXT, idempotency_key TEXT UNIQUE)""")
+            accounting_confidence TEXT, status TEXT, idempotency_key TEXT UNIQUE,
+            dispatched_at TEXT)""")
         
-        # Copy data - convert INTEGER id to TEXT
-        conn.execute("""INSERT INTO quota_reservations_new 
-            (id, quota_identity, run_id, model_id, estimated_requests, 
-             estimated_tokens, reserved_at, expires_at, actual_usage,
-             accounting_confidence, status, idempotency_key)
-            SELECT CAST(id AS TEXT), quota_identity, run_id, model_id, estimated_requests,
-             estimated_tokens, reserved_at, expires_at, actual_usage,
-             accounting_confidence, status, NULL
-            FROM quota_reservations""")
+        # Copy data - convert INTEGER id to TEXT; preserve existing
+        # idempotency_key if present, else NULL.
+        if has_idempotency_key:
+            conn.execute("""INSERT INTO quota_reservations_new 
+                (id, quota_identity, run_id, model_id, estimated_requests, 
+                 estimated_tokens, reserved_at, expires_at, actual_usage,
+                 accounting_confidence, status, idempotency_key, dispatched_at)
+                SELECT CAST(id AS TEXT), quota_identity, run_id, model_id, estimated_requests,
+                 estimated_tokens, reserved_at, expires_at, actual_usage,
+                 accounting_confidence, status, idempotency_key, NULL
+                FROM quota_reservations""")
+        else:
+            conn.execute("""INSERT INTO quota_reservations_new 
+                (id, quota_identity, run_id, model_id, estimated_requests, 
+                 estimated_tokens, reserved_at, expires_at, actual_usage,
+                 accounting_confidence, status, idempotency_key, dispatched_at)
+                SELECT CAST(id AS TEXT), quota_identity, run_id, model_id, estimated_requests,
+                 estimated_tokens, reserved_at, expires_at, actual_usage,
+                 accounting_confidence, status, NULL, NULL
+                FROM quota_reservations""")
         
         conn.execute("DROP TABLE quota_reservations")
         conn.execute("ALTER TABLE quota_reservations_new RENAME TO quota_reservations")
+        conn.execute("COMMIT")
+        # After table rebuild, dispatched_at column is present.
+        needs_add_dispatched_at = False
+    
+    if needs_add_dispatched_at:
+        # Add dispatched_at column without rebuilding the table.
+        conn.execute("BEGIN IMMEDIATE")
+        conn.execute("ALTER TABLE quota_reservations ADD COLUMN dispatched_at TEXT")
         conn.execute("COMMIT")
     
     conn.close()

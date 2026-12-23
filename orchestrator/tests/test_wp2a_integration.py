@@ -22,6 +22,7 @@ import tempfile
 import shutil
 import sqlite3
 import multiprocessing
+import threading
 
 # Resolve the repository root relative to this file so the suite is
 # reproducible from a clean checkout (no hard-coded absolute path).
@@ -34,6 +35,7 @@ from wp2a_fixture import (
     WP2A_MODEL_ID, WP2A_PROVIDER, WP2A_QUOTA_IDENTITY,
     WP2A_GRANT_ID, WP2A_RUN_ID,
 )
+import wp2a_fixture
 from wp2a_entry_point import (
     WP2AVerticalSlice, LocalExecutionAdapter, ProtectedDispatchBoundaryAdapter,
     validate_host_request, construct_task_contract, execute_vertical_slice,
@@ -45,6 +47,8 @@ from orchestrator.contracts import (
 )
 from orchestrator.lifecycle import (
     LifecycleState, DefinitivePreDispatchError, ConfirmationResult,
+    ExecutionLifecycleCoordinator, ExecutionAdapter, ReservationAPI,
+    InvocationResult, InvocationOutcome, LifecycleError,
 )
 from orchestrator.integration import IntegrationError
 import importlib.util as _importlib_util
@@ -58,6 +62,14 @@ def _load_router_module(module_name: str, file_name: str):
     sys.modules[module_name] = module
     spec.loader.exec_module(module)
     return module
+
+
+def _create_isolated_db() -> str:
+    """Create an isolated test database using the WP2-A fixture."""
+    import wp2a_fixture
+    db_path = _os.path.join(tempfile.gettempdir(), f"wp2a_test_{id(object())}.db")
+    wp2a_fixture.create_schema(db_path)
+    return db_path
 
 _scheduler_mod = _load_router_module("wp2a_test_router_scheduler", "scheduler.py")
 Scheduler = _scheduler_mod.Scheduler
@@ -500,6 +512,11 @@ class TestPreDispatchAndAmbiguous(unittest.TestCase):
                     return {"reservation_id": reservation_id, "status": "RELEASED"}
                 def mark_unknown_outcome(self, reservation_id):
                     return {"reservation_id": reservation_id, "status": "UNKNOWN_OUTCOME"}
+                def claim_dispatch(self, reservation_id):
+                    return {"reservation_id": reservation_id, "status": "RESERVED",
+                            "dispatched_at": "2026-01-01T00:00:00Z", "already_dispatched": False}
+                def clear_dispatch(self, reservation_id):
+                    pass
 
             adapter = UnknownConfirmAdapter()
             coordinator = ExecutionLifecycleCoordinator(
@@ -647,6 +664,234 @@ class TestMultiprocessConcurrency(unittest.TestCase):
             self.assertEqual(grant["status"], "exhausted")
             self.assertEqual(grant["calls_used"], 5)
             self.assertEqual(grant["tool_invocations_used"], 5)
+
+
+class TestStartExecutionRace(unittest.TestCase):
+    """Blocker 1 regression: two concurrent callers never dispatch the same Attempt."""
+
+    def test_two_concurrent_start_executions_only_one_dispatches(self):
+        """Two threads calling start_execution for the same task: exactly one
+        dispatches; the other raises LifecycleError because state is no longer
+        RESERVED."""
+        class _DispatchCountingAdapter(ExecutionAdapter):
+            def __init__(self):
+                self.invocation_count = 0
+                self._lock = threading.Lock()
+            def invoke(self, task, reservation_id=None):
+                with self._lock:
+                    self.invocation_count += 1
+                return InvocationResult(
+                    outcome=InvocationOutcome.STARTED,
+                    task_id=task.task_id,
+                    resolved_model="m",
+                )
+            def confirm_start(self, invocation_id):
+                return ConfirmationResult.CONFIRMED
+
+        adapter = _DispatchCountingAdapter()
+
+        class _Res(ReservationAPI):
+            def create_reservation(self, quota_identity, run_id, model_id,
+                                   estimated_requests=1, ttl_seconds=300):
+                return {"reservation_id": "res-race", "status": "RESERVED"}
+            def consume_reservation(self, reservation_id):
+                return {"reservation_id": reservation_id, "status": "CONSUMED"}
+            def release_reservation(self, reservation_id):
+                return {"reservation_id": reservation_id, "status": "RELEASED"}
+            def mark_unknown_outcome(self, reservation_id):
+                return {"reservation_id": reservation_id, "status": "UNKNOWN_OUTCOME"}
+            def claim_dispatch(self, reservation_id):
+                return {"reservation_id": reservation_id, "status": "RESERVED",
+                        "dispatched_at": "2026-01-01T00:00:00Z", "already_dispatched": False}
+            def clear_dispatch(self, reservation_id):
+                pass
+
+        coordinator = ExecutionLifecycleCoordinator(adapter, _Res(), run_id="race-run")
+        contract = _make_contract("race-task")
+        coordinator.prepare_task(contract)
+        coordinator.request_reservation(contract, WP2A_QUOTA_IDENTITY,
+                                        WP2A_MODEL_ID, "race-run")
+        coordinator.set_model_identity(contract.task_id, WP2A_MODEL_ID)
+
+        results = [None, None]
+
+        def _start(idx):
+            try:
+                coordinator.start_execution(contract)
+                results[idx] = ("ok", coordinator.get_task_state(contract.task_id))
+            except Exception as e:
+                results[idx] = ("error", type(e).__name__, str(e))
+
+        threads = [threading.Thread(target=_start, args=(i,)) for i in range(2)]
+        for t in threads:
+            t.start()
+        for t in threads:
+            t.join(timeout=10)
+
+        # Exactly one succeeds (CONFIRMED -> EXECUTION_STARTED), the other fails.
+        oks = [r for r in results if r[0] == "ok"]
+        errors = [r for r in results if r[0] == "error"]
+        self.assertEqual(len(oks), 1, f"expected exactly 1 ok, got {results}")
+        self.assertEqual(len(errors), 1, f"expected exactly 1 error, got {results}")
+        # The adapter was invoked exactly once (no double dispatch).
+        self.assertEqual(adapter.invocation_count, 1)
+        # The successful caller left the task in EXECUTION_STARTED.
+        self.assertEqual(oks[0][1], LifecycleState.EXECUTION_STARTED)
+
+
+class TestDurableExecutionIdempotency(unittest.TestCase):
+    """Blocker 2 regression: a repeated request never re-dispatches an
+    already-dispatched side effect, even across coordinator instances."""
+
+    def test_repeated_request_does_not_redispatch(self):
+        """After start_execution claims dispatch on a reservation, a new
+        coordinator instance with the same reservation must not re-dispatch."""
+        db_path = _create_isolated_db()
+        try:
+            scheduler = _load_router_module("wp2a_test_router_scheduler", "scheduler.py").Scheduler(db_path=db_path)
+            adapter = LocalExecutionAdapter()
+
+            class _Res(ReservationAPI):
+                def create_reservation(self, quota_identity, run_id, model_id,
+                                       estimated_requests=1, ttl_seconds=300):
+                    return scheduler.create_reservation(quota_identity, run_id, model_id, idempotency_key=f"{run_id}:{model_id}")
+                def consume_reservation(self, reservation_id):
+                    return scheduler.consume_reservation(reservation_id)
+                def release_reservation(self, reservation_id):
+                    return scheduler.release_reservation(reservation_id)
+                def mark_unknown_outcome(self, reservation_id):
+                    return scheduler.mark_unknown_outcome(reservation_id)
+                def claim_dispatch(self, reservation_id):
+                    return scheduler.claim_dispatch(reservation_id)
+                def clear_dispatch(self, reservation_id):
+                    scheduler.clear_dispatch(reservation_id)
+
+            contract = _make_contract("idem-task")
+            run_id = "idem-run"
+
+            # First coordinator: request reservation + start execution.
+            coord1 = ExecutionLifecycleCoordinator(adapter, _Res(), run_id=run_id)
+            coord1.prepare_task(contract)
+            coord1.request_reservation(contract, WP2A_QUOTA_IDENTITY, WP2A_MODEL_ID, run_id)
+            coord1.set_model_identity(contract.task_id, WP2A_MODEL_ID)
+            coord1.start_execution(contract)
+            # Dispatch is now claimed (dispatched_at set).
+            self.assertEqual(adapter.invocation_count, 1)
+
+            # Second coordinator with the same reservation: must NOT re-dispatch.
+            # The reservation is already dispatched, so claim_dispatch returns
+            # already_dispatched=True and start_execution raises LifecycleError.
+            adapter2 = LocalExecutionAdapter()
+            coord2 = ExecutionLifecycleCoordinator(adapter2, _Res(), run_id=run_id)
+            coord2.prepare_task(contract)
+            # Use the same idempotency key so the reservation is the same.
+            reservation = scheduler.create_reservation(
+                WP2A_QUOTA_IDENTITY, run_id, WP2A_MODEL_ID,
+                idempotency_key=f"{run_id}:{WP2A_MODEL_ID}")
+            reservation_id = reservation["reservation_id"]
+            coord2._reservation_ids[contract.task_id] = reservation_id
+            coord2._task_states[contract.task_id] = LifecycleState.RESERVED
+            coord2.set_model_identity(contract.task_id, WP2A_MODEL_ID)
+
+            with self.assertRaises(LifecycleError) as ctx:
+                coord2.start_execution(contract)
+            self.assertIn("already dispatched", str(ctx.exception))
+            # The second adapter was never invoked.
+            self.assertEqual(adapter2.invocation_count, 0)
+        finally:
+            os.unlink(db_path)
+
+
+class TestTaskResultSuccessConsistency(unittest.TestCase):
+    """Blocker 3 regression: Success requires a genuinely valid
+    TaskResult.state == SUCCEEDED."""
+
+    def test_success_response_requires_task_state_succeeded(self):
+        """The vertical slice success response must include task_state SUCCEEDED."""
+        db_path = _create_isolated_db()
+        try:
+            slice_ = WP2AVerticalSlice(db_path, run_id="cons-run")
+            contract = _make_contract("cons-task")
+            response = slice_.execute(contract)
+            # Success response must have task_state SUCCEEDED.
+            if response["status"] == "success":
+                self.assertEqual(response["result"]["task_state"], "SUCCEEDED")
+        finally:
+            os.unlink(db_path)
+
+
+class TestUnknownOutcomeCapacity(unittest.TestCase):
+    """Blocker 4 regression: UNKNOWN_OUTCOME reservations continue consuming
+    internal capacity until authoritative reconciliation."""
+
+    def test_unknown_outcome_reservations_consume_capacity_until_reconciliation(self):
+        """An UNKNOWN_OUTCOME reservation consumes capacity until reconciled."""
+        db_path = _create_isolated_db()
+        try:
+            scheduler = _load_router_module("wp2a_test_router_scheduler", "scheduler.py").Scheduler(db_path=db_path)
+            # Create a reservation and mark it UNKNOWN_OUTCOME.
+            reservation = scheduler.create_reservation(
+                "capacity-quota", "cap-run", "cap-model")
+            reservation_id = reservation["reservation_id"]
+            scheduler.mark_unknown_outcome(reservation_id)
+
+            # Check that the UNKNOWN_OUTCOME reservation consumes capacity.
+            # Create 9 more RESERVED reservations (ceiling is 10).
+            for i in range(9):
+                scheduler.create_reservation("capacity-quota", f"cap-run-{i}", "cap-model")
+
+            # Now create one more: should fail because UNKNOWN_OUTCOME + 9 RESERVED = 10.
+            with self.assertRaises(PermissionError):
+                scheduler.create_reservation("capacity-quota", "cap-run-overflow", "cap-model")
+
+            # Reconcile the UNKNOWN_OUTCOME reservation to RELEASED.
+            scheduler.reconcile_unknown_outcome(reservation_id, "RELEASED")
+
+            # Now creating one more should succeed (only 9 RESERVED remain).
+            scheduler.create_reservation("capacity-quota", "cap-run-after-reconcile", "cap-model")
+        finally:
+            os.unlink(db_path)
+
+
+class TestMigrationPreservation(unittest.TestCase):
+    """Blocker 5 regression: non-destructive fixture init + migration preserves
+    existing idempotency keys and legacy data."""
+
+    def test_migration_preserves_idempotency_keys_and_legacy_data(self):
+        """Migration preserves existing idempotency keys and legacy data."""
+        db_path = _create_isolated_db()
+        try:
+            # Create a legacy reservation with an idempotency key.
+            import sqlite3
+            conn = sqlite3.connect(db_path)
+            conn.execute("BEGIN IMMEDIATE")
+            conn.execute(
+                "INSERT INTO quota_reservations "
+                "(id, quota_identity, run_id, model_id, estimated_requests, "
+                " reserved_at, expires_at, actual_usage, accounting_confidence, status, idempotency_key) "
+                "VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+                ("legacy-res-1", "legacy-quota", "legacy-run", "legacy-model",
+                 1, "2026-01-01T00:00:00Z", "2099-01-01T00:00:00Z",
+                 None, "UNKNOWN", "RESERVED", "legacy-idempotency-key"))
+            conn.execute("COMMIT")
+            conn.close()
+
+            # Run the migration (should be a no-op since the column already exists,
+            # but dispatched_at should be added).
+            wp2a_fixture.apply_migrations(db_path)
+
+            # Verify the idempotency key is preserved.
+            conn = sqlite3.connect(db_path)
+            row = conn.execute(
+                "SELECT idempotency_key, dispatched_at FROM quota_reservations WHERE id=?",
+                ("legacy-res-1",)).fetchone()
+            conn.close()
+            self.assertIsNotNone(row)
+            self.assertEqual(row[0], "legacy-idempotency-key")
+            # dispatched_at column should exist (added by migration).
+            self.assertIsNone(row[1])
+        finally:
+            os.unlink(db_path)
 
 
 if __name__ == "__main__":

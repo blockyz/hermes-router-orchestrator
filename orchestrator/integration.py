@@ -176,6 +176,12 @@ class SchedulerReservationAPI(ReservationAPI):
     
     def mark_unknown_outcome(self, reservation_id: str) -> Dict[str, Any]:
         return self.adapter.mark_unknown_outcome(reservation_id)
+    
+    def claim_dispatch(self, reservation_id: str) -> Dict[str, Any]:
+        return self.adapter.scheduler.claim_dispatch(reservation_id)
+    
+    def clear_dispatch(self, reservation_id: str) -> None:
+        self.adapter.scheduler.clear_dispatch(reservation_id)
 
 
 def _idempotency_key(run_id: str, task_id: str) -> str:

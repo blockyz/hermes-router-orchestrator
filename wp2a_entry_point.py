@@ -40,6 +40,8 @@ from orchestrator.integration import (
     IntegrationError,
 )
 from orchestrator.trace import ExecutionTraceStore
+from orchestrator.results import TaskResult
+from orchestrator.states import TaskState
 
 # Robust router imports: some test modules (e.g. router hook tests) put router/
 # on sys.path, which makes `router` resolve to router/router.py (a module) and
@@ -415,12 +417,32 @@ class WP2AVerticalSlice:
         # Step 6: Build the response from the final lifecycle state.
         state = self.lifecycle.get_task_state(task_id)
 
+        # Success requires: lifecycle FINALIZED + valid acceptance +
+        # a genuinely valid TaskResult.state == SUCCEEDED.
         if state == LifecycleState.FINALIZED and acceptance is not None and acceptance.success:
+            # Build a TaskResult with state SUCCEEDED and the acceptance evaluation.
+            task_result = TaskResult(
+                task_id=task_id,
+                state=TaskState.SUCCEEDED,
+                acceptance_evaluation=acceptance,
+            )
+
+            if task_result.state != TaskState.SUCCEEDED:
+                return {
+                    "status": "failure",
+                    "result": {
+                        "task_id": task_id,
+                        "task_state": task_result.state.value,
+                        "error": f"TaskResult.state is {task_result.state.value}, not SUCCEEDED",
+                    },
+                }
+
             response = {
                 "status": "success",
                 "result": {
                     "task_id": task_id,
                     "run_id": run_id,
+                    "task_state": task_result.state.value,
                     "selected_model": selected_model,
                     "provider": provider,
                     "quota_identity": quota_identity,

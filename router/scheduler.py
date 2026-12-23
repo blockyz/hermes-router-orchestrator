@@ -341,10 +341,16 @@ class Scheduler:
         eligible = []
 
         for candidate in ranked:
-            # Check if there's an active reservation for this quota identity
+            # Check if there's an active reservation for this quota identity.
+            # UNKNOWN_OUTCOME reservations continue consuming internal capacity
+            # until authoritative reconciliation (no expires_at filter).
+            # RESERVED reservations consume capacity until their expires_at.
             active = conn.execute(
                 "SELECT COUNT(*) FROM quota_reservations "
-                "WHERE quota_identity=? AND status='RESERVED' AND expires_at > ?",
+                "WHERE quota_identity=? AND ("
+                "  (status='RESERVED' AND expires_at > ?)"
+                "  OR status='UNKNOWN_OUTCOME'"
+                ")",
                 (candidate.quota_identity, datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"))
             ).fetchone()[0]
 
@@ -413,10 +419,15 @@ class Scheduler:
                         "idempotent": True
                     }
             
-            # Check capacity
+            # Check capacity. UNKNOWN_OUTCOME reservations continue consuming
+            # internal capacity until authoritative reconciliation (no expires_at
+            # filter). RESERVED reservations consume capacity until expires_at.
             active = conn.execute(
                 "SELECT COUNT(*) FROM quota_reservations "
-                "WHERE quota_identity=? AND status='RESERVED' AND expires_at > ?",
+                "WHERE quota_identity=? AND ("
+                "  (status='RESERVED' AND expires_at > ?)"
+                "  OR status='UNKNOWN_OUTCOME'"
+                ")",
                 (quota_identity, now.strftime("%Y-%m-%dT%H:%M:%SZ"))).fetchone()[0]
             
             internal_ceiling = 10
@@ -583,6 +594,93 @@ class Scheduler:
         conn.execute("COMMIT")
         conn.close()
         return {"reservation_id": reservation_id, "status": final_status, "reconciled": True}
+
+    def claim_dispatch(self, reservation_id: str) -> dict:
+        """Atomically claim dispatch for a reservation (durable execution idempotency).
+
+        Sets dispatched_at on a RESERVED reservation so that a repeated request
+        (even across coordinator instances or process restarts) never re-dispatches
+        an already-dispatched side effect.
+
+        Returns:
+            {"reservation_id", "status", "dispatched_at", "already_dispatched"}
+            where already_dispatched is True if a prior caller already claimed it.
+
+        Raises:
+            ValueError: if the reservation is in a terminal state (CONSUMED,
+                        RELEASED) or in UNKNOWN_OUTCOME (must be reconciled first).
+            None: if the reservation does not exist.
+        """
+        conn = sqlite3.connect(self.db_path)
+        conn.execute("BEGIN IMMEDIATE")
+
+        row = conn.execute(
+            "SELECT status, dispatched_at FROM quota_reservations WHERE id=?",
+            (reservation_id,)
+        ).fetchone()
+
+        if row is None:
+            conn.execute("ROLLBACK")
+            conn.close()
+            return None
+
+        status, dispatched_at = row[0], row[1]
+
+        if status in ("CONSUMED", "RELEASED"):
+            conn.execute("ROLLBACK")
+            conn.close()
+            raise ValueError(
+                f"Cannot claim dispatch for reservation in terminal state: {status}"
+            )
+
+        if status == "UNKNOWN_OUTCOME":
+            conn.execute("ROLLBACK")
+            conn.close()
+            raise ValueError(
+                "Cannot claim dispatch for reservation in UNKNOWN_OUTCOME state; "
+                "reconcile first"
+            )
+
+        if status != "RESERVED":
+            conn.execute("ROLLBACK")
+            conn.close()
+            raise ValueError(f"Cannot claim dispatch for reservation in state: {status}")
+
+        if dispatched_at is not None:
+            # Already claimed by a prior caller (durable idempotency).
+            conn.execute("ROLLBACK")
+            conn.close()
+            return {
+                "reservation_id": reservation_id,
+                "status": status,
+                "dispatched_at": dispatched_at,
+                "already_dispatched": True,
+            }
+
+        now = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        conn.execute(
+            "UPDATE quota_reservations SET dispatched_at=? WHERE id=?",
+            (now, reservation_id)
+        )
+        conn.execute("COMMIT")
+        conn.close()
+        return {
+            "reservation_id": reservation_id,
+            "status": status,
+            "dispatched_at": now,
+            "already_dispatched": False,
+        }
+
+    def clear_dispatch(self, reservation_id: str) -> None:
+        """Clear the dispatched_at marker (used when a dispatch is rolled back)."""
+        conn = sqlite3.connect(self.db_path)
+        conn.execute("BEGIN IMMEDIATE")
+        conn.execute(
+            "UPDATE quota_reservations SET dispatched_at=NULL WHERE id=? AND dispatched_at IS NOT NULL",
+            (reservation_id,)
+        )
+        conn.execute("COMMIT")
+        conn.close()
 
     def _candidate_to_dict(self, c: Candidate) -> dict:
         return {

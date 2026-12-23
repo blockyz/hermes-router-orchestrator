@@ -1202,6 +1202,29 @@ class FakeReservationAPI(ReservationAPI):
         if reservation_id in self.reservations:
             self.reservations[reservation_id]["status"] = "UNKNOWN_OUTCOME"
         return {"reservation_id": reservation_id, "status": "UNKNOWN_OUTCOME"}
+    
+    def claim_dispatch(self, reservation_id: str) -> Dict[str, Any]:
+        if reservation_id in self.reservations:
+            res = self.reservations[reservation_id]
+            if res.get("dispatched_at") is not None:
+                return {
+                    "reservation_id": reservation_id,
+                    "status": res.get("status", "RESERVED"),
+                    "dispatched_at": res["dispatched_at"],
+                    "already_dispatched": True,
+                }
+            res["dispatched_at"] = "2026-01-01T00:00:00Z"
+            return {
+                "reservation_id": reservation_id,
+                "status": res.get("status", "RESERVED"),
+                "dispatched_at": res["dispatched_at"],
+                "already_dispatched": False,
+            }
+        return None
+    
+    def clear_dispatch(self, reservation_id: str) -> None:
+        if reservation_id in self.reservations:
+            self.reservations[reservation_id]["dispatched_at"] = None
 
 
 class TestLifecycleCoordinator(unittest.TestCase):
@@ -1591,6 +1614,29 @@ class FakeScheduler:
                     "status": res["status"],
                 }
         return None
+    
+    def claim_dispatch(self, reservation_id):
+        if reservation_id in self.reservations:
+            res = self.reservations[reservation_id]
+            if res.get("dispatched_at") is not None:
+                return {
+                    "reservation_id": reservation_id,
+                    "status": res.get("status", "RESERVED"),
+                    "dispatched_at": res["dispatched_at"],
+                    "already_dispatched": True,
+                }
+            res["dispatched_at"] = "2026-01-01T00:00:00Z"
+            return {
+                "reservation_id": reservation_id,
+                "status": res.get("status", "RESERVED"),
+                "dispatched_at": res["dispatched_at"],
+                "already_dispatched": False,
+            }
+        return None
+    
+    def clear_dispatch(self, reservation_id):
+        if reservation_id in self.reservations:
+            self.reservations[reservation_id]["dispatched_at"] = None
     
     def consume_reservation(self, reservation_id):
         if reservation_id in self.reservations:

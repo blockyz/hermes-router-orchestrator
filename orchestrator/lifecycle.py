@@ -145,6 +145,17 @@ class ReservationAPI:
     def mark_unknown_outcome(self, reservation_id: str) -> Dict[str, Any]:
         """Mark reservation with unknown outcome."""
         raise NotImplementedError
+    
+    def claim_dispatch(self, reservation_id: str) -> Dict[str, Any]:
+        """Atomically claim dispatch for durable execution idempotency.
+        
+        Returns dict with already_dispatched flag.
+        """
+        raise NotImplementedError
+    
+    def clear_dispatch(self, reservation_id: str) -> None:
+        """Clear the dispatched marker (used when a dispatch is rolled back)."""
+        raise NotImplementedError
 
 
 class LifecycleError(Exception):
@@ -191,7 +202,7 @@ class ExecutionLifecycleCoordinator:
         self._provider_ids: Dict[str, str] = {}
         self._invocation_ids: Dict[str, str] = {}
         self._invocation_id_lock = threading.Lock()
-        self._task_locks: Dict[str, threading.Lock] = {}
+        self._task_locks: Dict[str, threading.RLock] = {}
         self._task_locks_lock = threading.Lock()
     
     @property
@@ -199,11 +210,16 @@ class ExecutionLifecycleCoordinator:
         """Stable unique identifier for this coordinator instance."""
         return self._coordinator_id
     
-    def _get_task_lock(self, task_id: str) -> threading.Lock:
-        """Get or create a per-task lock for atomic state transitions."""
+    def _get_task_lock(self, task_id: str) -> threading.RLock:
+        """Get or create a per-task reentrant lock for atomic state transitions
+        and dispatch serialization.
+
+        The lock is held across the entire start_execution() method so that two
+        concurrent callers can never dispatch the same Attempt.
+        """
         with self._task_locks_lock:
             if task_id not in self._task_locks:
-                self._task_locks[task_id] = threading.Lock()
+                self._task_locks[task_id] = threading.RLock()
             return self._task_locks[task_id]
     
     def _get_state(self, task_id: str) -> LifecycleState:
@@ -483,170 +499,196 @@ class ExecutionLifecycleCoordinator:
         - Retained on CONFIRMED path for complete_execution() to clear later.
         
         Concurrency:
-        - Each state transition is atomic via _check_and_set_state.
-        - Concurrent starts for the same task will serialize on the per-task lock.
+        - The per-task reentrant lock is held across the ENTIRE method body,
+          including adapter.invoke(). This guarantees that two concurrent
+          callers can never both dispatch the same Attempt: the second caller
+          blocks until the first completes, then sees the state is no longer
+          RESERVED and raises LifecycleError.
         """
-        # Initial check that state is RESERVED (don't transition yet)
-        with self._get_task_lock(task.task_id):
+        lock = self._get_task_lock(task.task_id)
+        with lock:
+            # Initial check that state is RESERVED (don't transition yet)
             current = self._task_states.get(task.task_id, LifecycleState.PENDING)
             if current != LifecycleState.RESERVED:
                 raise LifecycleError(
                     f"Cannot start execution for task {task.task_id}: "
                     f"state is {current}, expected RESERVED"
                 )
-        
-        reservation_id = self._reservation_ids.get(task.task_id)
-        
-        # Create invocation ID when actual invocation begins
-        self._get_or_create_invocation_id(task.task_id)
-        
-        # Call adapter to start invocation with exception handling
-        try:
-            invocation_result = self.execution_adapter.invoke(task, reservation_id)
-        except DefinitivePreDispatchError as e:
-            # Typed definitive pre-dispatch failure: release reservation
+            
+            reservation_id = self._reservation_ids.get(task.task_id)
+            
+            # Durable execution idempotency: atomically claim dispatch so that
+            # a repeated request (even across coordinator instances or process
+            # restarts) never re-dispatches an already-dispatched side effect.
             if reservation_id:
-                self.reservation_api.release_reservation(reservation_id)
-            self._check_and_set_state(task.task_id, LifecycleState.RESERVED, LifecycleState.EXECUTION_FAILED)
-            self._record_attempt(task.task_id, {
-                "type": "pre_dispatch_rejected",
-                "error": e.reason,
-                "evidence": e.evidence,
-                "timestamp": datetime.now(timezone.utc).isoformat()
-            })
-            # Record trace for definitive pre-dispatch rejection
-            self._record_trace(
-                task.task_id,
-                outcome="PRE_DISPATCH_REJECTED",
-                failure_category="SCHEDULER",
-                failure_category_provenance="EXPLICIT",
-                error_message=e.reason,
-                error_type="DefinitivePreDispatchError",
-                failure_stage="pre_dispatch",
-            )
-            # Clear invocation ID after trace recording
-            self._clear_invocation_id(task.task_id)
-            return
-        except Exception as e:
-            # Unexpected exception: treat as potentially dispatched
-            self._check_and_set_state(task.task_id, LifecycleState.RESERVED, LifecycleState.UNKNOWN_OUTCOME)
-            self._handle_unknown_outcome(
-                task.task_id,
-                f"Unexpected exception during invoke(): {e}",
-                {"error_type": type(e).__name__, "error": str(e)}
-            )
-            # Record trace for ambiguous outcome
-            self._record_trace(
-                task.task_id,
-                outcome="UNKNOWN",
-                failure_category="UNKNOWN",
-                failure_category_provenance="UNKNOWN",
-                error_message=str(e),
-                error_type=type(e).__name__,
-                failure_stage="invoke",
-            )
-            # Clear invocation ID after trace recording
-            self._clear_invocation_id(task.task_id)
-            return
-        
-        # Check for rejection before start
-        if invocation_result.outcome == InvocationOutcome.REJECTED_BEFORE_START:
-            # Definitive rejection: release reservation, do not start
-            if reservation_id:
-                self.reservation_api.release_reservation(reservation_id)
-            self._check_and_set_state(task.task_id, LifecycleState.RESERVED, LifecycleState.EXECUTION_FAILED)
-            self._record_attempt(task.task_id, {
-                "type": "rejected_before_start",
-                "error": invocation_result.error_message,
-                "timestamp": datetime.now(timezone.utc).isoformat()
-            })
-            # Record trace for definitive pre-dispatch rejection
-            category = invocation_result.failure_category.value if invocation_result.failure_category else "UNKNOWN"
-            provenance = "EXPLICIT" if invocation_result.failure_category else "UNKNOWN"
-            self._record_trace(
-                task.task_id,
-                outcome="REJECTED_BEFORE_START",
-                failure_category=category,
-                failure_category_provenance=provenance,
-                error_message=invocation_result.error_message,
-                failure_stage="pre_dispatch",
-                started_at=invocation_result.started_at,
-                completed_at=invocation_result.completed_at,
-            )
-            # Clear invocation ID after trace recording
-            self._clear_invocation_id(task.task_id)
-            return
-        
-        # Call adapter to confirm start with exception handling
-        try:
-            confirmation = self.execution_adapter.confirm_start(task.task_id)
-        except Exception:
-            # confirm_start() raised: treat as AMBIGUOUS
-            self._check_and_set_state(task.task_id, LifecycleState.RESERVED, LifecycleState.UNKNOWN_OUTCOME)
-            self._handle_unknown_outcome(
-                task.task_id,
-                "confirm_start() raised exception",
-                {"exception_type": "unknown"}
-            )
-            # Record trace for ambiguous outcome
-            self._record_trace(
-                task.task_id,
-                outcome="UNKNOWN",
-                failure_category="UNKNOWN",
-                failure_category_provenance="UNKNOWN",
-                failure_stage="confirm_start",
-            )
-            # Clear invocation ID after trace recording
-            self._clear_invocation_id(task.task_id)
-            return
-        
-        if confirmation == ConfirmationResult.CONFIRMED:
-            self._check_and_set_state(task.task_id, LifecycleState.RESERVED, LifecycleState.EXECUTION_STARTED)
-            self._invocation_started[task.task_id] = True
-            self._start_evidence[task.task_id] = {
-                "confirmed_at": datetime.now(timezone.utc).isoformat(),
-                "evidence": invocation_result.evidence
-            }
-            # Do NOT clear invocation ID - complete_execution() will clear it later
-        elif confirmation == ConfirmationResult.REJECTED:
-            # Definitive rejection: release reservation
-            if reservation_id:
-                self.reservation_api.release_reservation(reservation_id)
-            self._check_and_set_state(task.task_id, LifecycleState.RESERVED, LifecycleState.EXECUTION_FAILED)
-            self._record_attempt(task.task_id, {
-                "type": "start_rejected",
-                "error": invocation_result.error_message,
-                "timestamp": datetime.now(timezone.utc).isoformat()
-            })
-            # Record trace for definitive rejection
-            self._record_trace(
-                task.task_id,
-                outcome="REJECTED",
-                failure_category="SCHEDULER",
-                failure_category_provenance="EXPLICIT",
-                error_message=invocation_result.error_message,
-                failure_stage="confirm_start",
-            )
-            # Clear invocation ID after trace recording
-            self._clear_invocation_id(task.task_id)
-        elif confirmation == ConfirmationResult.AMBIGUOUS:
-            # Ambiguous: mark unknown outcome, do not release
-            self._check_and_set_state(task.task_id, LifecycleState.RESERVED, LifecycleState.UNKNOWN_OUTCOME)
-            self._handle_unknown_outcome(
-                task.task_id,
-                "confirm_start() returned AMBIGUOUS",
-                invocation_result.evidence
-            )
-            # Record trace for ambiguous outcome
-            self._record_trace(
-                task.task_id,
-                outcome="UNKNOWN",
-                failure_category="UNKNOWN",
-                failure_category_provenance="UNKNOWN",
-                failure_stage="confirm_start",
-            )
-            # Clear invocation ID after trace recording
-            self._clear_invocation_id(task.task_id)
+                try:
+                    claim = self.reservation_api.claim_dispatch(reservation_id)
+                except ValueError as e:
+                    # Terminal or UNKNOWN_OUTCOME state: cannot dispatch.
+                    raise LifecycleError(
+                        f"Cannot start execution for task {task.task_id}: "
+                        f"reservation dispatch claim failed: {e}"
+                    )
+                if claim is not None and claim.get("already_dispatched"):
+                    raise LifecycleError(
+                        f"Cannot start execution for task {task.task_id}: "
+                        f"reservation {reservation_id} was already dispatched "
+                        f"at {claim.get('dispatched_at')}"
+                    )
+            
+            # Create invocation ID when actual invocation begins
+            self._get_or_create_invocation_id(task.task_id)
+            
+            # Call adapter to start invocation with exception handling
+            try:
+                invocation_result = self.execution_adapter.invoke(task, reservation_id)
+            except DefinitivePreDispatchError as e:
+                # Typed definitive pre-dispatch failure: release reservation
+                if reservation_id:
+                    self.reservation_api.release_reservation(reservation_id)
+                    self.reservation_api.clear_dispatch(reservation_id)
+                self._check_and_set_state(task.task_id, LifecycleState.RESERVED, LifecycleState.EXECUTION_FAILED)
+                self._record_attempt(task.task_id, {
+                    "type": "pre_dispatch_rejected",
+                    "error": e.reason,
+                    "evidence": e.evidence,
+                    "timestamp": datetime.now(timezone.utc).isoformat()
+                })
+                # Record trace for definitive pre-dispatch rejection
+                self._record_trace(
+                    task.task_id,
+                    outcome="PRE_DISPATCH_REJECTED",
+                    failure_category="SCHEDULER",
+                    failure_category_provenance="EXPLICIT",
+                    error_message=e.reason,
+                    error_type="DefinitivePreDispatchError",
+                    failure_stage="pre_dispatch",
+                )
+                # Clear invocation ID after trace recording
+                self._clear_invocation_id(task.task_id)
+                return
+            except Exception as e:
+                # Unexpected exception: treat as potentially dispatched
+                self._check_and_set_state(task.task_id, LifecycleState.RESERVED, LifecycleState.UNKNOWN_OUTCOME)
+                self._handle_unknown_outcome(
+                    task.task_id,
+                    f"Unexpected exception during invoke(): {e}",
+                    {"error_type": type(e).__name__, "error": str(e)}
+                )
+                # Record trace for ambiguous outcome
+                self._record_trace(
+                    task.task_id,
+                    outcome="UNKNOWN",
+                    failure_category="UNKNOWN",
+                    failure_category_provenance="UNKNOWN",
+                    error_message=str(e),
+                    error_type=type(e).__name__,
+                    failure_stage="invoke",
+                )
+                # Clear invocation ID after trace recording
+                self._clear_invocation_id(task.task_id)
+                return
+            
+            # Check for rejection before start
+            if invocation_result.outcome == InvocationOutcome.REJECTED_BEFORE_START:
+                # Definitive rejection: release reservation, do not start
+                if reservation_id:
+                    self.reservation_api.release_reservation(reservation_id)
+                    self.reservation_api.clear_dispatch(reservation_id)
+                self._check_and_set_state(task.task_id, LifecycleState.RESERVED, LifecycleState.EXECUTION_FAILED)
+                self._record_attempt(task.task_id, {
+                    "type": "rejected_before_start",
+                    "error": invocation_result.error_message,
+                    "timestamp": datetime.now(timezone.utc).isoformat()
+                })
+                # Record trace for definitive pre-dispatch rejection
+                category = invocation_result.failure_category.value if invocation_result.failure_category else "UNKNOWN"
+                provenance = "EXPLICIT" if invocation_result.failure_category else "UNKNOWN"
+                self._record_trace(
+                    task.task_id,
+                    outcome="REJECTED_BEFORE_START",
+                    failure_category=category,
+                    failure_category_provenance=provenance,
+                    error_message=invocation_result.error_message,
+                    failure_stage="pre_dispatch",
+                    started_at=invocation_result.started_at,
+                    completed_at=invocation_result.completed_at,
+                )
+                # Clear invocation ID after trace recording
+                self._clear_invocation_id(task.task_id)
+                return
+            
+            # Call adapter to confirm start with exception handling
+            try:
+                confirmation = self.execution_adapter.confirm_start(task.task_id)
+            except Exception:
+                # confirm_start() raised: treat as AMBIGUOUS
+                self._check_and_set_state(task.task_id, LifecycleState.RESERVED, LifecycleState.UNKNOWN_OUTCOME)
+                self._handle_unknown_outcome(
+                    task.task_id,
+                    "confirm_start() raised exception",
+                    {"exception_type": "unknown"}
+                )
+                # Record trace for ambiguous outcome
+                self._record_trace(
+                    task.task_id,
+                    outcome="UNKNOWN",
+                    failure_category="UNKNOWN",
+                    failure_category_provenance="UNKNOWN",
+                    failure_stage="confirm_start",
+                )
+                # Clear invocation ID after trace recording
+                self._clear_invocation_id(task.task_id)
+                return
+            
+            if confirmation == ConfirmationResult.CONFIRMED:
+                self._check_and_set_state(task.task_id, LifecycleState.RESERVED, LifecycleState.EXECUTION_STARTED)
+                self._invocation_started[task.task_id] = True
+                self._start_evidence[task.task_id] = {
+                    "confirmed_at": datetime.now(timezone.utc).isoformat(),
+                    "evidence": invocation_result.evidence
+                }
+                # Do NOT clear invocation ID - complete_execution() will clear it later
+            elif confirmation == ConfirmationResult.REJECTED:
+                # Definitive rejection: release reservation
+                if reservation_id:
+                    self.reservation_api.release_reservation(reservation_id)
+                    self.reservation_api.clear_dispatch(reservation_id)
+                self._check_and_set_state(task.task_id, LifecycleState.RESERVED, LifecycleState.EXECUTION_FAILED)
+                self._record_attempt(task.task_id, {
+                    "type": "start_rejected",
+                    "error": invocation_result.error_message,
+                    "timestamp": datetime.now(timezone.utc).isoformat()
+                })
+                # Record trace for definitive rejection
+                self._record_trace(
+                    task.task_id,
+                    outcome="REJECTED",
+                    failure_category="SCHEDULER",
+                    failure_category_provenance="EXPLICIT",
+                    error_message=invocation_result.error_message,
+                    failure_stage="confirm_start",
+                )
+                # Clear invocation ID after trace recording
+                self._clear_invocation_id(task.task_id)
+            elif confirmation == ConfirmationResult.AMBIGUOUS:
+                # Ambiguous: mark unknown outcome, do not release
+                self._check_and_set_state(task.task_id, LifecycleState.RESERVED, LifecycleState.UNKNOWN_OUTCOME)
+                self._handle_unknown_outcome(
+                    task.task_id,
+                    "confirm_start() returned AMBIGUOUS",
+                    invocation_result.evidence
+                )
+                # Record trace for ambiguous outcome
+                self._record_trace(
+                    task.task_id,
+                    outcome="UNKNOWN",
+                    failure_category="UNKNOWN",
+                    failure_category_provenance="UNKNOWN",
+                    failure_stage="confirm_start",
+                )
+                # Clear invocation ID after trace recording
+                self._clear_invocation_id(task.task_id)
     
     def complete_execution(self, task: TaskContract, result: InvocationResult) -> None:
         """Complete task execution with result.
