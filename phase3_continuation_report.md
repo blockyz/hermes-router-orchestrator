@@ -246,9 +246,11 @@ E2E/property-based test verification (priority 5, all 407 pass).
 - Continuation commit `811cf92` (source + tests) and report commit `889753d`
   created on `main`.
 - Remote `origin/main` was at `97cc539` at the start of this mission.
-- **Pushed:** `git push origin main` succeeded — `97cc539..889753d  main ->
-  main`. Verified `HEAD == origin/main == 889753d81d5479e540e18724dd903076e39c77a2`
-  after `git fetch origin`; working tree clean, branch in sync.
+- **Pushed:** `git push origin main` succeeded — final range `97cc539..26df126
+  main -> main` (report commit `889753d`, then this correction `26df126`).
+  Verified `HEAD == origin/main` after `git fetch origin`; working tree clean,
+  branch in sync. The exact final SHA is reported in the mission's final
+  response (not chased in-document, to avoid documentation-only commit churn).
 - No force-push or history rewrite was performed.
 
 ---
