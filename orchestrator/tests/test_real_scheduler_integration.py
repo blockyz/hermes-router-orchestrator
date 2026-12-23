@@ -73,7 +73,7 @@ def create_test_db(db_path: str):
     )
     conn.execute(
         "INSERT INTO access_policy VALUES (?, ?, ?)",
-        ("test-model-coding", None, None)
+        ("test-model-coding", "NORMAL", None)
     )
     
     # Add a VERIFIED model for DEEP_DEBUGGING (for mismatch test)
@@ -88,7 +88,7 @@ def create_test_db(db_path: str):
     )
     conn.execute(
         "INSERT INTO access_policy VALUES (?, ?, ?)",
-        ("test-model-debug", None, None)
+        ("test-model-debug", "NORMAL", None)
     )
     
     # Add a PROVISIONAL model (for non-verified evidence test)
@@ -103,7 +103,7 @@ def create_test_db(db_path: str):
     )
     conn.execute(
         "INSERT INTO access_policy VALUES (?, ?, ?)",
-        ("test-model-provisional", None, None)
+        ("test-model-provisional", "NORMAL", None)
     )
     
     conn.commit()

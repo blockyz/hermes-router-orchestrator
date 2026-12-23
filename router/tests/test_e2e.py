@@ -297,6 +297,136 @@ class TestE2EGrantEnforcement:
             assert False, "Should have raised"
         except PermissionError as e:
             assert "exhausted" in str(e).lower()
+    
+    def test_e2e_hook_boundary_enforces_exhaustion(self, tmp_path):
+        """E2E: Real Hook subprocess boundary blocks exhausted Grant.
+        
+        Entry point: Hook subprocess stdin (actual production boundary)
+        Scenario:
+        1. Isolated DB with RESERVED model
+        2. Grant with exactly one permitted invocation
+        3. First invocation through Hook → allowed
+        4. Second invocation through Hook → blocked
+        5. Persisted counter remains 1
+        6. Exhausted Grant cannot authorize another
+        """
+        import subprocess, json
+        from datetime import datetime, timezone, timedelta
+        
+        sys.path.insert(0, 'X:/hermes-router-orchestrator')
+        sys.path.insert(0, 'X:/hermes-router-orchestrator/router')
+        
+        test_db = tmp_path / "test_router.db"
+        conn = sqlite3.connect(str(test_db))
+        
+        # Schema
+        conn.execute("""CREATE TABLE catalog (
+            model_id TEXT PRIMARY KEY, provider TEXT, credential_identity TEXT,
+            alias TEXT, upstream_model_id TEXT, availability TEXT,
+            live INTEGER, retired INTEGER, retirement_reason TEXT
+        )""")
+        conn.execute("""CREATE TABLE access_policy (
+            model_id TEXT PRIMARY KEY, policy TEXT, reserved_quota_identity TEXT
+        )""")
+        conn.execute("""CREATE TABLE capability_evidence (
+            model_id TEXT PRIMARY KEY, capability_group TEXT, task_class TEXT,
+            adapter TEXT, evidence_state TEXT, coding_score TEXT, debugging_score TEXT,
+            architecture_score TEXT, review_score TEXT, evidence_source TEXT
+        )""")
+        conn.execute("""CREATE TABLE grants (
+            grant_id TEXT PRIMARY KEY, model_id TEXT, provider TEXT,
+            quota_identity TEXT, run_id TEXT, granted_by TEXT,
+            max_calls INTEGER, calls_used INTEGER DEFAULT 0,
+            max_output_tokens INTEGER, granted_at TEXT, expires_at TEXT,
+            status TEXT DEFAULT 'active', execution_modes TEXT,
+            allowed_task_classes TEXT, max_tool_invocations INTEGER,
+            tool_invocations_used INTEGER DEFAULT 0
+        )""")
+        conn.commit()
+        
+        # RESERVED model and grant with exactly one slot
+        now = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        future = (datetime.now(timezone.utc) + timedelta(hours=1)).strftime("%Y-%m-%dT%H:%M:%SZ")
+        
+        conn.execute("INSERT INTO catalog VALUES ('model-reserved', 'provider', 'cred', 'alias', 'upstream', 'AVAILABLE', 1, 0, NULL)")
+        conn.execute("INSERT INTO access_policy VALUES ('model-reserved', 'RESERVED', 'cred')")
+        conn.execute("""INSERT INTO grants VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+            ("grant-1", "model-reserved", "provider", "cred", "run-1", "user",
+             1, 0, 1000, now, future, "active", "ONE_SHOT,AGENTIC", "coding", 1, 0))
+        conn.commit()
+        conn.close()
+        
+        hook_script = 'X:/hermes-router-orchestrator/router/hooks/pre_tool_call_enforce.py'
+        env = os.environ.copy()
+        env['HERMES_ROUTER_DB'] = str(test_db)
+        
+        # First invocation through Hook boundary
+        hook_data_1 = {
+            "hook_event_name": "pre_tool_call",
+            "tool_name": "delegate_task",
+            "tool_input": {
+                "tasks": [{"option": "model-reserved", "goal": "test", "task_class": "coding"}]
+            },
+            "session_id": "run-1",
+            "cwd": os.getcwd()
+        }
+        
+        result_1 = subprocess.run(
+            [sys.executable, hook_script],
+            input=json.dumps(hook_data_1),
+            capture_output=True,
+            text=True,
+            timeout=30,
+            env=env
+        )
+        
+        # First should be allowed (returncode 0, no block)
+        assert result_1.returncode == 0, f"First invocation blocked: {result_1.stderr}"
+        if result_1.stdout.strip():
+            output_1 = json.loads(result_1.stdout)
+            assert output_1.get('action') != 'block', f"First invocation blocked: {output_1}"
+        
+        # Verify counter is 1
+        conn = sqlite3.connect(str(test_db))
+        row = conn.execute("SELECT tool_invocations_used, status FROM grants WHERE grant_id='grant-1'").fetchone()
+        assert row[0] == 1, f"Expected counter 1, got {row[0]}"
+        # Status is still 'active' after last consumption; becomes 'exhausted' on next attempt
+        assert row[1] == 'active', f"Expected status active, got {row[1]}"
+        conn.close()
+        
+        # Second invocation through Hook boundary → must be blocked
+        hook_data_2 = {
+            "hook_event_name": "pre_tool_call",
+            "tool_name": "delegate_task",
+            "tool_input": {
+                "tasks": [{"option": "model-reserved", "goal": "test", "task_class": "coding"}]
+            },
+            "session_id": "run-1",
+            "cwd": os.getcwd()
+        }
+        
+        result_2 = subprocess.run(
+            [sys.executable, hook_script],
+            input=json.dumps(hook_data_2),
+            capture_output=True,
+            text=True,
+            timeout=30,
+            env=env
+        )
+        
+        # Second should be blocked (block JSON in stdout)
+        # Hook exits 0 with block JSON by design
+        assert result_2.stdout.strip(), "Block response expected in stdout"
+        output_2 = json.loads(result_2.stdout)
+        assert output_2.get('action') == 'block', f"Expected block action, got {output_2}"
+        assert 'exhausted' in output_2.get('message', '').lower() or 'grant' in output_2.get('message', '').lower(), \
+            f"Block message should mention exhausted grant: {output_2}"
+        
+        # Verify counter still 1 (no extra consumption)
+        conn = sqlite3.connect(str(test_db))
+        row = conn.execute("SELECT tool_invocations_used FROM grants WHERE grant_id='grant-1'").fetchone()
+        assert row[0] == 1, f"Counter should remain 1, got {row[0]}"
+        conn.close()
 
 
 if __name__ == "__main__":
