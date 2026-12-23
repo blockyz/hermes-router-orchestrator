@@ -135,10 +135,12 @@ be attempted, assert 0 == 1"). With the fix, all 12 pass.
 | Milestone | SHA |
 |---|---|
 | Starting (WP2-A baseline) | `97cc539920092f9c634834ff52beed391dd13b07` |
-| Continuation commit (this mission) | `811cf92` |
+| Continuation commit (source + tests) | `811cf92` |
+| Report commit (this document) | `889753d` |
 
 `git log --oneline`:
 ```
+889753d docs(Phase3): consolidated continuation report (NOT READY FOR OWNER ACCEPTANCE)
 811cf92 fix(scheduler): harden reservation transaction cleanup + fault-injection coverage
 97cc539 docs(WP2-A): align final report date with closure
 ```
@@ -241,11 +243,13 @@ E2E/property-based test verification (priority 5, all 407 pass).
 
 ## 10. GitHub Synchronization Status
 
-- Commit `811cf92` created on `main`.
+- Continuation commit `811cf92` (source + tests) and report commit `889753d`
+  created on `main`.
 - Remote `origin/main` was at `97cc539` at the start of this mission.
-- Push status: see note below. The continuation commit is local; a push to
-  `origin/main` is required to synchronize. No force-push or history rewrite
-  was performed.
+- **Pushed:** `git push origin main` succeeded — `97cc539..889753d  main ->
+  main`. Verified `HEAD == origin/main == 889753d81d5479e540e18724dd903076e39c77a2`
+  after `git fetch origin`; working tree clean, branch in sync.
+- No force-push or history rewrite was performed.
 
 ---
 
