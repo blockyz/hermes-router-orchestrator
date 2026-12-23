@@ -234,17 +234,16 @@ class TestHookSubprocessMalformedInput:
             env=env
         )
         
-        # Hook should handle gracefully (no crash)
-        # Hook should handle malformed JSON gracefully
-        # Hook should catch malformed JSON and return block response
+        # Hook should handle malformed JSON gracefully with block response
         assert result.returncode == 0
-        if result.stdout.strip():
-            import json
-            output = json.loads(result.stdout)
-            assert output.get('action') == 'block'
-            # Message should identify a Hook input/parsing error
-            msg = output.get('message', '').lower()
-            assert 'hook' in msg or 'error' in msg or 'expecting' in msg or 'invalid' in msg
+        # Stdout must be non-empty
+        assert result.stdout.strip(), "Malformed JSON must produce a block response"
+        import json
+        output = json.loads(result.stdout)
+        assert output.get('action') == 'block'
+        # Message should identify a Hook input/parsing error
+        msg = output.get('message', '').lower()
+        assert 'hook' in msg or 'error' in msg or 'expecting' in msg or 'invalid' in msg
 
 
 class TestHookSubprocessExpiredExhaustedGrant:
