@@ -10,7 +10,7 @@
 
 **Current Branch:** `main`
 
-**Verified Source Commit:** `e99b914478083142c025fe06fc69d226ee5fe8da`
+**Verified Source Commit:** `52180bcf536abe9ec3eaf9cf487b1cf4f5a67165`
 
 **Project Version:** `v1.0.0`
 
@@ -41,7 +41,7 @@
 
 ## Test Results
 
-**Gate 2: Unit Tests** — 330 passed, 8 failed
+**Gate 2: Unit Tests** — 331 passed, 7 failed
 
 Remaining failures:
 - E2E exhausted grant blocks (1)
@@ -49,7 +49,6 @@ Remaining failures:
 - Grant concurrency: original exception preserved (1)
 - Hook dispatch: valid grant allows ask (1)
 - Hook subprocess: valid hook input allowed task class (1)
-- Hook subprocess: malformed JSON (1)
 - Hook subprocess: ask_model_once valid task class (1)
 - Scheduler integration: matching capability reaches integration (1)
 
@@ -114,11 +113,11 @@ Remaining failures:
 | GitHub repository created | VERIFIED |
 | Remote configured | VERIFIED |
 | Push to remote | VERIFIED |
-| Full test suite executed | PARTIAL (330/338 passed) |
+| Full test suite executed | PARTIAL (331/338 passed) |
 | Runtime Hook activated | NOT VERIFIED |
 
 ## Final Readiness Verdict
 
 **PARTIAL — SOME REQUIRED GATES BLOCKED**
 
-330/338 tests passing. 8 remaining failures in E2E/concurrency/integration suites require further diagnosis and repair.
+331/338 tests passing. 7 remaining failures in E2E/concurrency/integration suites require further diagnosis and repair.
