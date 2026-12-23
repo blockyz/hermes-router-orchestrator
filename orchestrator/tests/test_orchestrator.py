@@ -904,7 +904,7 @@ class TestArtifactPathContainment(unittest.TestCase):
         """Equivalent absolute path should resolve to same canonical identity."""
         from orchestrator.dag import normalize_artifact_path
         rel = normalize_artifact_path("output/result.txt")
-        abs_path = normalize_artifact_path("X:/hermes-router-orchestrator/output/result.txt")
+        abs_path = normalize_artifact_path("X:/hermes-router-orchestrator/orchestrator/output/result.txt")
         self.assertIsNotNone(rel)
         self.assertIsNotNone(abs_path)
         self.assertEqual(rel, abs_path)

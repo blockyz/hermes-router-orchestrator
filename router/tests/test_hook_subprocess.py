@@ -128,7 +128,7 @@ class TestHookSubprocessValidInput:
                     {"option": "model-reserved", "goal": "test", "task_class": "coding"}
                 ]
             },
-            "session_id": "run-1",
+            "session_id": "session-1",
             "cwd": os.getcwd()
         }
         
@@ -173,7 +173,7 @@ class TestHookSubprocessValidInput:
                     {"option": "model-reserved", "goal": "test", "task_class": "debugging"}
                 ]
             },
-            "session_id": "run-1",
+            "session_id": "session-1",
             "cwd": os.getcwd()
         }
         
@@ -202,7 +202,7 @@ class TestHookSubprocessMissingFields:
         hook_data = {
             "hook_event_name": "pre_tool_call",
             "tool_input": {},
-            "session_id": "run-1",
+            "session_id": "session-1",
             "cwd": os.getcwd()
         }
         
@@ -236,7 +236,13 @@ class TestHookSubprocessMalformedInput:
         
         # Hook should handle gracefully (no crash)
         # Hook should handle malformed JSON gracefully
-        assert result.returncode == 0 or result.returncode != 0  # Always true, Hook catches parsing errors
+        # Hook should catch malformed JSON and return block response
+        assert result.returncode == 0
+        if result.stdout.strip():
+            import json
+            output = json.loads(result.stdout)
+            assert output.get('action') == 'block'
+            assert 'input' in output.get('message', '').lower() or 'json' in output.get('message', '').lower()
 
 
 class TestHookSubprocessExpiredExhaustedGrant:
@@ -257,7 +263,7 @@ class TestHookSubprocessExpiredExhaustedGrant:
         conn.execute("INSERT INTO catalog VALUES ('model-A', 'provider-A', 'cred-A', 'alias-A', 'upstream-A', 'AVAILABLE', 1, 0, NULL)")
         conn.execute("INSERT INTO access_policy VALUES ('model-A', 'RESERVED', 'cred-A')")
         conn.execute("""INSERT INTO grants (grant_id, model_id, provider, quota_identity, run_id, granted_by, max_calls, calls_used, max_output_tokens, granted_at, expires_at, status, execution_modes, allowed_task_classes, max_tool_invocations, tool_invocations_used) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
-            ("grant-1", "model-A", "provider-A", "cred-A", "session-1", "user", 10, 0, 1000, now, past, "active", "ONE_SHOT,AGENTIC", "coding", 10, 0))
+            ("grant-1", "model-A", "provider-A", "cred-A", "run-1", "user", 10, 0, 1000, now, past, "active", "ONE_SHOT,AGENTIC", "coding", 10, 0))
         conn.commit()
         conn.close()
         
@@ -269,7 +275,7 @@ class TestHookSubprocessExpiredExhaustedGrant:
                     {"option": "model-A", "goal": "test", "task_class": "coding"}
                 ]
             },
-            "session_id": "run-1",
+            "session_id": "session-1",
             "cwd": os.getcwd()
         }
         
@@ -299,7 +305,7 @@ class TestHookSubprocessExpiredExhaustedGrant:
         conn.execute("INSERT INTO catalog VALUES ('model-A', 'provider-A', 'cred-A', 'alias-A', 'upstream-A', 'AVAILABLE', 1, 0, NULL)")
         conn.execute("INSERT INTO access_policy VALUES ('model-A', 'RESERVED', 'cred-A')")
         conn.execute("""INSERT INTO grants (grant_id, model_id, provider, quota_identity, run_id, granted_by, max_calls, calls_used, max_output_tokens, granted_at, expires_at, status, execution_modes, allowed_task_classes, max_tool_invocations, tool_invocations_used) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
-            ("grant-1", "model-A", "provider-A", "cred-A", "session-1", "user", 1, 1, 1000, now, future, "active", "ONE_SHOT,AGENTIC", "coding", 1, 1))
+            ("grant-1", "model-A", "provider-A", "cred-A", "run-1", "user", 1, 1, 1000, now, future, "active", "ONE_SHOT,AGENTIC", "coding", 1, 1))
         conn.commit()
         conn.close()
         
@@ -311,7 +317,7 @@ class TestHookSubprocessExpiredExhaustedGrant:
                     {"option": "model-A", "goal": "test", "task_class": "coding"}
                 ]
             },
-            "session_id": "run-1",
+            "session_id": "session-1",
             "cwd": os.getcwd()
         }
         
@@ -345,7 +351,7 @@ class TestAskModelOnceHookSubprocess:
         conn.execute("INSERT INTO catalog VALUES ('model-A', 'provider-A', 'cred-A', 'alias-A', 'upstream-A', 'AVAILABLE', 1, 0, NULL)")
         conn.execute("INSERT INTO access_policy VALUES ('model-A', 'RESERVED', 'cred-A')")
         conn.execute("""INSERT INTO grants (grant_id, model_id, provider, quota_identity, run_id, granted_by, max_calls, calls_used, max_output_tokens, granted_at, expires_at, status, execution_modes, allowed_task_classes, max_tool_invocations, tool_invocations_used) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
-            ("grant-1", "model-A", "provider-A", "cred-A", "session-1", "user", 10, 0, 1000, now, future, "active", "ONE_SHOT,AGENTIC", "coding", 10, 0))
+            ("grant-1", "model-A", "provider-A", "cred-A", "run-1", "user", 10, 0, 1000, now, future, "active", "ONE_SHOT,AGENTIC", "coding", 10, 0))
         conn.commit()
         conn.close()
         
@@ -357,7 +363,7 @@ class TestAskModelOnceHookSubprocess:
                 "task": "test",
                 "task_class": "coding"
             },
-            "session_id": "run-1",
+            "session_id": "session-1",
             "cwd": os.getcwd()
         }
         
@@ -388,7 +394,7 @@ class TestAskModelOnceHookSubprocess:
         conn.execute("INSERT INTO catalog VALUES ('model-A', 'provider-A', 'cred-A', 'alias-A', 'upstream-A', 'AVAILABLE', 1, 0, NULL)")
         conn.execute("INSERT INTO access_policy VALUES ('model-A', 'RESERVED', 'cred-A')")
         conn.execute("""INSERT INTO grants (grant_id, model_id, provider, quota_identity, run_id, granted_by, max_calls, calls_used, max_output_tokens, granted_at, expires_at, status, execution_modes, allowed_task_classes, max_tool_invocations, tool_invocations_used) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
-            ("grant-1", "model-A", "provider-A", "cred-A", "session-1", "user", 10, 0, 1000, now, future, "active", "ONE_SHOT,AGENTIC", "coding", 10, 0))
+            ("grant-1", "model-A", "provider-A", "cred-A", "run-1", "user", 10, 0, 1000, now, future, "active", "ONE_SHOT,AGENTIC", "coding", 10, 0))
         conn.commit()
         conn.close()
         
@@ -400,7 +406,7 @@ class TestAskModelOnceHookSubprocess:
                 "task": "test",
                 "task_class": "debugging"
             },
-            "session_id": "run-1",
+            "session_id": "session-1",
             "cwd": os.getcwd()
         }
         
