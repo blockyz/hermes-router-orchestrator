@@ -1,26 +1,30 @@
 # WP2-A Closeout Report (Updated)
 
-## Mission Outcome: COMPLETED — NOT ACCEPTED (pending review)
+## Mission Outcome: COMPLETED — NOT ACCEPTED (pending project-owner review)
 
 ## Summary
 WP2-A first local vertical slice and Phase 3 formal-verification evidence are
 complete and pushed to `origin/main`. All identified defects have been fixed,
-tested, and verified.
+tested, and verified. The actual remote `main` SHA is reported in the final
+response (not chased in this document).
 
-## Committed SHA
-`b325dfbc8d748ba175ed2cca59871e1a311ce8df`
-
-## Files Changed (9 files, +744 / -204)
-- `orchestrator/integration.py` — SchedulerReservationAPI: claim_dispatch, clear_dispatch
-- `orchestrator/lifecycle.py` — RLock for per-task locks; start_execution holds
-  lock across adapter.invoke; durable execution idempotency via claim_dispatch
-- `orchestrator/tests/test_execution_trace.py` — FakeReservationAPI: claim_dispatch, clear_dispatch
-- `orchestrator/tests/test_orchestrator.py` — FakeReservationAPI, FakeScheduler: claim_dispatch, clear_dispatch
-- `orchestrator/tests/test_wp2a_integration.py` — NEW: 5 regression tests for the 5 blockers
-- `router/registry.py` — schema: dispatched_at column; migration preserves idempotency keys
-- `router/scheduler.py` — claim_dispatch, clear_dispatch; UNKNOWN_OUTCOME consumes capacity
-- `wp2a_entry_point.py` — TaskResult.state == SUCCEEDED check in success response
-- `wp2a_fixture.py` — schema: dispatched_at column; migration preserves idempotency keys
+## Files Changed (this final bounded-closure mission)
+- `router/registry.py` — migration preserves `dispatched_at` during table
+  rebuild (was copied as NULL); non-destructive idempotency-key preservation.
+- `wp2a_fixture.py` — fixture migration mirrors the canonical fix.
+- `orchestrator/tests/test_legacy_migration.py` — 5 new regression tests for
+  `dispatched_at` preservation across INTEGER/TEXT PK and missing/present
+  idempotency-key and dispatch-marker combinations.
+- `router/formal/contract_preserving_fallback.tla` — Model B rewritten with
+  a genuinely selected initial model, an incompatible candidate, a
+  pending-failure guard, `prev_model` tracking, and
+  `FallbackCountBoundedByFailures`.
+- `router/formal/contract_preserving_fallback.cfg` — Model B config updated
+  (3 models, genuine initial model, all invariants, CHECK_DEADLOCK TRUE).
+- `router/formal/FORMAL_PROPERTY_MAPPING.md` — Model B property mapping
+  corrected.
+- `router/formal/PHASE3_FINAL_REPORT.md` — Model B description and mappings
+  corrected.
 
 ## Blockers Fixed
 
@@ -77,21 +81,33 @@ reservations still use the `expires_at` filter.
 reconciliation, capacity is released.
 
 ### Blocker 5: Non-destructive fixture init + migration preservation
-**Root cause:** The migration rebuilt the table but did not preserve existing
-idempotency keys when the column was already present.
+**Root cause:** The migration rebuilt the table but copied `dispatched_at` as
+NULL even when the legacy table already contained a non-NULL dispatch marker.
+It also did not preserve existing idempotency keys when the column was already
+present.
 
-**Fix:** The migration now preserves existing idempotency keys during table
-rebuild. It also adds the `dispatched_at` column. The fixture migration
-mirrors the canonical migration.
+**Fix:** The migration now preserves existing `dispatched_at` values during
+table rebuild (copying the column when it exists, else NULL). It also
+preserves existing idempotency keys. The fixture migration mirrors the
+canonical migration.
 
-**Regression test:** `TestMigrationPreservation::test_migration_preserves_idempotency_keys_and_legacy_data`
-— Migration preserves existing idempotency keys and legacy data.
+**Regression tests:** `TestMigrationDispatchMarkerPreservation` (5 tests):
+- `test_integer_pk_with_key_and_dispatched_at`
+- `test_integer_pk_without_key_but_with_dispatched_at`
+- `test_text_pk_without_key_but_with_dispatched_at`
+- `test_repeated_migration_preserves_dispatch_marker`
+- `test_fixture_apply_migrations_preserves_dispatch_marker`
+
+At least one regression test fails against the previous implementation and
+passes after the fix.
 
 ## Test Evidence
-- Full suite: **376 passed, 3 subtests passed** (0 failures, 0 timeouts)
-- Orchestrator: 278 passed (including 5 new regression tests)
-- Router: 98 passed
+- Full suite: **395 passed, 3 subtests passed** (0 failures, 0 timeouts)
+- Migration regression tests: 13 passed (8 legacy + 5 dispatch-marker)
+- All four TLA+ models: PASS (all invariants, deadlock checking enabled)
 - Entry point smoke test: success JSON with task_state SUCCEEDED
+- Type/lint: pre-existing ruff (801) and mypy (module-structure + implicit
+  Optional) findings unchanged by this mission; no new findings introduced.
 
 ## Authority Model Preserved
 - Scheduler alone selects Routes.
@@ -112,6 +128,7 @@ mirrors the canonical migration.
 - No official project status change.
 
 ## Next Recommendation
-WP2-B.
+WP2-A remains pending project-owner acceptance. Do not recommend the next
+phase as automatically authorized.
 
 STOP. WAIT FOR PROJECT OWNER REVIEW.

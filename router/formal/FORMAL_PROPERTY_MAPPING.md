@@ -13,7 +13,7 @@ All four models PASS with ALL declared invariants enabled and deadlock checking 
 | Model | Command | Invariants Checked | States | Distinct | Depth | Exit | Result |
 |---|---|---|---|---|---|---|---|
 | A routing_eligibility | `java -jar tla2tools.jar -config routing_eligibility.cfg routing_eligibility.tla` | TypeOK, SelectedModelEligible, NoUnauthorizedSelected, RegistrationNotEligibility | 8041 | 1152 | 9 | 0 | PASS |
-| B contract_preserving_fallback | `java -jar tla2tools.jar -config contract_preserving_fallback.cfg contract_preserving_fallback.tla` | TypeOK, CapabilityImmutable, ModeImmutable, FallbackPreservesContract, NoFallbackWithoutFailure, FallbackChangesModel | 283 | 43 | 7 | 0 | PASS |
+| B contract_preserving_fallback | `java -jar tla2tools.jar -config contract_preserving_fallback.cfg contract_preserving_fallback.tla` | TypeOK, CapabilityImmutable, ModeImmutable, SelectedModelSatisfiesContract, FallbackPreservesContract, FallbackCountBoundedByFailures, FallbackChangesModel | 317 | 90 | 9 | 0 | PASS |
 | C resource_reservation_safety | `java -jar tla2tools.jar -config resource_reservation_safety.cfg resource_reservation_safety.tla` | TypeOK, CapacityRespected, ActiveReservationBounded, ValidStateTransitions, ActiveCountConservation | 14361 | 4617 | 9 | 0 | PASS |
 | D candidate_authorization_lifecycle | `java -jar tla2tools.jar -config candidate_authorization_lifecycle.cfg candidate_authorization_lifecycle.tla` | TypeOK, EligibleCandidatesValid, RegistrationNotEligible, ActivationRequiresAuthorization, RetiredNotEligible | 183 | 49 | 7 | 0 | PASS |
 
@@ -35,15 +35,30 @@ All four models PASS with ALL declared invariants enabled and deadlock checking 
 
 ## Model B — Contract-Preserving Fallback
 
+Model B starts from a genuinely selected initial model (`model-1`, satisfies
+the contract), includes one compatible fallback candidate (`model-2`) and one
+deliberately incompatible candidate (`model-3`, wrong capability), and uses an
+explicit pending-failure guard on the Fallback action. A fallback requires a
+newly pending classified failure and consumes it; `prev_model` tracks the
+model preceding the most recent fallback so the model-change property is
+meaningful.
+
 | Formal Property | Architectural Rule | Implementation Location | Relevant Call Site | Existing Test | Evidence Status |
 |---|---|---|---|---|---|
 | `CapabilityImmutable` | Task Contract capability unchanged across fallback | `03-architecture.md:71–73` | N/A | N/A | TLA-MODEL-CHECKED |
 | `ModeImmutable` | Task Contract execution mode unchanged across fallback | `03-architecture.md:71–73` | N/A | N/A | TLA-MODEL-CHECKED |
+| `SelectedModelSatisfiesContract` | Any selected model satisfies the original contract (incompatible candidate never selected) | `scheduler.py:_filter_eligible()` | `integration.py:_validate_route():299–337` | N/A | TLA-MODEL-CHECKED |
 | `FallbackPreservesContract` | Fallback satisfies original requirements | `FAILURE_CATEGORIES` | `integration.py:_validate_route():299–337` | N/A | TLA-MODEL-CHECKED |
-| `NoFallbackWithoutFailure` | Failure classified before fallback | `classify_failure():574–592` | `scheduler.py:schedule():159–207` | N/A | TLA-MODEL-CHECKED |
-| `FallbackChangesModel` | Fallback selects different model | Design property | N/A | N/A | TLA-MODEL-CHECKED |
+| `FallbackCountBoundedByFailures` | Fallback count cannot exceed the number of recorded failures (each fallback consumes a newly pending classified failure) | `classify_failure():574–592` | `scheduler.py:schedule():159–207` | N/A | TLA-MODEL-CHECKED |
+| `FallbackChangesModel` | Fallback selects a model different from the preceding model | Design property | N/A | N/A | TLA-MODEL-CHECKED |
 | `TypeOK` | State well-typed | Model-internal | N/A | N/A | TLA-MODEL-CHECKED |
 | `EventualResolution` | Eventually selected or final failure | Design property | N/A | N/A | NOT ESTABLISHED (no liveness property modeled) |
+
+Note: `NoFallbackWithoutFailure` was replaced by `FallbackCountBoundedByFailures`
+combined with an explicit `pending_failure # "none"` guard on the Fallback
+action. The invariant is meaningful because the model now starts from a
+genuinely selected model and includes an incompatible candidate that is
+genuinely rejected.
 
 ## Model C — Resource and Reservation Safety
 

@@ -23,17 +23,20 @@
 ### 2. contract_preserving_fallback (Model B)
 
 **Previous defects:**
-- `HasCapability(m, cap) == TRUE` and `SupportsMode(m, mode) == TRUE` — capability/mode predicates hardcoded to TRUE.
-- `NoFallbackWithoutFailure` violated because `Fallback` resets `last_failure` to "none".
-- `FallbackChangesModel` vacuous because `InitialModel = "none"`.
-- `FinalFailure` discards classification.
+- `InitialModel = "none"` made `FallbackChangesModel` effectively meaningless.
+- Both available models satisfied the current contract, so the model did not exercise rejection of an incompatible candidate.
+- `NoFallbackWithoutFailure` permitted repeated fallback after one historical failure because `last_failure` was never cleared.
 
 **Corrections:**
-- Replaced `HasCapability == TRUE` / `SupportsMode == TRUE` with real `ModelCapabilities` / `ModelModes` mappings defined in the model file.
-- `Fallback` no longer resets `last_failure` — preserves failure classification.
-- `FallbackPreservesContract` and `FallbackChangesModel` updated to handle `selected_model = "none"` (final failure).
-- `FinalFailure` preserves failure classification.
-- Enabled all invariants: TypeOK, CapabilityImmutable, ModeImmutable, FallbackPreservesContract, NoFallbackWithoutFailure, FallbackChangesModel.
+- `InitialModel` is now a genuinely selected model (`model-1`) that satisfies the original contract.
+- Added a deliberately incompatible candidate (`model-3`, wrong capability) and a compatible fallback candidate (`model-2`), so the state space genuinely explores rejection of an incompatible candidate.
+- Fallback now requires a newly pending classified failure (`pending_failure # "none"`).
+- Consuming a fallback clears the pending-failure authorization; another fallback requires another failure.
+- `prev_model` tracks the model preceding the most recent fallback so the model-change property is meaningful.
+- `NoFallbackWithoutFailure` replaced by `FallbackCountBoundedByFailures` (`fallback_count <= failures_total`) combined with the explicit pending-failure guard.
+- Added `SelectedModelSatisfiesContract` (any selected model satisfies the original contract).
+- Enabled all invariants: TypeOK, CapabilityImmutable, ModeImmutable, SelectedModelSatisfiesContract, FallbackPreservesContract, FallbackCountBoundedByFailures, FallbackChangesModel.
+- Deadlock checking kept enabled (`CHECK_DEADLOCK TRUE`); the model is non-terminal via an explicit Reset transition.
 
 ### 3. resource_reservation_safety (Model C)
 
@@ -74,7 +77,7 @@ JAR: `E:\tools\tlaplus\tla2tools.jar`
 | Model | Invariants | States | Distinct | Depth | Exit | Result |
 |---|---|---|---|---|---|---|
 | A routing_eligibility | TypeOK, SelectedModelEligible, NoUnauthorizedSelected, RegistrationNotEligibility | 8041 | 1152 | 9 | 0 | PASS |
-| B contract_preserving_fallback | TypeOK, CapabilityImmutable, ModeImmutable, FallbackPreservesContract, NoFallbackWithoutFailure, FallbackChangesModel | 283 | 43 | 7 | 0 | PASS |
+| B contract_preserving_fallback | TypeOK, CapabilityImmutable, ModeImmutable, SelectedModelSatisfiesContract, FallbackPreservesContract, FallbackCountBoundedByFailures, FallbackChangesModel | 317 | 90 | 9 | 0 | PASS |
 | C resource_reservation_safety | TypeOK, CapacityRespected, ActiveReservationBounded, ValidStateTransitions, ActiveCountConservation | 14361 | 4617 | 9 | 0 | PASS |
 | D candidate_authorization_lifecycle | TypeOK, EligibleCandidatesValid, RegistrationNotEligible, ActivationRequiresAuthorization, RetiredNotEligible | 183 | 49 | 7 | 0 | PASS |
 
@@ -92,8 +95,9 @@ TLC artifacts: `E:\hermes\cache\scratch\tlc-run\`
 | NoUnauthorizedSelected | scheduler.py:_filter_eligible() | TLA-MODEL-CHECKED |
 | RegistrationNotEligibility | scheduler.py:_filter_eligible() | TLA-MODEL-CHECKED |
 | CapabilityImmutable / ModeImmutable | 03-architecture.md:71–73 | TLA-MODEL-CHECKED |
+| SelectedModelSatisfiesContract | scheduler.py:_filter_eligible() | TLA-MODEL-CHECKED |
 | FallbackPreservesContract | integration.py:_validate_route() | TLA-MODEL-CHECKED |
-| NoFallbackWithoutFailure | classify_failure() | TLA-MODEL-CHECKED |
+| FallbackCountBoundedByFailures | classify_failure() | TLA-MODEL-CHECKED |
 | CapacityRespected | scheduler.py:_check_quota() | TLA-MODEL-CHECKED |
 | ActiveCountConservation | scheduler.py:_check_quota(), accounting.py | TLA-MODEL-CHECKED + TEST-VERIFIED |
 | EligibleCandidatesValid | scheduler.py:_filter_eligible() | TLA-MODEL-CHECKED |
@@ -106,10 +110,10 @@ TLC artifacts: `E:\hermes\cache\scratch\tlc-run\`
 
 | Model | Status | Limitations |
 |---|---|---|
-| routing_eligibility | ACCEPTED | No liveness property; no refinement proof |
-| contract_preserving_fallback | ACCEPTED | No liveness property; no refinement proof |
-| resource_reservation_safety | ACCEPTED | CapacityCeiling = 3 (model bound); idempotency-key uniqueness not modeled |
-| candidate_authorization_lifecycle | ACCEPTED | No direct implementation mapping; retirement terminal by model assumption |
+| routing_eligibility | COMPLETE (pending project-owner review) | No liveness property; no refinement proof |
+| contract_preserving_fallback | COMPLETE (pending project-owner review) | No liveness property; no refinement proof |
+| resource_reservation_safety | COMPLETE (pending project-owner review) | CapacityCeiling = 3 (model bound); idempotency-key uniqueness not modeled |
+| candidate_authorization_lifecycle | COMPLETE (pending project-owner review) | No direct implementation mapping; retirement terminal by model assumption |
 
 ---
 
@@ -131,12 +135,17 @@ Outstanding mandatory requirements:
 
 ## Final Assessment
 
-**All four TLA+ models are ACCEPTED.**
+**All four TLA+ models are COMPLETE and pass TLC with all declared invariants
+enabled. Phase 3 as a whole is NOT claimed as accepted; the models are pending
+project-owner review and acceptance.**
 
-Model corrections complete. TLC execution evidence captured. All four models PASS with all declared invariants enabled.
+Model corrections complete. TLC execution evidence captured. All four models
+PASS with all declared invariants enabled.
 
-**Phase 3 TLA+ / TLC model checking is COMPLETE.**
+**Phase 3 TLA+ / TLC model checking is COMPLETE, pending project-owner
+acceptance.**
 
 Remaining Phase 3 Production Readiness requirements are OUTSTANDING.
 
-Awaiting explicit approval before proceeding with remaining requirements or Phase 4.
+Awaiting explicit approval before proceeding with remaining requirements or
+Phase 4.

@@ -298,26 +298,19 @@ def migrate_router_db(db_path: str = None):
             accounting_confidence TEXT, status TEXT, idempotency_key TEXT UNIQUE,
             dispatched_at TEXT)""")
         
-        # Copy data - convert INTEGER id to TEXT; preserve existing
-        # idempotency_key if present, else NULL.
-        if has_idempotency_key:
-            conn.execute("""INSERT INTO quota_reservations_new 
-                (id, quota_identity, run_id, model_id, estimated_requests, 
-                 estimated_tokens, reserved_at, expires_at, actual_usage,
-                 accounting_confidence, status, idempotency_key, dispatched_at)
-                SELECT CAST(id AS TEXT), quota_identity, run_id, model_id, estimated_requests,
-                 estimated_tokens, reserved_at, expires_at, actual_usage,
-                 accounting_confidence, status, idempotency_key, NULL
-                FROM quota_reservations""")
-        else:
-            conn.execute("""INSERT INTO quota_reservations_new 
-                (id, quota_identity, run_id, model_id, estimated_requests, 
-                 estimated_tokens, reserved_at, expires_at, actual_usage,
-                 accounting_confidence, status, idempotency_key, dispatched_at)
-                SELECT CAST(id AS TEXT), quota_identity, run_id, model_id, estimated_requests,
-                 estimated_tokens, reserved_at, expires_at, actual_usage,
-                 accounting_confidence, status, NULL, NULL
-                FROM quota_reservations""")
+        # Copy data - convert INTEGER id to TEXT. Preserve existing
+        # idempotency_key and dispatched_at when the legacy columns are
+        # present; use NULL for columns the legacy table does not have.
+        idem_expr = "idempotency_key" if has_idempotency_key else "NULL"
+        dispatch_expr = "dispatched_at" if has_dispatched_at else "NULL"
+        conn.execute(f"""INSERT INTO quota_reservations_new 
+            (id, quota_identity, run_id, model_id, estimated_requests, 
+             estimated_tokens, reserved_at, expires_at, actual_usage,
+             accounting_confidence, status, idempotency_key, dispatched_at)
+            SELECT CAST(id AS TEXT), quota_identity, run_id, model_id, estimated_requests,
+             estimated_tokens, reserved_at, expires_at, actual_usage,
+             accounting_confidence, status, {idem_expr}, {dispatch_expr}
+            FROM quota_reservations""")
         
         conn.execute("DROP TABLE quota_reservations")
         conn.execute("ALTER TABLE quota_reservations_new RENAME TO quota_reservations")

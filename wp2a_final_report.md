@@ -5,6 +5,36 @@
 
 ---
 
+## 0. Final Bounded Closure Mission (2026-12-24)
+
+This mission completed the two specifically identified remaining defects:
+
+1. **Migration data preservation** — `migrate_router_db()` now preserves
+   existing `dispatched_at` values during table rebuild (previously copied as
+   NULL). The fixture migration mirrors the canonical fix. Five regression
+   tests cover INTEGER/TEXT primary keys and missing/present idempotency-key
+   and dispatch-marker combinations. At least one regression test fails
+   against the previous implementation and passes after the fix.
+
+2. **TLA+ Model B meaningful fallback properties** — Model B now starts from
+   a genuinely selected initial model, includes an incompatible candidate,
+   uses a pending-failure guard on the Fallback action, tracks the preceding
+   model, and checks `FallbackCountBoundedByFailures`. All invariants are
+   enabled and deadlock checking is kept enabled.
+
+Files changed in this mission:
+- `router/registry.py`, `wp2a_fixture.py`,
+  `orchestrator/tests/test_legacy_migration.py`,
+  `router/formal/contract_preserving_fallback.tla`,
+  `router/formal/contract_preserving_fallback.cfg`,
+  `router/formal/FORMAL_PROPERTY_MAPPING.md`,
+  `router/formal/PHASE3_FINAL_REPORT.md`,
+  `wp2a_closeout.md`.
+
+**WP2-A remains pending project-owner acceptance.**
+
+---
+
 ## 1. Final Mission Status
 
 **STATUS: COMPLETED**
@@ -234,15 +264,16 @@ EXIT: 0
 
 ---
 
-## 10. Commit SHAs, Final Remote main SHA, and Git Working-Tree Status
+## 10. Commit and Remote main SHA
 
 **This mission's changes have been committed and pushed to origin/main.**
-
-**Final remote main SHA:** `b325dfbc8d748ba175ed2cca59871e1a311ce8df`
 
 **Git working-tree status:** Clean (all mission changes committed).
 
 **Untracked files:** None.
+
+**Actual remote `main` SHA:** reported in the final response (not chased in
+this document to avoid repeated documentation-only commits).
 
 ---
 

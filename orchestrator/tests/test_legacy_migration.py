@@ -297,5 +297,138 @@ class TestLegacyMigration(unittest.TestCase):
             shutil.rmtree(tmp, ignore_errors=True)
 
 
+class TestMigrationDispatchMarkerPreservation(unittest.TestCase):
+    """Regression tests for the dispatched_at preservation defect.
+
+    The table rebuild in migrate_router_db() previously copied dispatched_at
+    as NULL even when the legacy table already contained a non-NULL dispatch
+    marker. These tests assert the exact persisted dispatch marker and
+    idempotency key (not just row counts). Each case triggers a table rebuild
+    and would FAIL against the previous implementation (which copied
+    dispatched_at as NULL) and PASS after the fix.
+    """
+
+    def _tmp_db(self):
+        tmp = tempfile.mkdtemp(prefix="wp2a-dispatch-")
+        return tmp, os.path.join(tmp, "test.db")
+
+    def _row(self, db_path, reservation_id):
+        conn = sqlite3.connect(db_path)
+        row = conn.execute(
+            "SELECT id, idempotency_key, dispatched_at, status FROM quota_reservations "
+            "WHERE id=?", (reservation_id,)
+        ).fetchone()
+        conn.close()
+        return row
+
+    def test_integer_pk_with_key_and_dispatched_at(self):
+        """Case 1: INTEGER primary key + existing idempotency_key + existing
+        non-NULL dispatched_at. Rebuild must preserve both."""
+        tmp, db_path = self._tmp_db()
+        try:
+            _make_legacy_schema(db_path, id_type="INTEGER",
+                                with_idempotency_key=True,
+                                with_dispatched_at=True)
+            _insert_legacy_reservation(db_path, 1, "q1", "run1", "model1",
+                                       "RESERVED", 1, idempotency_key="run1:model1",
+                                       dispatched_at="2026-06-01T12:00:00Z")
+
+            migrate_router_db(db_path)
+
+            row = self._row(db_path, "1")
+            self.assertIsNotNone(row)
+            self.assertEqual(row[1], "run1:model1")          # idempotency key preserved
+            self.assertEqual(row[2], "2026-06-01T12:00:00Z")  # dispatch marker preserved
+            self.assertEqual(row[3], "RESERVED")
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+
+    def test_integer_pk_without_key_but_with_dispatched_at(self):
+        """Case 2: INTEGER primary key + missing idempotency_key + existing
+        non-NULL dispatched_at. Rebuild must preserve the dispatch marker and
+        leave idempotency_key NULL."""
+        tmp, db_path = self._tmp_db()
+        try:
+            _make_legacy_schema(db_path, id_type="INTEGER",
+                                with_idempotency_key=False,
+                                with_dispatched_at=True)
+            _insert_legacy_reservation(db_path, 1, "q2", "run2", "model2",
+                                       "RESERVED", 1, dispatched_at="2026-06-02T12:00:00Z")
+
+            migrate_router_db(db_path)
+
+            row = self._row(db_path, "1")
+            self.assertIsNotNone(row)
+            self.assertIsNone(row[1])                    # idempotency key absent -> NULL
+            self.assertEqual(row[2], "2026-06-02T12:00:00Z")  # dispatch marker preserved
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+
+    def test_text_pk_without_key_but_with_dispatched_at(self):
+        """Case 3: TEXT primary key + missing idempotency_key + existing
+        dispatched_at. Rebuild (triggered by missing idempotency_key) must
+        preserve the dispatch marker."""
+        tmp, db_path = self._tmp_db()
+        try:
+            _make_legacy_schema(db_path, id_type="TEXT",
+                                with_idempotency_key=False,
+                                with_dispatched_at=True)
+            _insert_legacy_reservation(db_path, "t1", "q3", "run3", "model3",
+                                       "RESERVED", 1, dispatched_at="2026-06-03T12:00:00Z")
+
+            migrate_router_db(db_path)
+
+            row = self._row(db_path, "t1")
+            self.assertIsNotNone(row)
+            self.assertIsNone(row[1])                     # idempotency key absent -> NULL
+            self.assertEqual(row[2], "2026-06-03T12:00:00Z")  # dispatch marker preserved
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+
+    def test_repeated_migration_preserves_dispatch_marker(self):
+        """Case 4: Repeated migration after each applicable rebuild must not
+        lose the dispatch marker or idempotency key."""
+        tmp, db_path = self._tmp_db()
+        try:
+            _make_legacy_schema(db_path, id_type="INTEGER",
+                                with_idempotency_key=True,
+                                with_dispatched_at=True)
+            _insert_legacy_reservation(db_path, 1, "q4", "run4", "model4",
+                                       "RESERVED", 1, idempotency_key="run4:model4",
+                                       dispatched_at="2026-06-04T12:00:00Z")
+
+            migrate_router_db(db_path)
+            migrate_router_db(db_path)   # second run must be a no-op rebuild
+            migrate_router_db(db_path)   # third run
+
+            row = self._row(db_path, "1")
+            self.assertIsNotNone(row)
+            self.assertEqual(row[1], "run4:model4")
+            self.assertEqual(row[2], "2026-06-04T12:00:00Z")
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+
+    def test_fixture_apply_migrations_preserves_dispatch_marker(self):
+        """The fixture migration mirrors the canonical migration and must also
+        preserve the dispatch marker during a rebuild."""
+        tmp, db_path = self._tmp_db()
+        try:
+            _make_legacy_schema(db_path, id_type="INTEGER",
+                                with_idempotency_key=True,
+                                with_dispatched_at=True)
+            _insert_legacy_reservation(db_path, 1, "q5", "run5", "model5",
+                                       "RESERVED", 1, idempotency_key="run5:model5",
+                                       dispatched_at="2026-06-05T12:00:00Z")
+
+            wp2a_fixture.apply_migrations(db_path)
+
+            row = self._row(db_path, "1")
+            self.assertIsNotNone(row)
+            self.assertEqual(row[1], "run5:model5")
+            self.assertEqual(row[2], "2026-06-05T12:00:00Z")
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+
+
 if __name__ == "__main__":
     unittest.main()
