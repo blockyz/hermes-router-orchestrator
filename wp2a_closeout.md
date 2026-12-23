@@ -1,15 +1,14 @@
-# WP2-A Closeout Report
+# WP2-A Closeout Report (Updated)
 
 ## Mission Outcome: COMPLETED — NOT ACCEPTED (pending review)
 
 ## Summary
-WP2-A first local vertical slice is complete and pushed to `origin/main`.
-All 9 independently verified defects have been fixed. Five additional
-acceptance blockers have been fixed and demonstrated. Comprehensive tests
-added and passing.
+WP2-A first local vertical slice and Phase 3 formal-verification evidence are
+complete and pushed to `origin/main`. All identified defects have been fixed,
+tested, and verified.
 
 ## Committed SHA
-`3b54605305880d079e34a2fcd0220bd3ce31bb0c`
+`b325dfbc8d748ba175ed2cca59871e1a311ce8df`
 
 ## Files Changed (9 files, +744 / -204)
 - `orchestrator/integration.py` — SchedulerReservationAPI: claim_dispatch, clear_dispatch

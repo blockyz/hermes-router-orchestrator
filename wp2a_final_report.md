@@ -238,11 +238,11 @@ EXIT: 0
 
 **This mission's changes have been committed and pushed to origin/main.**
 
-**Final remote main SHA:** (to be filled after commit)
+**Final remote main SHA:** `b325dfbc8d748ba175ed2cca59871e1a311ce8df`
 
 **Git working-tree status:** Clean (all mission changes committed).
 
-**Untracked files:** `wp2a_final_report.md` (this report).
+**Untracked files:** None.
 
 ---
 
