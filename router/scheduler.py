@@ -11,7 +11,10 @@ from datetime import datetime, timedelta, timezone
 from dataclasses import dataclass, field
 from typing import Optional
 
-from router.registry import ROUTER_DB
+try:  # package-qualified context (repository root on sys.path)
+    from router.registry import ROUTER_DB
+except ImportError:  # standalone context: router/ directory itself on sys.path
+    from registry import ROUTER_DB
 
 
 class IdempotencyConflictError(Exception):

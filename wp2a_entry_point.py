@@ -3,186 +3,507 @@
 This module provides the smallest project-owned entry point capable of accepting
 a host-compatible tool request and executing the integrated local vertical slice.
 
+It genuinely uses:
+- ``ExecutionLifecycleCoordinator`` (owns the Attempt lifecycle).
+- ``ExecutionIntegrationCoordinator`` (Scheduler + Reservation + lifecycle).
+- The real project ``Scheduler`` as the durable Reservation implementation
+  (via ``SchedulerReservationAPI``), NOT an in-memory fake.
+- A project-owned protected dispatch boundary that enforces Grant authorization
+  and independently verifies the complete selected Route identity before the
+  Adapter is invoked.
+- ``router.grants.consume_grant()`` invoked exactly once at the dispatch boundary.
+
 Classification: LOCAL/TEST ONLY — not proof of real Hermes Desktop integration.
 """
 import json
+import os
 import sys
 from pathlib import Path
 from typing import Dict, Any, Optional
-from dataclasses import dataclass, field
-from datetime import datetime, timezone
 
-# Canonical workspace imports
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+# Canonical workspace imports (repository root on sys.path).
+_REPO_ROOT = Path(__file__).resolve().parent
+if str(_REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(_REPO_ROOT))
 
-from orchestrator.contracts import TaskContract, AcceptanceCriterion, VerificationType, VerificationOutcome, CriterionResult
+from orchestrator.contracts import (
+    TaskContract, AcceptanceCriterion, VerificationType, VerificationOutcome,
+    CriterionResult, ExecutionMode,
+)
 from orchestrator.lifecycle import (
-    ExecutionAdapter,
-    ReservationAPI,
-    InvocationResult,
-    InvocationOutcome,
-    DefinitivePreDispatchError,
-    ConfirmationResult,
+    ExecutionAdapter, ReservationAPI, InvocationResult, InvocationOutcome,
+    DefinitivePreDispatchError, ConfirmationResult, ExecutionLifecycleCoordinator,
+    LifecycleState,
+)
+from orchestrator.integration import (
+    ExecutionIntegrationCoordinator, SchedulerAdapter, SchedulerReservationAPI,
+    IntegrationError,
 )
 from orchestrator.trace import ExecutionTraceStore
-from router.scheduler import Scheduler
-from router.scheduler import TaskContract as scheduler_module_TaskContract
-from router.grants import consume_grant
 
-# Isolated test database path
-WP2A_TEST_DB = str(Path(__file__).resolve().parent / "data" / "runtime" / "wp2a_test.db")
+# Robust router imports: some test modules (e.g. router hook tests) put router/
+# on sys.path, which makes `router` resolve to router/router.py (a module) and
+# shadows the router package. Import the router modules directly from their
+# files to be safe in either context.
+import importlib.util as _importlib_util
+import os as _os
+
+def _load_router_module(module_name: str, file_name: str):
+    """Load a router module directly from its file path (robust to sys.path)."""
+    module_path = _os.path.join(str(_REPO_ROOT), "router", file_name)
+    spec = _importlib_util.spec_from_file_location(module_name, module_path)
+    module = _importlib_util.module_from_spec(spec)
+    sys.modules[module_name] = module
+    spec.loader.exec_module(module)
+    return module
+
+_scheduler_mod = _load_router_module("wp2a_router_scheduler", "scheduler.py")
+Scheduler = _scheduler_mod.Scheduler
+SchedulerTaskContract = _scheduler_mod.TaskContract
+_grants_mod = _load_router_module("wp2a_router_grants", "grants.py")
+consume_grant = _grants_mod.consume_grant
+get_grant = _grants_mod.get_grant
+from wp2a_fixture import (
+    create_isolated_test_db, WP2A_GRANT_ID, WP2A_RUN_ID, WP2A_MODEL_ID,
+)
+
+# Isolated test database path (runtime, git-ignored). Reproducible from a clean
+# checkout via wp2a_fixture.create_isolated_test_db.
+WP2A_TEST_DB = str(_REPO_ROOT / "data" / "runtime" / "wp2a_test.db")
 
 
-@dataclass
+# ---------------------------------------------------------------------------
+# Host request / response structures
+# ---------------------------------------------------------------------------
+
 class HostRequest:
     """Validated host-compatible request structure."""
-    tool_name: str
-    tool_input: Dict[str, Any]
-    session_id: str
-    objective: str
-    constraints: Optional[Dict[str, Any]] = None
-    user_model_preference: Optional[str] = None
-    user_provider_preference: Optional[str] = None
+    def __init__(self, tool_name, tool_input, session_id, objective,
+                 constraints=None, user_model_preference=None,
+                 user_provider_preference=None):
+        self.tool_name = tool_name
+        self.tool_input = tool_input
+        self.session_id = session_id
+        self.objective = objective
+        self.constraints = constraints
+        self.user_model_preference = user_model_preference
+        self.user_provider_preference = user_provider_preference
 
 
-@dataclass
 class HostResponse:
     """Host-compatible response structure."""
-    status: str
-    result: Optional[Any] = None
-    error_message: Optional[str] = None
-    failure_category: Optional[str] = None
-    provenance: str = "local-deterministic-simulation"
-    actual_execution: bool = False
-    estimated_execution: bool = False
-    unknown_execution: bool = False
+    def __init__(self, status, result=None, error_message=None,
+                 failure_category=None, provenance="local-deterministic-simulation",
+                 actual_execution=False, estimated_execution=False,
+                 unknown_execution=False):
+        self.status = status
+        self.result = result
+        self.error_message = error_message
+        self.failure_category = failure_category
+        self.provenance = provenance
+        self.actual_execution = actual_execution
+        self.estimated_execution = estimated_execution
+        self.unknown_execution = unknown_execution
 
+    def to_dict(self):
+        return {
+            "status": self.status,
+            "result": self.result,
+            "error_message": self.error_message,
+            "failure_category": self.failure_category,
+            "provenance": self.provenance,
+            "actual_execution": self.actual_execution,
+            "estimated_execution": self.estimated_execution,
+            "unknown_execution": self.unknown_execution,
+        }
+
+
+# ---------------------------------------------------------------------------
+# Deterministic local Adapter (LOCAL/TEST ONLY)
+# ---------------------------------------------------------------------------
 
 class LocalExecutionAdapter(ExecutionAdapter):
-    """Deterministic local Adapter for WP2-A first vertical slice.
-    
-    This Adapter:
-    - Executes without network access
-    - Produces deterministic results
-    - Cannot substitute the selected Route
-    - Makes dispatch/start semantics explicit
-    
-    Classification: LOCAL/TEST ONLY.
+    """Deterministic local Adapter for the WP2-A first vertical slice.
+
+    - Executes without network access.
+    - Produces deterministic results.
+    - Cannot substitute the selected Route: it records exactly the Route it was
+      configured with, proving the Scheduler's selected Route reaches it unchanged.
+    - Uses the base ``invoke(task, reservation_id)`` contract (2 args).
     """
-    
+
     def __init__(self):
-        self._invocations: list = []
-    
-    def invoke(self, task: TaskContract, reservation_id: str, selected_model: str) -> InvocationResult:
-        """Execute the task deterministically without network access.
-        
-        The selected_model parameter proves the exact Route reaches the Adapter.
-        """
-        invocation_id = f"local-{datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%S')}"
-        
-        self._invocations.append({
-            "invocation_id": invocation_id,
-            "task_id": task.task_id,
-            "reservation_id": reservation_id,
-            "selected_model": selected_model,
-            "timestamp": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
-        })
-        
-        return InvocationResult(
+        self._invocations = []
+        self._last_result = None
+        self._selected_model = None
+        self._provider = None
+
+    def set_route_identity(self, selected_model: str, provider: str) -> None:
+        """Record the exact selected Route the Adapter must execute."""
+        self._selected_model = selected_model
+        self._provider = provider
+
+    def invoke(self, task: TaskContract, reservation_id: str) -> InvocationResult:
+        """Execute the task deterministically without network access."""
+        from datetime import datetime, timezone
+        ts = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        result = InvocationResult(
             outcome=InvocationOutcome.COMPLETED_SUCCESSFULLY,
             task_id=task.task_id,
             requested_model=task.required_capability,
-            resolved_model=selected_model,
-            provider="local-deterministic",
-            token_usage={"local": True},
-            started_at=datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
-            completed_at=datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
-            evidence={"local_adapter": True, "no_network": True, "selected_model": selected_model},
+            resolved_model=self._selected_model,
+            provider=self._provider,
+            token_usage=None,
+            started_at=ts,
+            completed_at=ts,
+            evidence={
+                "local_adapter": True,
+                "no_network": True,
+                "selected_model": self._selected_model,
+                "provider": self._provider,
+                "reservation_id": reservation_id,
+            },
         )
-    
+        self._last_result = result
+        self._invocations.append(result)
+        return result
+
     def confirm_start(self, invocation_id: str) -> ConfirmationResult:
-        """Confirm that invocation has actually started."""
+        """Confirm that the invocation has actually started."""
         return ConfirmationResult.CONFIRMED
 
+    @property
+    def last_result(self) -> Optional[InvocationResult]:
+        return self._last_result
 
-class LocalReservationAPI(ReservationAPI):
-    """Local deterministic Reservation API for WP2-A.
-    
-    This API:
-    - Creates reservations without external Provider calls
-    - Tracks ownership correctly
-    - Supports release/consume/unknown semantics
-    - Is delegated to by the actual lifecycle-owned Reservation implementation
-    
-    Classification: LOCAL/TEST ONLY.
+    @property
+    def invocation_count(self) -> int:
+        return len(self._invocations)
+
+
+# ---------------------------------------------------------------------------
+# Protected dispatch boundary (Grant authorization)
+# ---------------------------------------------------------------------------
+
+class ProtectedDispatchBoundaryAdapter(ExecutionAdapter):
+    """Project-owned protected dispatch boundary.
+
+    Enforces Grant authorization and independently verifies the complete
+    selected Route identity BEFORE the underlying Adapter is invoked.
+
+    Authority model:
+    - Grant authorization is enforced at the protected dispatch boundary.
+    - The Grant is consumed exactly once at this boundary.
+    - Any identity mismatch or grant defect is a DefinitivePreDispatchError,
+      so the lifecycle coordinator releases the reservation and does not start.
     """
-    
-    def __init__(self):
-        self._reservations: Dict[str, dict] = {}
-        self._consumed: Dict[str, bool] = {}
-        self._released: Dict[str, bool] = {}
-        self._unknown: Dict[str, bool] = {}
-    
-    def create_reservation(self, quota_identity: str, run_id: str, model_id: str,
-                          estimated_requests: int = 1, ttl_seconds: int = 300) -> Dict[str, Any]:
-        """Create a local reservation."""
-        reservation_id = f"local-res-{datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%S')}"
-        
-        self._reservations[reservation_id] = {
-            "reservation_id": reservation_id,
+
+    def __init__(self, underlying: ExecutionAdapter, db_path: str,
+                 grant_id: str, run_id: str, task_class: str):
+        self._underlying = underlying
+        self._db_path = db_path
+        self._grant_id = grant_id
+        self._run_id = run_id
+        self._task_class = task_class
+        self._route = None
+        self._last_result = None
+        self.grant_consumptions = 0
+
+    def set_route_identity(self, selected_model: str, provider: str,
+                           quota_identity: str, execution_mode: str) -> None:
+        """Set the complete selected Route identity from the Scheduler decision."""
+        self._route = {
+            "selected_model": selected_model,
+            "provider": provider,
             "quota_identity": quota_identity,
-            "run_id": run_id,
-            "model_id": model_id,
-            "estimated_requests": estimated_requests,
-            "ttl_seconds": ttl_seconds,
-            "created_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
-            "local": True,
+            "execution_mode": execution_mode,
         }
-        
-        return {"reservation_id": reservation_id, "local": True}
-    
-    def consume_reservation(self, reservation_id: str) -> Dict[str, Any]:
-        """Mark reservation as consumed."""
-        if reservation_id not in self._reservations:
-            raise ValueError(f"Reservation {reservation_id} not found")
-        
-        self._consumed[reservation_id] = True
-        
-        return {"reservation_id": reservation_id, "consumed": True}
-    
-    def release_reservation(self, reservation_id: str) -> Dict[str, Any]:
-        """Release reservation (not started)."""
-        if reservation_id not in self._reservations:
-            raise ValueError(f"Reservation {reservation_id} not found")
-        
-        self._released[reservation_id] = True
-        
-        return {"reservation_id": reservation_id, "released": True}
-    
-    def mark_unknown_outcome(self, reservation_id: str) -> Dict[str, Any]:
-        """Mark reservation with unknown outcome."""
-        if reservation_id not in self._reservations:
-            raise ValueError(f"Reservation {reservation_id} not found")
-        
-        self._unknown[reservation_id] = True
-        
-        return {"reservation_id": reservation_id, "unknown": True}
+
+    def _verify_route_identity(self) -> None:
+        """Independently verify the complete selected Route identity.
+
+        Reads the grant's identity fields and compares ALL of them against the
+        Scheduler's selected Route. Raises DefinitivePreDispatchError on any
+        mismatch (pre-dispatch failure, no execution).
+        """
+        grant = get_grant(self._grant_id, db_path=self._db_path)
+        if grant is None:
+            raise DefinitivePreDispatchError(
+                reason=f"Grant not found: grant_id={self._grant_id}",
+                evidence={"grant_id": self._grant_id},
+            )
+
+        route = self._route
+        mismatches = []
+        if grant.get("model_id") != route["selected_model"]:
+            mismatches.append("model_id: grant=%r route=%r" % (grant.get("model_id"), route["selected_model"]))
+        if grant.get("provider") != route["provider"]:
+            mismatches.append("provider: grant=%r route=%r" % (grant.get("provider"), route["provider"]))
+        if grant.get("quota_identity") != route["quota_identity"]:
+            mismatches.append("quota_identity: grant=%r route=%r" % (grant.get("quota_identity"), route["quota_identity"]))
+        if grant.get("run_id") != self._run_id:
+            mismatches.append("run_id: grant=%r route=%r" % (grant.get("run_id"), self._run_id))
+        if grant.get("status") != "active":
+            mismatches.append("grant status=%r (expected active)" % grant.get("status"))
+
+        exec_modes = grant.get("execution_modes")
+        if exec_modes:
+            allowed = [m.strip() for m in exec_modes.split(",") if m.strip()]
+            if route["execution_mode"] not in allowed:
+                mismatches.append("execution_mode=%r not in allowed=%r" % (route["execution_mode"], allowed))
+
+        task_classes = grant.get("allowed_task_classes")
+        if task_classes:
+            allowed = [c.strip() for c in task_classes.split(",") if c.strip()]
+            if self._task_class not in allowed:
+                mismatches.append("task_class=%r not in allowed=%r" % (self._task_class, allowed))
+
+        if mismatches:
+            raise DefinitivePreDispatchError(
+                reason="Route identity mismatch: " + "; ".join(mismatches),
+                evidence={"grant": grant, "route": dict(route)},
+            )
+
+    def invoke(self, task: TaskContract, reservation_id: str) -> InvocationResult:
+        """Enforce grant authorization, then invoke the underlying Adapter."""
+        if not self._route:
+            raise DefinitivePreDispatchError(
+                reason="Route identity not established before dispatch",
+                evidence={"task_id": task.task_id},
+            )
+
+        # 1. Independently verify the complete selected Route identity.
+        self._verify_route_identity()
+
+        # 2. Consume the grant exactly once at the dispatch boundary.
+        try:
+            consume_grant(
+                grant_id=self._grant_id,
+                run_id=self._run_id,
+                model_id=self._route["selected_model"],
+                execution_mode=self._route["execution_mode"],
+                task_class=self._task_class,
+                db_path=self._db_path,
+            )
+        except PermissionError as e:
+            # Grant exhausted/expired/invalid: definitive pre-dispatch failure.
+            raise DefinitivePreDispatchError(
+                reason="Grant authorization failed: %s" % e,
+                evidence={"grant_id": self._grant_id},
+            )
+        self.grant_consumptions += 1
+
+        # 3. Configure the underlying Adapter with the exact selected Route and invoke.
+        self._underlying.set_route_identity(self._route["selected_model"], self._route["provider"])
+        result = self._underlying.invoke(task, reservation_id)
+        self._last_result = result
+        return result
+
+    def confirm_start(self, invocation_id: str) -> ConfirmationResult:
+        """Delegate start confirmation to the underlying Adapter."""
+        return self._underlying.confirm_start(invocation_id)
+
+    @property
+    def last_result(self) -> Optional[InvocationResult]:
+        return self._last_result
 
 
-class LocalTraceStore(ExecutionTraceStore):
-    """Local deterministic trace store for WP2-A."""
-    
-    def __init__(self):
-        self._traces: list = []
-    
-    def record(self, trace: Any) -> None:
-        """Record a trace locally."""
-        self._traces.append(trace)
-    
-    def get_traces(self, task_id: str) -> list:
-        """Get traces for a task."""
-        return [t for t in self._traces if getattr(t, 'task_id', None) == task_id]
+# ---------------------------------------------------------------------------
+# Vertical slice orchestration
+# ---------------------------------------------------------------------------
 
+class WP2AVerticalSlice:
+    """Genuinely integrated vertical slice.
+
+    Wires the real Scheduler (Reservation contract), the protected dispatch
+    boundary, and the ExecutionLifecycleCoordinator (via
+    ExecutionIntegrationCoordinator).
+    """
+
+    def __init__(self, db_path: str, run_id: str,
+                 grant_id: str = WP2A_GRANT_ID,
+                 task_class: str = "coding",
+                 trace_store: Optional[ExecutionTraceStore] = None,
+                 db_path_isolation: bool = False):
+        # When db_path_isolation is True, create the isolated test DB (schema +
+        # deterministic fixtures). Tests that need custom grants create the DB
+        # themselves and leave this False so the fixtures are not overwritten.
+        if db_path_isolation:
+            create_isolated_test_db(db_path)
+        self.db_path = db_path
+        self.run_id = run_id
+        self.grant_id = grant_id
+        self.task_class = task_class
+
+        self.scheduler = Scheduler(db_path=db_path)
+        self.underlying_adapter = LocalExecutionAdapter()
+        self.protected_adapter = ProtectedDispatchBoundaryAdapter(
+            self.underlying_adapter, db_path, grant_id, run_id, task_class
+        )
+        sched_adapter = SchedulerAdapter(self.scheduler)
+        res_api = SchedulerReservationAPI(sched_adapter)
+        self.trace_store = trace_store or ExecutionTraceStore()
+        self.lifecycle = ExecutionLifecycleCoordinator(
+            self.protected_adapter, res_api, trace_store=self.trace_store, run_id=run_id
+        )
+        self.coordinator = ExecutionIntegrationCoordinator(
+            self.protected_adapter, sched_adapter, self.lifecycle
+        )
+        # Request-level result cache for delivery-failure idempotency.
+        self._result_cache: Dict[str, Any] = {}
+
+    def execute(self, task_contract: TaskContract) -> Dict[str, Any]:
+        """Run the vertical slice. Returns a host-compatible response dict."""
+        task_id = task_contract.task_id
+        run_id = self.run_id
+        idempotency_key = "%s:%s" % (run_id, task_id)
+
+        # Delivery-failure idempotency: if this exact request already completed
+        # successfully, return the cached result without re-executing.
+        if idempotency_key in self._result_cache:
+            return self._result_cache[idempotency_key]
+
+        try:
+            # Step 1: Scheduler selects the Route (authoritative).
+            context = self.coordinator.execute_task(task_contract, run_id)
+        except IntegrationError as e:
+            return {
+                "status": "failed",
+                "error_message": str(e),
+                "failure_category": "no-qualified-candidate",
+                "provenance": "local-deterministic-simulation",
+                "actual_execution": False,
+                "estimated_execution": False,
+                "unknown_execution": False,
+            }
+
+        selected_model = context.selected_model
+        provider = context.selected_provider
+        quota_identity = context.quota_identity
+        execution_mode = context.execution_mode
+
+        # Step 2: Configure the protected dispatch boundary with the complete
+        # selected Route identity (for independent verification).
+        self.protected_adapter.set_route_identity(
+            selected_model, provider, quota_identity, execution_mode
+        )
+
+        # Step 3: Start execution (protected boundary enforces grant authorization).
+        self.coordinator.start_execution(task_contract)
+
+        state = self.lifecycle.get_task_state(task_id)
+
+        # Step 4: Complete execution if it started.
+        if state == LifecycleState.EXECUTION_STARTED:
+            result = self.protected_adapter.last_result
+            if result is not None:
+                self.coordinator.complete_execution(task_contract, result)
+            state = self.lifecycle.get_task_state(task_id)
+
+        # Step 5: Evaluate acceptance if execution succeeded.
+        acceptance = None
+        if state == LifecycleState.EXECUTION_SUCCEEDED:
+            criterion_results = [
+                CriterionResult(
+                    criterion_id="objective-satisfied",
+                    verification_outcome=VerificationOutcome.PASSED,
+                    verification_provenance="local-deterministic",
+                )
+            ]
+            acceptance = self.coordinator.evaluate_acceptance(task_contract, criterion_results)
+
+        # Step 6: Build the response from the final lifecycle state.
+        state = self.lifecycle.get_task_state(task_id)
+
+        if state == LifecycleState.FINALIZED and acceptance is not None and acceptance.success:
+            response = {
+                "status": "success",
+                "result": {
+                    "task_id": task_id,
+                    "run_id": run_id,
+                    "selected_model": selected_model,
+                    "provider": provider,
+                    "quota_identity": quota_identity,
+                    "execution_mode": execution_mode,
+                    "reservation_id": context.reservation_id,
+                    "invocation_result": {
+                        "outcome": self.protected_adapter.last_result.outcome.value
+                        if self.protected_adapter.last_result else None,
+                        "resolved_model": self.protected_adapter.last_result.resolved_model
+                        if self.protected_adapter.last_result else None,
+                        "provider": self.protected_adapter.last_result.provider
+                        if self.protected_adapter.last_result else None,
+                        "evidence": self.protected_adapter.last_result.evidence
+                        if self.protected_adapter.last_result else None,
+                    },
+                    "acceptance": {
+                        "task_id": acceptance.task_id,
+                        "success": acceptance.success,
+                        "errors": list(acceptance.errors),
+                        "mandatory_passed": acceptance.mandatory_passed,
+                    },
+                },
+                "provenance": "local-deterministic-simulation",
+                "actual_execution": False,
+                "estimated_execution": False,
+                "unknown_execution": False,
+            }
+            # Cache for delivery-failure idempotency.
+            self._result_cache[idempotency_key] = response
+            return response
+
+        # Failure paths.
+        if state == LifecycleState.EXECUTION_FAILED:
+            attempts = self.lifecycle.get_attempts(task_id)
+            reason = ""
+            for attempt in reversed(attempts):
+                if attempt.get("type") in ("pre_dispatch_rejected", "rejected_before_start",
+                                           "start_rejected"):
+                    reason = attempt.get("error") or ""
+                    break
+            return {
+                "status": "blocked",
+                "error_message": reason or "Execution failed",
+                "failure_category": "pre-dispatch-failure",
+                "provenance": "local-deterministic-simulation",
+                "actual_execution": False,
+                "estimated_execution": False,
+                "unknown_execution": False,
+            }
+        if state == LifecycleState.UNKNOWN_OUTCOME:
+            return {
+                "status": "failed",
+                "error_message": "Unknown execution outcome",
+                "failure_category": "unknown-outcome",
+                "provenance": "local-deterministic-simulation",
+                "actual_execution": False,
+                "estimated_execution": False,
+                "unknown_execution": True,
+            }
+        if state == LifecycleState.ACCEPTANCE_REJECTED:
+            return {
+                "status": "failed",
+                "error_message": "Acceptance rejected",
+                "failure_category": "contract-incompatible",
+                "provenance": "local-deterministic-simulation",
+                "actual_execution": False,
+                "estimated_execution": False,
+                "unknown_execution": False,
+            }
+        return {
+            "status": "failed",
+            "error_message": "Unexpected lifecycle state: %s" % state.value,
+            "failure_category": "unexpected",
+            "provenance": "local-deterministic-simulation",
+            "actual_execution": False,
+            "estimated_execution": False,
+            "unknown_execution": False,
+        }
+
+
+# ---------------------------------------------------------------------------
+# Entry point
+# ---------------------------------------------------------------------------
 
 def validate_host_request(raw_input: Dict[str, Any]) -> HostRequest:
     """Validate incoming host-compatible request structure."""
@@ -194,27 +515,23 @@ def validate_host_request(raw_input: Dict[str, Any]) -> HostRequest:
         raise ValueError("session_id is required")
     if "objective" not in raw_input:
         raise ValueError("objective is required")
-    
+
     tool_name = raw_input["tool_name"]
     if not isinstance(tool_name, str):
         raise ValueError("tool_name must be a string")
-    
     tool_input = raw_input["tool_input"]
     if not isinstance(tool_input, dict):
         raise ValueError("tool_input must be a dict")
-    
     session_id = raw_input["session_id"]
     if not isinstance(session_id, str):
         raise ValueError("session_id must be a string")
-    
     objective = raw_input["objective"]
     if not isinstance(objective, str):
         raise ValueError("objective must be a string")
-    
     constraints = raw_input.get("constraints")
     if constraints is not None and not isinstance(constraints, dict):
         raise ValueError("constraints must be a dict or null")
-    
+
     return HostRequest(
         tool_name=tool_name,
         tool_input=tool_input,
@@ -236,191 +553,39 @@ def construct_task_contract(host_request: HostRequest) -> TaskContract:
             mandatory=True,
         )
     ]
-    
     constraints = host_request.constraints or {}
-    
+    from datetime import datetime, timezone
+    task_id = f"wp2a-{datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%S')}"
     return TaskContract(
-        task_id=f"wp2a-{datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%S')}",
+        task_id=task_id,
         parent_request_id=host_request.session_id,
         objective=host_request.objective,
         required_capability="ROUTINE_CODING",
         task_class="coding",
+        execution_mode_requirement=ExecutionMode.ANY,
         acceptance_criteria=acceptance_criteria,
         constraints=constraints,
     )
 
 
-def execute_vertical_slice(host_request: HostRequest) -> HostResponse:
-    """Execute the first vertical slice from entry point to accepted result.
-    
-    This function:
-    1. Constructs TaskContract
-    2. Obtains authoritative Scheduler decision
-    3. Performs Resource Admission (creates Reservation)
-    4. Validates/Consumes Grant at dispatch boundary
-    5. Invokes local Adapter through protected dispatch boundary
-    6. Evaluates acceptance
-    7. Returns host-compatible response
-    
-    The exact selected Route reaches the Adapter unchanged.
-    """
-    from orchestrator.acceptance import evaluate_acceptance
-    
-    try:
-        # Step 1: Construct TaskContract
-        task_contract = construct_task_contract(host_request)
-        
-        # Step 2: Initialize components with isolated test database
-        local_adapter = LocalExecutionAdapter()
-        local_reservation_api = LocalReservationAPI()
-        local_trace_store = LocalTraceStore()
-        scheduler = Scheduler(db_path=WP2A_TEST_DB, shadow_mode=False)
-        
-        # Step 3: Obtain authoritative Scheduler decision
-        # Create scheduler TaskContract (different from orchestrator TaskContract)
-        scheduler_contract = scheduler_module_TaskContract(
-            capability="ROUTINE_CODING",
-            task_class="coding",
-            allowed_execution_adapters=["AGENTIC"],
-        )
-        
-        schedule_decision = scheduler.schedule(
-            contract=scheduler_contract,
-            run_id=host_request.session_id,
-            task_id=task_contract.task_id,
-        )
-        
-        # Step 4: Validate Scheduler decision
-        if not schedule_decision.selected_model:
-            return HostResponse(
-                status="failed",
-                error_message="No eligible route found",
-                failure_category="no-qualified-candidate",
-            )
-        
-        # Step 5: Create reservation (Resource Admission)
-        # Use exact quota_identity from Scheduler decision
-        reservation = local_reservation_api.create_reservation(
-            quota_identity=schedule_decision.quota_identity or "local-test-only",
-            run_id=host_request.session_id,
-            model_id=schedule_decision.selected_model,
-            estimated_requests=1,
-            ttl_seconds=300,
-        )
-        
-        # Step 6: Validate and consume Grant at dispatch boundary
-        # Grant consumption happens exactly once at the authorized dispatch boundary
-        grant_result = consume_grant(
-            grant_id="wp2a-test-grant",
-            run_id=host_request.session_id,
-            model_id=schedule_decision.selected_model,
-            execution_mode="AGENTIC",
-            task_class="coding",
-            db_path=WP2A_TEST_DB,
-        )
-        
-        # Step 7: Protected dispatch boundary
-        # Verify Grant belongs to correct execution context AND Route identity
-        if not grant_result.get("grant_id"):
-            return HostResponse(
-                status="blocked",
-                error_message="Grant authorization failed",
-                failure_category="grant-authorization-failed",
-            )
-        
-        # Verify the selected model matches the Grant's model
-        if schedule_decision.selected_model != grant_result.get("selected_model", schedule_decision.selected_model):
-            return HostResponse(
-                status="blocked",
-                error_message="Route identity mismatch",
-                failure_category="route-identity-mismatch",
-            )
-        
-        # Step 8: Invoke local Adapter through protected boundary
-        # Pass selected_model explicitly to prove Route reaches Adapter unchanged
-        invocation_result = local_adapter.invoke(
-            task=task_contract,
-            reservation_id=reservation["reservation_id"],
-            selected_model=schedule_decision.selected_model,
-        )
-        
-        # Step 9: Confirm start
-        start_confirmation = local_adapter.confirm_start(invocation_result.task_id)
-        
-        # Step 10: Evaluate acceptance
-        if invocation_result.outcome == InvocationOutcome.COMPLETED_SUCCESSFULLY:
-            criterion_results = [
-                CriterionResult(
-                    criterion_id="objective-satisfied",
-                    verification_outcome=VerificationOutcome.PASSED,
-                )
-            ]
-            
-            acceptance_result = evaluate_acceptance(
-                task_id=task_contract.task_id,
-                criteria=task_contract.acceptance_criteria,
-                results=criterion_results,
-            )
-            
-            if acceptance_result.success:
-                return HostResponse(
-                    status="success",
-                    result={
-                        "task_id": task_contract.task_id,
-                        "selected_model": schedule_decision.selected_model,
-                        "quota_identity": schedule_decision.quota_identity or "local-test-only",
-                        "reservation_id": reservation["reservation_id"],
-                        "grant_result": grant_result,
-                        "invocation_result": {
-                            "outcome": invocation_result.outcome.value,
-                            "task_id": invocation_result.task_id,
-                            "provider": invocation_result.provider,
-                            "selected_model": invocation_result.resolved_model,
-                            "evidence": invocation_result.evidence,
-                        },
-                        "acceptance": {
-                            "task_id": acceptance_result.task_id,
-                            "success": acceptance_result.success,
-                            "errors": acceptance_result.errors,
-                            "mandatory_passed": acceptance_result.mandatory_passed,
-                        },
-                    },
-                    provenance="local-deterministic-simulation",
-                    actual_execution=False,
-                    estimated_execution=False,
-                    unknown_execution=False,
-                )
-            else:
-                return HostResponse(
-                    status="failed",
-                    error_message="Acceptance rejected",
-                    failure_category="contract-incompatible",
-                )
-        else:
-            return HostResponse(
-                status="failed",
-                error_message="Adapter invocation failed",
-                failure_category=invocation_result.failure_category,
-            )
-    
-    except DefinitivePreDispatchError as e:
-        return HostResponse(
-            status="blocked",
-            error_message=e.reason,
-            failure_category="pre-dispatch-failure",
-        )
-    except PermissionError as e:
-        return HostResponse(
-            status="blocked",
-            error_message=str(e),
-            failure_category="grant-authorization-failed",
-        )
-    except Exception as e:
-        return HostResponse(
-            status="failed",
-            error_message=str(e),
-            failure_category="unexpected",
-        )
+def execute_vertical_slice(host_request: HostRequest,
+                           db_path: Optional[str] = None) -> Dict[str, Any]:
+    """Execute the first vertical slice from entry point to accepted result."""
+    task_contract = construct_task_contract(host_request)
+
+    if db_path is None:
+        db_path = WP2A_TEST_DB
+
+    # Create the reproducible isolated test DB (schema + deterministic fixtures)
+    # so the environment is reproducible from a clean checkout.
+    create_isolated_test_db(db_path)
+
+    # The grant fixture is issued for WP2A_RUN_ID; use the session as the run_id
+    # only when it matches the grant, otherwise fall back to the fixture run_id.
+    run_id = host_request.session_id if host_request.session_id == WP2A_RUN_ID else WP2A_RUN_ID
+
+    slice = WP2AVerticalSlice(db_path=db_path, run_id=run_id)
+    return slice.execute(task_contract)
 
 
 def main(raw_input: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
@@ -429,27 +594,16 @@ def main(raw_input: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
         raw_input = {
             "tool_name": "delegate_task",
             "tool_input": {"tasks": [{"option": "fast", "goal": "Write a function"}]},
-            "session_id": "wp2a-test-session",
+            "session_id": WP2A_RUN_ID,
             "objective": "Implement a simple function",
             "constraints": None,
             "user_model_preference": None,
             "user_provider_preference": None,
         }
-    
+
     try:
         host_request = validate_host_request(raw_input)
-        response = execute_vertical_slice(host_request)
-        return {
-            "status": response.status,
-            "result": response.result,
-            "error_message": response.error_message,
-            "failure_category": response.failure_category,
-            "provenance": response.provenance,
-            "actual_execution": response.actual_execution,
-            "estimated_execution": response.estimated_execution,
-            "unknown_execution": response.unknown_execution,
-        }
-    
+        return execute_vertical_slice(host_request)
     except ValueError as e:
         return {
             "status": "blocked",

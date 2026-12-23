@@ -10,10 +10,11 @@ import os
 import tempfile
 import sqlite3
 
-sys.path.insert(0, "X:/hermes-router-orchestrator")
-
-# Need to add router to path
-sys.path.insert(0, "X:/hermes-router-orchestrator/router")
+# Resolve the repository root relative to this file so the suite is
+# reproducible from a clean checkout (no hard-coded absolute path).
+_REPO_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+if _REPO_ROOT not in sys.path:
+    sys.path.insert(0, _REPO_ROOT)
 
 from orchestrator.contracts import (
     TaskContract, AcceptanceCriterion, VerificationType, ExecutionMode
@@ -25,6 +26,22 @@ from orchestrator.lifecycle import (
 from orchestrator.integration import (
     ExecutionIntegrationCoordinator, SchedulerAdapter, IntegrationError
 )
+
+# Robust router imports: some test modules (e.g. router hook tests) put router/
+# on sys.path, which makes `router` resolve to router/router.py (a module) and
+# shadows the router package. Load the router modules directly from their files.
+import importlib.util as _importlib_util
+
+def _load_router_module(module_name: str, file_name: str):
+    module_path = os.path.join(_REPO_ROOT, "router", file_name)
+    spec = _importlib_util.spec_from_file_location(module_name, module_path)
+    module = _importlib_util.module_from_spec(spec)
+    sys.modules.setdefault(module_name, module)
+    spec.loader.exec_module(module)
+    return module
+
+_scheduler_mod = _load_router_module("real_sched_test_router_scheduler", "scheduler.py")
+Scheduler = _scheduler_mod.Scheduler
 
 
 def create_test_db(db_path: str):
@@ -147,7 +164,6 @@ class TestRealSchedulerIntegration(unittest.TestCase):
         shutil.rmtree(self._tmp, ignore_errors=True)
     
     def _make_scheduler(self):
-        from scheduler import Scheduler
         return Scheduler(db_path=self.db_path)
     
     def _make_contract(self, task_id="t1", capability="ROUTINE_CODING"):

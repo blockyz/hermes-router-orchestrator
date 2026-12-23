@@ -4,20 +4,33 @@ Grants are atomic, single-purpose, and cannot be reused or exceeded.
 No Reserved API call may be sent without a valid Grant.
 """
 import sqlite3, uuid, json
+from typing import Optional
 from datetime import datetime, timezone, timedelta
-from router.registry import ROUTER_DB
+try:
+    from router.registry import ROUTER_DB
+except ImportError:
+    # Router tests import the module top-level with router/ on sys.path,
+    # where router/router.py shadows the router package.
+    from registry import ROUTER_DB
 
 
 def issue_grant(model_id: str, provider: str, quota_identity: str, run_id: str,
                 granted_by: str, max_calls: int, max_output_tokens: int,
                 ttl_minutes: int = 60, execution_modes: str = "ONE_SHOT,AGENTIC",
-                allowed_task_classes: str = "coding,consultation") -> dict:
-    """Issue a new grant for a reserved model."""
+                allowed_task_classes: str = "coding,consultation",
+                db_path: Optional[str] = None) -> dict:
+    """Issue a new grant for a reserved model.
+
+    db_path: isolated database to write to. Defaults to ROUTER_DB.
+    Tests pass an isolated test DB so real Provider data is never touched.
+    """
+    if db_path is None:
+        db_path = ROUTER_DB
     grant_id = str(uuid.uuid4())[:12]
     now = datetime.now(timezone.utc)
     expires = now + timedelta(minutes=ttl_minutes)
 
-    conn = sqlite3.connect(ROUTER_DB)
+    conn = sqlite3.connect(db_path)
     conn.execute(
         "INSERT INTO grants (grant_id, model_id, provider, quota_identity, run_id, granted_by, "
         "max_calls, calls_used, max_output_tokens, granted_at, expires_at, status, "
@@ -64,7 +77,6 @@ def consume_grant(grant_id: str, run_id: str, model_id: str,
 
     try:
         if db_path is None:
-            from router.registry import ROUTER_DB
             db_path = ROUTER_DB
         conn = sqlite3.connect(db_path)
         conn.execute("BEGIN IMMEDIATE")
@@ -115,6 +127,7 @@ def consume_grant(grant_id: str, run_id: str, model_id: str,
         if tool_invocations_used >= max_tool_invocations:
             conn.execute("UPDATE grants SET status='exhausted' WHERE grant_id=?", (grant_id,))
             conn.execute("COMMIT")
+            transaction_active = False  # Commit completed the transaction; do not rollback in finally
             raise PermissionError("Grant tool invocation budget exhausted")
 
         # Consume one tool invocation (atomic within transaction)
@@ -149,9 +162,54 @@ def consume_grant(grant_id: str, run_id: str, model_id: str,
             primary_exception.__cause__ = cleanup_exception
 
 
-def get_valid_grants(run_id: str) -> list:
+def get_grant(grant_id: str, db_path: Optional[str] = None) -> Optional[dict]:
+    """Read a grant's identity fields WITHOUT consuming it.
+
+    Used for independent, pre-dispatch verification of the complete selected
+    Route identity (model, provider, quota_identity, run_id, execution mode,
+    task class) before the Grant is consumed at the dispatch boundary.
+
+    Returns the grant identity dict, or None if the grant does not exist.
+    """
+    if db_path is None:
+        db_path = ROUTER_DB
+
+    conn = sqlite3.connect(db_path)
+    try:
+        row = conn.execute(
+            "SELECT grant_id, model_id, provider, quota_identity, run_id, status, "
+            "execution_modes, allowed_task_classes, expires_at, max_calls, calls_used, "
+            "max_tool_invocations, tool_invocations_used "
+            "FROM grants WHERE grant_id=?",
+            (grant_id,)).fetchone()
+    finally:
+        conn.close()
+
+    if not row:
+        return None
+
+    return {
+        "grant_id": row[0],
+        "model_id": row[1],
+        "provider": row[2],
+        "quota_identity": row[3],
+        "run_id": row[4],
+        "status": row[5],
+        "execution_modes": row[6],
+        "allowed_task_classes": row[7],
+        "expires_at": row[8],
+        "max_calls": row[9],
+        "calls_used": row[10],
+        "max_tool_invocations": row[11],
+        "tool_invocations_used": row[12],
+    }
+
+
+def get_valid_grants(run_id: str, db_path: Optional[str] = None) -> list:
     """Get all valid grants for a run."""
-    conn = sqlite3.connect(ROUTER_DB)
+    if db_path is None:
+        db_path = ROUTER_DB
+    conn = sqlite3.connect(db_path)
     now = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     rows = conn.execute(
         "SELECT * FROM grants WHERE run_id=? AND status='active' AND expires_at>=?",
@@ -168,9 +226,11 @@ def get_valid_grants(run_id: str) -> list:
     return grants
 
 
-def revoke_grant(grant_id: str) -> bool:
+def revoke_grant(grant_id: str, db_path: Optional[str] = None) -> bool:
     """Revoke a grant."""
-    conn = sqlite3.connect(ROUTER_DB)
+    if db_path is None:
+        db_path = ROUTER_DB
+    conn = sqlite3.connect(db_path)
     conn.execute("UPDATE grants SET status='revoked' WHERE grant_id=?", (grant_id,))
     conn.commit()
     conn.close()

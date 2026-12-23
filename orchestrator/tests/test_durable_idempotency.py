@@ -11,8 +11,30 @@ import sqlite3
 import threading
 import multiprocessing
 
-sys.path.insert(0, "X:/hermes-router-orchestrator")
-sys.path.insert(0, "X:/hermes-router-orchestrator/router")
+# Resolve the repository root relative to this file so the suite is
+# reproducible from a clean checkout (no hard-coded absolute path).
+_REPO_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+if _REPO_ROOT not in sys.path:
+    sys.path.insert(0, _REPO_ROOT)
+
+# Robust router imports: some test modules (e.g. router hook tests) put router/
+# on sys.path, which makes `router` resolve to router/router.py (a module) and
+# shadows the router package. Load the router modules directly from their files.
+import importlib.util as _importlib_util
+
+def _load_router_module(module_name: str, file_name: str):
+    module_path = os.path.join(_REPO_ROOT, "router", file_name)
+    spec = _importlib_util.spec_from_file_location(module_name, module_path)
+    module = _importlib_util.module_from_spec(spec)
+    sys.modules.setdefault(module_name, module)
+    spec.loader.exec_module(module)
+    return module
+
+_scheduler_mod = _load_router_module("durable_test_router_scheduler", "scheduler.py")
+Scheduler = _scheduler_mod.Scheduler
+IdempotencyConflictError = _scheduler_mod.IdempotencyConflictError
+_registry_mod = _load_router_module("durable_test_router_registry", "registry.py")
+migrate_router_db = _registry_mod.migrate_router_db
 
 
 def create_test_db(db_path: str):
@@ -61,7 +83,6 @@ class TestDurableReservationIdempotency(unittest.TestCase):
         shutil.rmtree(self._tmp, ignore_errors=True)
     
     def _make_scheduler(self):
-        from scheduler import Scheduler
         return Scheduler(db_path=self.db_path)
     
     def test_first_creation_with_new_key(self):
@@ -108,7 +129,6 @@ class TestDurableReservationIdempotency(unittest.TestCase):
     
     def test_same_key_conflicting_parameters(self):
         """Same key with conflicting parameters raises IdempotencyConflictError."""
-        from scheduler import IdempotencyConflictError
         scheduler = self._make_scheduler()
         
         result1 = scheduler.create_reservation(
@@ -242,7 +262,6 @@ class TestIdempotencyConflictDetection(unittest.TestCase):
         shutil.rmtree(self._tmp, ignore_errors=True)
     
     def _make_scheduler(self):
-        from scheduler import Scheduler
         return Scheduler(db_path=self.db_path)
     
     def test_same_key_same_identity(self):
@@ -257,7 +276,6 @@ class TestIdempotencyConflictDetection(unittest.TestCase):
     
     def test_same_key_different_model(self):
         """Same key, different model raises IdempotencyConflictError."""
-        from scheduler import IdempotencyConflictError
         scheduler = self._make_scheduler()
         
         scheduler.create_reservation("pool", "run-1", "model-a", idempotency_key="***")
@@ -267,7 +285,6 @@ class TestIdempotencyConflictDetection(unittest.TestCase):
     
     def test_same_key_different_quota(self):
         """Same key, different quota identity raises IdempotencyConflictError."""
-        from scheduler import IdempotencyConflictError
         scheduler = self._make_scheduler()
         
         scheduler.create_reservation("pool-a", "run-1", "model-a", idempotency_key="***")
@@ -277,7 +294,6 @@ class TestIdempotencyConflictDetection(unittest.TestCase):
     
     def test_same_key_different_run(self):
         """Same key, different run identity raises IdempotencyConflictError."""
-        from scheduler import IdempotencyConflictError
         scheduler = self._make_scheduler()
         
         scheduler.create_reservation("pool", "run-1", "model-a", idempotency_key="***")
@@ -302,7 +318,6 @@ class TestAdapterContractEnforcement(unittest.TestCase):
     def test_supported_scheduler_with_key(self):
         """Scheduler that supports idempotency_key works correctly."""
         from orchestrator.integration import SchedulerAdapter, IntegrationError
-        from scheduler import Scheduler
         
         tmp = tempfile.mkdtemp()
         db_path = os.path.join(tmp, "test.db")
@@ -385,9 +400,23 @@ def _mp_create_reservation(db_path: str, quota_identity: str, run_id: str,
                             model_id: str, idempotency_key: str, result_queue):
     """Worker function for multiprocessing test."""
     import sys
-    sys.path.insert(0, "X:/hermes-router-orchestrator")
-    sys.path.insert(0, "X:/hermes-router-orchestrator/router")
-    from scheduler import Scheduler
+    import os as _os
+    _root = _os.path.dirname(_os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))))
+    if _root not in sys.path:
+        sys.path.insert(0, _root)
+    # Robust import: some other test modules (e.g. router hook tests) put
+    # router/ on sys.path, which makes `router` resolve to router/router.py
+    # (a module) and shadows the router package. Import the module file
+    # directly to be safe in either context.
+    try:
+        from router.scheduler import Scheduler
+    except ImportError:
+        import importlib.util
+        _spec = importlib.util.spec_from_file_location(
+            "scheduler", _os.path.join(_root, "router", "scheduler.py"))
+        _scheduler_mod = importlib.util.module_from_spec(_spec)
+        _spec.loader.exec_module(_scheduler_mod)
+        Scheduler = _scheduler_mod.Scheduler
     
     scheduler = Scheduler(db_path=db_path)
     try:
@@ -494,9 +523,8 @@ class TestMigrationSafety(unittest.TestCase):
         shutil.copy2(self.legacy_db_path, self.migrated_db_path)
         
         # Run migration
-        from registry import migrate_router_db
         # Monkey-patch to use our test DB
-        import registry
+        registry = _registry_mod
         original_db = registry.ROUTER_DB
         registry.ROUTER_DB = self.migrated_db_path
         try:
@@ -532,12 +560,11 @@ class TestMigrationSafety(unittest.TestCase):
         import shutil
         shutil.copy2(self.legacy_db_path, self.migrated_db_path)
         
-        import registry
+        registry = _registry_mod
         original_db = registry.ROUTER_DB
         registry.ROUTER_DB = self.migrated_db_path
         try:
             # Run migration twice
-            from registry import migrate_router_db
             migrate_router_db()
             migrate_router_db()
         finally:
@@ -554,17 +581,15 @@ class TestMigrationSafety(unittest.TestCase):
         import shutil
         shutil.copy2(self.legacy_db_path, self.migrated_db_path)
         
-        import registry
+        registry = _registry_mod
         original_db = registry.ROUTER_DB
         registry.ROUTER_DB = self.migrated_db_path
         try:
-            from registry import migrate_router_db
-            migrate_router_db()
+                migrate_router_db()
         finally:
             registry.ROUTER_DB = original_db
         
         # Now create a new reservation with idempotency key
-        from scheduler import Scheduler
         scheduler = Scheduler(db_path=self.migrated_db_path)
         
         result = scheduler.create_reservation("pool", "run-new", "model-new",
