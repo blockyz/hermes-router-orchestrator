@@ -9,7 +9,7 @@ acceptance blockers have been fixed and demonstrated. Comprehensive tests
 added and passing.
 
 ## Committed SHA
-`<final_sha>`
+`3b54605305880d079e34a2fcd0220bd3ce31bb0c`
 
 ## Files Changed (9 files, +744 / -204)
 - `orchestrator/integration.py` — SchedulerReservationAPI: claim_dispatch, clear_dispatch
