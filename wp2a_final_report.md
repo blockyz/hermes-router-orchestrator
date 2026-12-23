@@ -103,13 +103,13 @@ The WP2-A execution vertical slice and Phase 3 formal-verification evidence are 
 
 **Root causes:**
 1. Model A: `RegistrationNotEligibility` used `\E` instead of `\A` (vacuous). Unused constants. Unreachable states.
-2. Model B: `HasCapability == TRUE` / `SupportsMode == TRUE` (hardcoded). `NoFallbackWithoutFailure` violated. `FallbackChangesModel` vacuous.
+2. Model B: `InitialModel = "none"` made `FallbackChangesModel` ineffective; all candidates satisfied the contract; and a historical failure could authorize repeated fallbacks because no newly pending failure was consumed.
 3. Model C: `TypeOK` malformed (record of sets). `MarkUnknown` decrements active_count (contradicts implementation). `IdempotencyKeyUnique` vacuous.
 4. Model D: `RevokeAuth` leaves candidate activated. `TypeOK` malformed. `NoInvalidTransitionToAuthorized` is an action property, not an invariant.
 
 **Fixes:**
 1. Model A: `RegistrationNotEligibility` rewritten as `\A`. Removed unused constants. Added transitions for PROVISIONAL, RESERVED, QUARANTINED.
-2. Model B: Real `ModelCapabilities` / `ModelModes` mappings. `Fallback` preserves `last_failure`. Invariants updated to handle final failure.
+2. Model B: Starts from a selected compatible model; includes a compatible fallback and an incompatible candidate; requires and consumes a newly pending classified failure; tracks `prev_model`; and checks `SelectedModelSatisfiesContract`, `FallbackCountBoundedByFailures`, and `FallbackChangesModel`.
 3. Model C: `TypeOK` fixed using TLA+ type notation. `MarkUnknown` no longer decrements active_count. `IdempotencyKeyUnique` replaced with `ActiveReservationBounded`. `UnknownOutcomeTracked` replaced with `ActiveCountConservation`.
 4. Model D: `RevokeAuth` deactivates activated candidates. `TypeOK` fixed. `NoInvalidTransitionToAuthorized` removed (structural enforcement via `GrantAuth`).
 
@@ -168,9 +168,10 @@ The WP2-A execution vertical slice and Phase 3 formal-verification evidence are 
 | B | TypeOK | PASS | Model-internal | TLA-MODEL-CHECKED |
 | B | CapabilityImmutable | PASS | 03-architecture.md:71–73 | TLA-MODEL-CHECKED |
 | B | ModeImmutable | PASS | 03-architecture.md:71–73 | TLA-MODEL-CHECKED |
+| B | SelectedModelSatisfiesContract | PASS | Model property | TLA-MODEL-CHECKED |
 | B | FallbackPreservesContract | PASS | integration.py:_validate_route() | TLA-MODEL-CHECKED |
-| B | NoFallbackWithoutFailure | PASS | classify_failure() | TLA-MODEL-CHECKED |
-| B | FallbackChangesModel | PASS | Design property | TLA-MODEL-CHECKED |
+| B | FallbackCountBoundedByFailures | PASS | Model property; pending-failure guard is explicit | TLA-MODEL-CHECKED |
+| B | FallbackChangesModel | PASS | Model property using prev_model | TLA-MODEL-CHECKED |
 | C | TypeOK | PASS | Model-internal | TLA-MODEL-CHECKED |
 | C | CapacityRespected | PASS | scheduler.py:_check_quota() | TLA-MODEL-CHECKED |
 | C | ActiveReservationBounded | PASS | scheduler.py:create_reservation() | TLA-MODEL-CHECKED |
@@ -194,7 +195,7 @@ The WP2-A execution vertical slice and Phase 3 formal-verification evidence are 
 **Full suite:**
 ```
 python -m pytest orchestrator/tests/ router/tests/ -q --tb=line -p no:cacheprovider
-390 passed, 3 subtests passed in 32.55s
+395 passed, 3 subtests passed
 EXIT: 0
 ```
 
@@ -203,6 +204,7 @@ EXIT: 0
 TestAuthoritativeTaskResultFlow: 3 passed
 TestCrossProcessDispatchIdempotency: 3 passed
 TestLegacyMigration: 8 passed
+TestMigrationDispatchMarkerPreservation: 5 passed
 ```
 
 **Entry point smoke test:**
@@ -224,9 +226,12 @@ EXIT: 0
 | Model | States | Distinct | Depth | Exit | Result |
 |---|---|---|---|---|---|
 | A routing_eligibility | 8041 | 1152 | 9 | 0 | PASS |
-| B contract_preserving_fallback | 283 | 43 | 7 | 0 | PASS |
+| B contract_preserving_fallback | 317 | 90 | 9 | 0 | PASS |
 | C resource_reservation_safety | 14361 | 4617 | 9 | 0 | PASS |
 | D candidate_authorization_lifecycle | 183 | 49 | 7 | 0 | PASS |
+
+**Deadlock checking:** Model B uses `CHECK_DEADLOCK TRUE`. Models A, C, and D use
+`CHECK_DEADLOCK FALSE` with documented bounded terminal-state exceptions.
 
 **TLC artifacts:** `E:\hermes\cache\scratch\tlc-run\` (outside project source tree)
 
@@ -247,7 +252,7 @@ EXIT: 0
 
 3. **Migration tests:** Verified that the legacy migration tests create genuinely old database schemas (INTEGER vs TEXT primary keys, missing vs existing idempotency keys, missing vs existing dispatched_at) and that migrations preserve data.
 
-4. **TLA+ models:** Verified that all four models pass with all declared invariants enabled. The TypeOK predicates are now well-formed. The MarkUnknown action no longer decrements active_count. The RevokeAuth action deactivates activated candidates.
+4. **TLA+ models:** The reported final TLC run passes all four models with all declared invariants enabled. Model B uses `CHECK_DEADLOCK TRUE`; A, C, and D retain their documented `CHECK_DEADLOCK FALSE` bounded terminal-state exceptions. The TypeOK predicates are well-formed; Model C retains UNKNOWN_OUTCOME capacity; Model D deactivates an activated candidate on authorization revocation.
 
 5. **Documentation:** Verified that FORMAL_PROPERTY_MAPPING.md and PHASE3_FINAL_REPORT.md accurately reflect the actual TLC execution results and do not overstate the degree of formal verification.
 

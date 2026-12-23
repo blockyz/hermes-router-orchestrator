@@ -60,13 +60,15 @@ same reservation must not re-dispatch. The second adapter is never invoked.
 ### Blocker 3: TaskResult/Acceptance/LifecycleState/Success response consistency
 **Root cause:** The success response did not check `TaskResult.state == SUCCEEDED`.
 
-**Fix:** The success response now builds a `TaskResult` with `state=SUCCEEDED`
-and the acceptance evaluation. It verifies `TaskResult.state == SUCCEEDED`
-before returning the success response. The `task_state` field is included in
-the response.
+**Fix:** The Lifecycle coordinator's authoritative `TaskResult` records the
+criterion results and performs the acceptance evaluation. It transitions to
+`SUCCEEDED` only when the task-matching acceptance evaluation genuinely
+passes. The Entry Point builds the response from that same Lifecycle-owned
+object; it does not construct a second, separate successful `TaskResult`.
 
-**Regression test:** `TestTaskResultSuccessConsistency::test_success_response_requires_task_state_succeeded`
-— The vertical slice success response must include `task_state: SUCCEEDED`.
+**Regression test:** `TestAuthoritativeTaskResultFlow::test_success_taskresult_is_authoritative_and_succeeded`
+— Verifies the Lifecycle-owned result is `SUCCEEDED`, contains the criterion
+results and valid acceptance evaluation, and supplies the response task state.
 
 ### Blocker 4: UNKNOWN_OUTCOME reservations consume capacity
 **Root cause:** The capacity check only counted `RESERVED` reservations, not
@@ -104,7 +106,9 @@ passes after the fix.
 ## Test Evidence
 - Full suite: **395 passed, 3 subtests passed** (0 failures, 0 timeouts)
 - Migration regression tests: 13 passed (8 legacy + 5 dispatch-marker)
-- All four TLA+ models: PASS (all invariants, deadlock checking enabled)
+- All four TLA+ models: PASS with all declared invariants enabled. Deadlock
+  checking is enabled for Model B; Models A, C, and D use documented
+  `CHECK_DEADLOCK FALSE` terminal-state exceptions.
 - Entry point smoke test: success JSON with task_state SUCCEEDED
 - Type/lint: pre-existing ruff (801) and mypy (module-structure + implicit
   Optional) findings unchanged by this mission; no new findings introduced.
