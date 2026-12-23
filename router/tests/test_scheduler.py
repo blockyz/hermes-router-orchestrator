@@ -1,4 +1,5 @@
 """Scheduler tests - Phase 2.2C.1R.3. RECREATED (original lost)."""
+from pathlib import Path
 import os
 import sqlite3
 import sys

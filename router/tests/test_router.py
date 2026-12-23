@@ -3,6 +3,7 @@
 Phase 3 Failure-Path Test Expansion.
 Mission ID: P3-FAILURE-TESTS-01-R1
 """
+from pathlib import Path
 import os
 import sqlite3
 import sys

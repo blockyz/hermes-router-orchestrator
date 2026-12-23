@@ -939,7 +939,7 @@ class TestArtifactPathContainment(unittest.TestCase):
     def test_sibling_prefix_rejected(self):
         """Sibling-prefix path like orchestrator2 should be rejected."""
         from orchestrator.dag import normalize_artifact_path
-        result = normalize_artifact_path("X:/hermes-router-orchestrator/orchestrator/output2/file.txt")
+        result = normalize_artifact_path("X:/hermes-router-orchestrator/orchestrator2/file.txt")
         self.assertIsNone(result)
 
     def test_different_drive_rejected(self):

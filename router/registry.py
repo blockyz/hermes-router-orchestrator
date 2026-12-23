@@ -8,12 +8,13 @@ Separates:
 
 Reads from the existing registry.json and enriches with Phase 1/2/2.1 evidence.
 """
+from pathlib import Path
 import json, os, sqlite3
 from dataclasses import dataclass, field
 from typing import Optional
 
 REGISTRY_PATH = "E:/hermes/skills/model-routing-policy/registry.json"
-ROUTER_DB = os.environ.get('HERMES_ROUTER_DB', "E:/hermes/router/data/router.db")
+ROUTER_DB = os.environ.get('HERMES_ROUTER_DB', str(Path(__file__).resolve().parent.parent / 'data' / 'runtime' / 'router.db'))
 
 # Access policies
 NORMAL = "NORMAL"

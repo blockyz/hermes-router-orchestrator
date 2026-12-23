@@ -180,15 +180,16 @@ class TestConcurrentConsumption:
         )
         
         results = {"success": 0, "failure": 0}
+        results_lock = threading.Lock()
         barrier = threading.Barrier(3)  # 3 threads + main
         
         def consume():
             barrier.wait()  # Synchronize all threads
             try:
                 grants.consume_grant(grant["grant_id"], "run-1", "model-A")
-                results["success"] += 1
+                with results_lock: results["success"] += 1
             except PermissionError:
-                results["failure"] += 1
+                with results_lock: results["failure"] += 1
         
         # Start 3 concurrent threads
         threads = [threading.Thread(target=consume) for _ in range(3)]

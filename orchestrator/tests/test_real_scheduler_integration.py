@@ -134,10 +134,10 @@ class TestRealSchedulerIntegration(unittest.TestCase):
         # Populate model registry
         conn = sqlite3.connect(self.db_path)
         conn.execute("INSERT INTO catalog VALUES ('model-A', 'provider-A', 'cred-A', 'alias-A', 'upstream-A', 'AVAILABLE', 1, 0, NULL)")
-        conn.execute("INSERT INTO access_policy VALUES ('model-A', 'RESERVED', 'cred-A')")
+        conn.execute("INSERT INTO access_policy VALUES ('model-A', 'NORMAL', 'cred-A')")
         conn.execute("INSERT INTO capability_evidence VALUES ('model-A', 'ROUTINE_CODING', 'coding', 'AGENTIC', 'VERIFIED', '90/100', '85/100', '80/100', '75/100', 1.0, 'test', 'test', 10, 'VERIFIED')")
         conn.execute("INSERT INTO catalog VALUES ('model-debug', 'provider-debug', 'cred-debug', 'alias-debug', 'upstream-debug', 'AVAILABLE', 1, 0, NULL)")
-        conn.execute("INSERT INTO access_policy VALUES ('model-debug', 'RESERVED', 'cred-debug')")
+        conn.execute("INSERT INTO access_policy VALUES ('model-debug', 'NORMAL', 'cred-debug')")
         conn.execute("INSERT INTO capability_evidence VALUES ('model-debug', 'DEEP_DEBUGGING', 'debugging', 'AGENTIC', 'VERIFIED', '90/100', '85/100', '80/100', '75/100', 1.0, 'test', 'test', 10, 'VERIFIED')")
         conn.commit()
         conn.close()

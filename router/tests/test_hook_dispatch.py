@@ -80,7 +80,7 @@ class TestDelegateTaskHook:
     def test_missing_grant_blocks_dispatch(self, isolated_db):
         """Missing grant should block dispatch, fake adapter never called."""
         adapter = FakeDispatchAdapter()
-        session_id = "session-1"
+        session_id = "run-1"
         
         tool_input = {
             "tasks": [
@@ -108,11 +108,11 @@ class TestDelegateTaskHook:
         conn.close()
         
         adapter = FakeDispatchAdapter()
-        session_id = "session-1"
+        session_id = "run-1"
         
         tool_input = {
             "tasks": [
-                {"goal": "test", "option": "model-A"}
+                {"goal": "test", "option": "model-A", "task_class": "coding"}
             ]
         }
         
@@ -136,11 +136,11 @@ class TestDelegateTaskHook:
         conn.close()
         
         adapter = FakeDispatchAdapter()
-        session_id = "session-1"
+        session_id = "run-1"
         
         tool_input = {
             "tasks": [
-                {"goal": "test", "option": "model-A"}
+                {"goal": "test", "option": "model-A", "task_class": "coding"}
             ]
         }
         
@@ -167,11 +167,11 @@ class TestDelegateTaskHook:
         conn.close()
         
         adapter = FakeDispatchAdapter()
-        session_id = "session-1"
+        session_id = "run-1"
         
         tool_input = {
             "tasks": [
-                {"goal": "test", "option": "model-A"}
+                {"goal": "test", "option": "model-A", "task_class": "coding"}
             ]
         }
         
@@ -197,7 +197,7 @@ class TestAskModelOnceHook:
     
     def test_missing_grant_blocks_ask(self, isolated_db):
         """Missing grant should block ask_model_once."""
-        session_id = "session-1"
+        session_id = "run-1"
         
         tool_input = {
             "model_route": "model-reserved",
@@ -224,7 +224,7 @@ class TestAskModelOnceHook:
         conn.commit()
         conn.close()
         
-        session_id = "session-1"
+        session_id = "run-1"
         
         tool_input = {
             "model_route": "model-A",
