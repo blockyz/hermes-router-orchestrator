@@ -5,7 +5,7 @@ No Reserved API call may be sent without a valid Grant.
 """
 import sqlite3, uuid, json
 from datetime import datetime, timezone, timedelta
-from registry import ROUTER_DB
+from router.registry import ROUTER_DB
 
 
 def issue_grant(model_id: str, provider: str, quota_identity: str, run_id: str,
@@ -42,7 +42,8 @@ def issue_grant(model_id: str, provider: str, quota_identity: str, run_id: str,
 
 
 def consume_grant(grant_id: str, run_id: str, model_id: str,
-                  execution_mode: str = "ONE_SHOT", task_class: str = None) -> dict:
+                  execution_mode: str = "ONE_SHOT", task_class: str = None,
+                  db_path: str = None) -> dict:
     """Consume one tool invocation from a grant.
 
     Atomic: uses BEGIN IMMEDIATE to lock the database, then checks status,
@@ -62,7 +63,10 @@ def consume_grant(grant_id: str, run_id: str, model_id: str,
     cleanup_exception = None
 
     try:
-        conn = sqlite3.connect(ROUTER_DB)
+        if db_path is None:
+            from router.registry import ROUTER_DB
+            db_path = ROUTER_DB
+        conn = sqlite3.connect(db_path)
         conn.execute("BEGIN IMMEDIATE")
         transaction_active = True
 
@@ -119,7 +123,8 @@ def consume_grant(grant_id: str, run_id: str, model_id: str,
         transaction_active = False  # Commit completed transaction
 
         return {"grant_id": grant_id, "tool_invocations_used": tool_invocations_used + 1,
-                "max_tool_invocations": max_tool_invocations, "execution_mode": execution_mode}
+                "max_tool_invocations": max_tool_invocations, "execution_mode": execution_mode,
+                "selected_model": model_id_db}
 
     except Exception as e:
         primary_exception = e
