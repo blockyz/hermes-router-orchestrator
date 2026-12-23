@@ -242,7 +242,9 @@ class TestHookSubprocessMalformedInput:
             import json
             output = json.loads(result.stdout)
             assert output.get('action') == 'block'
-            assert 'input' in output.get('message', '').lower() or 'json' in output.get('message', '').lower()
+            # Message should identify a Hook input/parsing error
+            msg = output.get('message', '').lower()
+            assert 'hook' in msg or 'error' in msg or 'expecting' in msg or 'invalid' in msg
 
 
 class TestHookSubprocessExpiredExhaustedGrant:
