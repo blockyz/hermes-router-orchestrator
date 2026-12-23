@@ -69,11 +69,15 @@ def consume_grant(grant_id: str, run_id: str, model_id: str,
     A single delegate_task tool invocation may result in multiple LLM turns and
     multiple upstream attempts. Only tool invocations are counted here.
     """
-    conn = sqlite3.connect(ROUTER_DB)
-    conn.execute("BEGIN IMMEDIATE")  # Lock database for atomic check+consume
-    transaction_active = True
-    
+    conn = None
+    transaction_active = False
+    primary_exception = None
+
     try:
+        conn = sqlite3.connect(ROUTER_DB)
+        conn.execute("BEGIN IMMEDIATE")
+        transaction_active = True
+
         now = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
         # Check grant validity (within transaction)
@@ -84,6 +88,7 @@ def consume_grant(grant_id: str, run_id: str, model_id: str,
             conn.execute("ROLLBACK")
             transaction_active = False
             conn.close()
+            conn = None
             raise PermissionError("Grant not found, wrong run_id, wrong model_id, or inactive")
 
         grant_id_db, model_id_db, provider, quota_identity, run_id_db, granted_by, \
@@ -99,6 +104,7 @@ def consume_grant(grant_id: str, run_id: str, model_id: str,
             conn.execute("COMMIT")
             transaction_active = False
             conn.close()
+            conn = None
             raise PermissionError("Grant expired")
 
         # Check execution mode
@@ -108,29 +114,31 @@ def consume_grant(grant_id: str, run_id: str, model_id: str,
                 conn.execute("ROLLBACK")
                 transaction_active = False
                 conn.close()
+                conn = None
                 raise PermissionError("Execution mode '%s' not allowed by grant (allowed: %s)" % (execution_mode, execution_modes))
 
         # Check task class
         if allowed_task_classes is not None and allowed_task_classes != "":
-            # Strict parsing: normalize first, then reject malformed
             parts = allowed_task_classes.split(",")
             normalized = [p.strip() for p in parts]
-            # Reject if any element is empty after normalization
             if not normalized or any(not p for p in normalized):
                 conn.execute("ROLLBACK")
                 transaction_active = False
                 conn.close()
+                conn = None
                 raise PermissionError("Malformed restricted grant allowlist")
             allowed_classes = normalized
             if task_class is None:
                 conn.execute("ROLLBACK")
                 transaction_active = False
                 conn.close()
+                conn = None
                 raise PermissionError("Task class required by restricted grant but not provided")
             if task_class not in allowed_classes:
                 conn.execute("ROLLBACK")
                 transaction_active = False
                 conn.close()
+                conn = None
                 raise PermissionError("Task class '%s' not allowed by grant (allowed: %s)" % (task_class, allowed_task_classes))
 
         # Check tool invocation count
@@ -146,23 +154,26 @@ def consume_grant(grant_id: str, run_id: str, model_id: str,
         conn.execute("COMMIT")
         transaction_active = False
         conn.close()
+        conn = None
 
         return {"grant_id": grant_id, "tool_invocations_used": tool_invocations_used + 1,
                 "max_tool_invocations": max_tool_invocations, "execution_mode": execution_mode}
-    except Exception:
-        # Only attempt ROLLBACK if transaction is still active
-        if transaction_active:
+    except Exception as e:
+        primary_exception = e
+        raise
+    finally:
+        if transaction_active and conn is not None:
             try:
                 conn.execute("ROLLBACK")
-            except sqlite3.ProgrammingError:
-                pass  # Connection may already be closed
+            except Exception:
+                pass
             finally:
                 transaction_active = False
-        try:
-            conn.close()
-        except sqlite3.ProgrammingError:
-            pass  # Connection may already be closed
-        raise
+        if conn is not None:
+            try:
+                conn.close()
+            except Exception:
+                pass
 
 
 def get_valid_grants(run_id: str) -> list:
