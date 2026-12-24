@@ -5,7 +5,6 @@ Bridges the Orchestrator Lifecycle Coordinator with the Router/Scheduler.
 
 import threading
 from dataclasses import dataclass
-from types import SimpleNamespace
 from typing import Any
 
 from .contracts import ExecutionMode
@@ -55,48 +54,82 @@ class SchedulerAdapter:
     
     def _convert_contract(self, contract: OrchestratorTaskContract) -> Any:
         """Convert Orchestrator TaskContract to Scheduler TaskContract.
-        
-        Uses duck typing - passes the contract through if the scheduler
-        accepts it, or creates a minimal namespace if needed.
+
+        Semantically faithful conversion: preserves all fields that are part
+        of the canonical contract and relevant to routing, execution,
+        verification, or fallback. An import/configuration failure must be
+        explicit — it must never turn a restrictive task into a less
+        restrictive task.
         """
         # Map execution_mode_requirement to allowed_execution_adapters
         adapters = []
         if contract.execution_mode_requirement is not None \
                 and contract.execution_mode_requirement != ExecutionMode.ANY:
             adapters = [contract.execution_mode_requirement.value]
-        
+
         # Try to create a proper Scheduler TaskContract
-        SchedulerTaskContract = None
         try:
             from router.scheduler import TaskContract as _STC
-            SchedulerTaskContract = _STC
         except ImportError:
             try:
-                from scheduler import TaskContract as _STC  # type: ignore[no-redef]  # dual-context import fallback
-                SchedulerTaskContract = _STC
+                from scheduler import TaskContract as _STC  # type: ignore[no-redef]
             except ImportError:
-                SchedulerTaskContract = None
+                # Explicit failure: never silently downgrade to a permissive
+                # SimpleNamespace. A restrictive task must not become less
+                # restrictive.
+                raise IntegrationError(
+                    "Cannot import Scheduler TaskContract. The Scheduler "
+                    "module is required for contract conversion. "
+                    "Ensure the router package is available."
+                )
 
-        if SchedulerTaskContract is None:
-            # Fallback: create a minimal namespace
-            c = SimpleNamespace(
-                capability=contract.required_capability,
-                task_class=contract.task_class,
-                allowed_execution_adapters=adapters,
-                required_repository_access=False,
-                required_tools=[],
-                side_effect_scope="none",
-                output_kind="text",
-                risk_level="low",
-                context_budget=32768,
-                acceptance_criteria="",
+        # Convert acceptance_criteria to both a string summary and the
+        # structured list (preserving the full criterion definitions).
+        acceptance_str = ""
+        if contract.acceptance_criteria:
+            acceptance_str = "; ".join(
+                f"{c.criterion_id}: {c.description}"
+                for c in contract.acceptance_criteria
             )
-            return c
+        acceptance_structured = [
+            {
+                "criterion_id": c.criterion_id,
+                "description": c.description,
+                "verification_type": c.verification_type.value,
+                "expected_result": c.expected_result,
+                "mandatory": c.mandatory,
+            }
+            for c in contract.acceptance_criteria
+        ]
 
-        return SchedulerTaskContract(
+        # Convert expected_artifacts to a list of dicts
+        expected_artifacts = [
+            {
+                "artifact_id": a.artifact_id,
+                "path": a.path,
+                "artifact_type": a.artifact_type,
+            }
+            for a in contract.expected_artifacts
+        ]
+
+        return _STC(
             capability=contract.required_capability,
             task_class=contract.task_class,
             allowed_execution_adapters=adapters,
+            # Orchestrator fields preserved
+            task_id=contract.task_id,
+            parent_request_id=contract.parent_request_id,
+            objective=contract.objective,
+            acceptance_criteria=acceptance_str,
+            acceptance_criteria_structured=acceptance_structured,
+            dependencies=list(contract.dependencies),
+            tools=list(contract.tools),
+            constraints=contract.constraints,
+            expected_artifacts=expected_artifacts,
+            verification=contract.verification,
+            fallback_policy=contract.fallback_policy,
+            priority=contract.priority,
+            required=contract.required,
         )
     
     def get_schedule_decision(self, contract: OrchestratorTaskContract, 

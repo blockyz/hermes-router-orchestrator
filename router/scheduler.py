@@ -89,15 +89,36 @@ def _compute_quality_score(coding: str | None, debugging: str | None,
 
 @dataclass
 class TaskContract:
+    """Scheduler TaskContract.
+
+    Preserves all fields from the Orchestrator TaskContract that are relevant
+    to routing, execution, verification, or fallback. The conversion from the
+    Orchestrator contract must be semantically faithful — no silent loss or
+    weakening of constraints.
+    """
     capability: str
     task_class: str
+    # Orchestrator fields preserved for routing/execution/verification/fallback
+    task_id: str = ""
+    parent_request_id: str = ""
+    objective: str = ""
+    acceptance_criteria: str = ""
+    acceptance_criteria_structured: list = field(default_factory=list)
+    dependencies: list = field(default_factory=list)
+    tools: list = field(default_factory=list)
+    constraints: dict | None = None
+    expected_artifacts: list = field(default_factory=list)
+    verification: str = ""
+    fallback_policy: str | None = None
+    priority: int = 5
+    required: bool = True
+    # Scheduler-specific routing fields
     required_repository_access: bool = False
     required_tools: list = field(default_factory=list)
     side_effect_scope: str = "none"
     output_kind: str = "text"
     risk_level: str = "low"
     context_budget: int = 32768
-    acceptance_criteria: str = ""
     allowed_execution_adapters: list = field(default_factory=list)
 
 
@@ -146,6 +167,10 @@ class ScheduleDecision:
     current_route: str | None = None
     proposed_route: str | None = None
     capability_group: str | None = None
+    # Provider quota state: UNKNOWN when no Provider-reported capacity evidence
+    # exists. Internal concurrency reservations do NOT confirm Provider quota.
+    provider_quota_state: str = "UNKNOWN"
+    provider_quota_source: str = "none"
 
 
 # ---------------------------------------------------------------------------
@@ -249,7 +274,7 @@ class Scheduler:
             capability_evidence=selected.evidence_state if selected else None,
             capability_group=selected.capability_group if selected else None,
             selection_reason=self._selection_reason(selected, contract, ranked),
-            quota_state="OK" if selected else "NO_ELIGIBLE_MODEL",
+            quota_state="INTERNAL_CAPACITY_OK" if selected else "NO_ELIGIBLE_MODEL",
             budget_reservations={},
             usage_state="UNKNOWN",
             fallback_eligible=bool(quota_ok),
@@ -257,6 +282,10 @@ class Scheduler:
             shadow_mode=self.shadow_mode,
             current_route=current_route,
             proposed_route=selected.model_id if selected else None,
+            # Provider quota is UNKNOWN unless the Provider explicitly reports
+            # capacity. Internal reservations do NOT confirm Provider quota.
+            provider_quota_state="UNKNOWN",
+            provider_quota_source="none",
         )
 
         return decision
@@ -382,10 +411,20 @@ class Scheduler:
             return sorted(eligible, key=lambda c: c.model_id)
 
     def _check_quota(self, ranked: list, contract: TaskContract) -> list:
-        """Check quota and capacity for ranked candidates.
+        """Check internal concurrency capacity for ranked candidates.
 
-        Implements atomic internal quota reservations.
-        Internal reservations are NOT provider quota deductions.
+        This is an INTERNAL concurrency safeguard, NOT Provider quota
+        enforcement. It prevents the system from overloading itself by
+        limiting concurrent reservations per quota identity. It does NOT
+        represent, confirm, or deduct Provider RPM/TPM/daily/monthly quotas.
+
+        Shared quota identities: models sharing the same credential identity
+        (i.e., the same Provider quota pool) share the same internal capacity
+        ceiling. This prevents independent over-consumption of the same pool.
+
+        The internal ceiling is an operator-defined safety limit. It is NOT
+        a Provider-reported limit. Provider capacity remains UNKNOWN unless
+        the Provider explicitly reports it.
         """
         eligible = []
 
@@ -404,13 +443,14 @@ class Scheduler:
                     (candidate.quota_identity, datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"))
                 ).fetchone()[0]
 
-                # Conservative internal ceiling: 10 concurrent requests per quota identity
-                # This is an operator-defined safety ceiling, not a provider limit.
+                # Internal concurrency ceiling: 10 concurrent requests per
+                # quota identity. This is an operator-defined safety ceiling,
+                # NOT a Provider limit. Provider quota remains UNKNOWN.
                 internal_ceiling = 10
                 if active < internal_ceiling:
                     eligible.append(candidate)
                 else:
-                    candidate.rejection_reasons.append("capacity_exceeded")
+                    candidate.rejection_reasons.append("internal_capacity_exceeded")
 
         return eligible
 
@@ -472,9 +512,14 @@ class Scheduler:
                 ")",
                 (quota_identity, now.strftime("%Y-%m-%dT%H:%M:%SZ"))).fetchone()[0]
 
+            # Internal concurrency ceiling: 10 concurrent requests per
+            # quota identity. This is an operator-defined safety ceiling,
+            # NOT a Provider limit.
             internal_ceiling = 10
             if active >= internal_ceiling:
-                raise PermissionError(f"Capacity exceeded for quota identity: {quota_identity}")
+                raise PermissionError(
+                    f"Internal capacity exceeded for quota identity: "
+                    f"{quota_identity} (internal ceiling, NOT Provider quota)")
 
             # Create reservation
             if idempotency_key:

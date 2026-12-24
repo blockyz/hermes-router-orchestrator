@@ -67,7 +67,9 @@ def _task(task_id, objective="Implement a function", parent="req-1"):
         acceptance_criteria=[AcceptanceCriterion(
             criterion_id="objective-satisfied",
             description="Result satisfies objective",
-            verification_type=VerificationType.AUTO, mandatory=True)],
+            verification_type=VerificationType.AUTO,
+            expected_result="mock-ok",
+            mandatory=True)],
     )
 
 

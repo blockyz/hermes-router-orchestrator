@@ -14,7 +14,6 @@ from __future__ import annotations
 
 import os
 import sqlite3
-from typing import Optional, List, Dict, Any
 
 # Fixed, deterministic timestamps so fixtures are reproducible.
 FIXED_GRANTED_AT = "2026-01-01T00:00:00Z"
@@ -25,7 +24,7 @@ FIXED_EXPIRES_AT = "2099-01-01T00:00:00Z"
 # Schema initialization
 # ---------------------------------------------------------------------------
 
-_SCHEMA_STATEMENTS: List[str] = [
+_SCHEMA_STATEMENTS: list[str] = [
     """CREATE TABLE IF NOT EXISTS catalog (
         model_id TEXT PRIMARY KEY, provider TEXT, credential_identity TEXT,
         alias TEXT, upstream_model_id TEXT, availability TEXT,
@@ -136,7 +135,7 @@ def apply_migrations(db_path: str) -> None:
     except Exception:
         try:
             conn.execute("ROLLBACK")
-        except Exception:
+        except Exception:  # noqa: BLE001,S110 - cleanup must not fail silently; primary exception re-raised
             pass
         raise
     finally:
@@ -151,17 +150,17 @@ def insert_model(
     db_path: str,
     model_id: str,
     provider: str,
-    quota_identity: Optional[str] = None,
+    quota_identity: str | None = None,
     capability_group: str = "ROUTINE_CODING",
     task_class: str = "coding",
     adapter: str = "AGENTIC",
     evidence_state: str = "VERIFIED",
     policy: str = "NORMAL",
-    coding_score: Optional[str] = "7/7",
+    coding_score: str | None = "7/7",
     availability: str = "AVAILABLE",
     live: int = 1,
     retired: int = 0,
-    reserved_quota_identity: Optional[str] = None,
+    reserved_quota_identity: str | None = None,
 ) -> None:
     """Insert a deterministic catalog / capability-evidence / access-policy row.
 
@@ -198,7 +197,7 @@ def insert_grant(
     grant_id: str,
     model_id: str,
     provider: str,
-    quota_identity: Optional[str] = None,
+    quota_identity: str | None = None,
     run_id: str = "wp2a-test-session",
     granted_by: str = "wp2a-test",
     max_calls: int = 10,

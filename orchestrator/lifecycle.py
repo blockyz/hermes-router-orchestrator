@@ -72,7 +72,12 @@ class DefinitivePreDispatchError(Exception):
 
 @dataclass
 class InvocationResult:
-    """Result from execution adapter invocation."""
+    """Result from execution adapter invocation.
+
+    Preserves the actual model response content, finish reason, and
+    tool-call data so that downstream components (lifecycle, acceptance,
+    aggregation, caller) receive the real generated output.
+    """
     outcome: InvocationOutcome
     task_id: str = ""
     sequence: int = 1
@@ -85,6 +90,10 @@ class InvocationResult:
     started_at: str | None = None
     completed_at: str | None = None
     evidence: dict[str, Any] = field(default_factory=dict)
+    # Actual model response data (preserved from adapter)
+    content: str | None = None
+    finish_reason: str | None = None
+    tool_calls: list[dict[str, Any]] | None = None
 
 
 class ExecutionAdapter:

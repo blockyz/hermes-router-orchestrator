@@ -342,11 +342,14 @@ class CliProxyApiAdapter(ExecutionAdapter):
 
     # -- response parsing --------------------------------------------------
     @staticmethod
-    def _parse_sse(body: bytes) -> tuple[str, dict[str, Any] | None, int]:
-        """Parse an SSE body into (content, final_usage, chunk_count)."""
+    def _parse_sse(body: bytes) -> tuple[str, dict[str, Any] | None, int,
+                                         str | None, list[dict[str, Any]] | None]:
+        """Parse an SSE body into (content, final_usage, chunk_count, finish_reason, tool_calls)."""
         content_parts: list[str] = []
         usage: dict[str, Any] | None = None
         chunk_count = 0
+        finish_reason: str | None = None
+        tool_calls: list[dict[str, Any]] | None = None
         for raw_line in body.decode("utf-8").splitlines():
             line = raw_line.strip()
             if not line.startswith("data:"):
@@ -363,10 +366,34 @@ class CliProxyApiAdapter(ExecutionAdapter):
                 usage = data["usage"]
             choices = data.get("choices") or []
             if choices:
-                delta = choices[0].get("delta") or {}
+                choice = choices[0]
+                if choice.get("finish_reason"):
+                    finish_reason = choice["finish_reason"]
+                delta = choice.get("delta") or {}
                 if delta.get("content"):
                     content_parts.append(delta["content"])
-        return "".join(content_parts), usage, chunk_count
+                # Accumulate tool-call deltas
+                tc_delta = delta.get("tool_calls")
+                if tc_delta:
+                    if tool_calls is None:
+                        tool_calls = []
+                    for tc in tc_delta:
+                        idx = tc.get("index", len(tool_calls))
+                        # Extend the tool_calls list as needed
+                        while len(tool_calls) <= idx:
+                            tool_calls.append({})
+                        if "id" in tc:
+                            tool_calls[idx]["id"] = tc["id"]
+                        if "type" in tc:
+                            tool_calls[idx]["type"] = tc["type"]
+                        fn = tc.get("function") or {}
+                        if fn:
+                            if "name" in fn:
+                                tool_calls[idx].setdefault("function", {})["name"] = fn["name"]
+                            if "arguments" in fn:
+                                tool_calls[idx].setdefault("function", {})["arguments"] = \
+                                    tool_calls[idx].get("function", {}).get("arguments", "") + fn["arguments"]
+        return "".join(content_parts), usage, chunk_count, finish_reason, tool_calls
 
     # -- error classification ----------------------------------------------
     @staticmethod
@@ -412,6 +439,8 @@ class CliProxyApiAdapter(ExecutionAdapter):
                 usage: UsageEvidence | None = None,
                 evidence: dict[str, Any] | None = None,
                 content: str | None = None,
+                finish_reason: str | None = None,
+                tool_calls: list[dict[str, Any]] | None = None,
                 started_at: str) -> InvocationResult:
         completed_at = _now_iso()
         task_id = getattr(task, "task_id", "")
@@ -427,6 +456,9 @@ class CliProxyApiAdapter(ExecutionAdapter):
             started_at=started_at,
             completed_at=completed_at,
             evidence=dict(evidence or {}),
+            content=content,
+            finish_reason=finish_reason,
+            tool_calls=tool_calls,
         )
         with self._lock:
             self._last_results[task_id] = result
@@ -500,7 +532,7 @@ class CliProxyApiAdapter(ExecutionAdapter):
         # 200: parse the response.
         try:
             if self.stream:
-                content, usage_block, _ = self._parse_sse(response.body)
+                content, usage_block, _, finish_reason, tool_calls = self._parse_sse(response.body)
                 usage = self._extract_usage(usage_block)
                 if usage_block is None and content:
                     # No usage in stream but content arrived; usage stays UNKNOWN.
@@ -510,7 +542,11 @@ class CliProxyApiAdapter(ExecutionAdapter):
                 choices = data.get("choices") or []
                 if not choices:
                     raise MalformedResponseError("Response has no choices")
-                content = choices[0].get("message", {}).get("content", "")
+                choice = choices[0]
+                message = choice.get("message", {})
+                content = message.get("content", "")
+                finish_reason = choice.get("finish_reason")
+                tool_calls = message.get("tool_calls") or None
                 usage = self._extract_usage(data.get("usage"))
         except (json.JSONDecodeError, KeyError, TypeError, IndexError,
                 MalformedResponseError) as e:
@@ -521,7 +557,10 @@ class CliProxyApiAdapter(ExecutionAdapter):
                                 started_at=started_at)
 
         return self._result(task, model_id, InvocationOutcome.COMPLETED_SUCCESSFULLY,
-                            usage=usage, content=content, started_at=started_at)
+                            usage=usage, content=content,
+                            finish_reason=finish_reason,
+                            tool_calls=tool_calls if tool_calls else None,
+                            started_at=started_at)
 
     def confirm_start(self, invocation_id: str) -> ConfirmationResult:
         """Confirm the invocation started.

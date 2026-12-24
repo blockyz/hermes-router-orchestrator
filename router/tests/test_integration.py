@@ -37,7 +37,7 @@ class TestRegistrySchedulerIntegration:
             decision = scheduler.schedule(contract, "run", "task")
 
             assert decision.selected_model == "model-verified"
-            assert decision.quota_state == "OK"
+            assert decision.quota_state == "INTERNAL_CAPACITY_OK"
         finally:
             conn.close()
             os.remove(db)

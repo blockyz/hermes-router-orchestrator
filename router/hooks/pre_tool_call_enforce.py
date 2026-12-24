@@ -5,6 +5,29 @@ Returns JSON to stdout: {"action":"block","message":"..."} or {"action":"modify"
 Exit code 2 blocks (Claude-Code/Cursor compat).
 
 fail_closed: if this script fails, the tool call is blocked.
+
+Route Enforcement Policy
+========================
+Orchestrator-managed paths (enforced):
+- delegate_task with explicit `option` (model selection): policy check, grant
+  consumption for RESERVED models, retirement/availability checks.
+- ask_model_once with explicit `model_route`: same enforcement.
+
+Explicitly exempt paths (not enforced):
+- delegate_task WITHOUT `option`: uses the default/main model. This is the
+  user's main-model behavior (e.g., `sealion coding`). It is NOT redirected
+  through a newly invented policy. The Scheduler remains the sole route-
+  selection authority for orchestrator-managed tasks, but the main-model
+  path is outside the orchestration scope.
+- ask_model_once WITHOUT `model_route`: same exemption.
+
+Shadow observation is NOT enforcement. The shadow observer evaluates the
+Scheduler's decision for logging/analysis but does not block, modify, or
+gate any invocation.
+
+No component other than the Scheduler may independently choose an alternative
+route. The hook enforces the policy of the explicitly selected route; it does
+not select routes.
 """
 import sys
 from pathlib import Path

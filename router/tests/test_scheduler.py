@@ -42,7 +42,7 @@ def test_scheduler_basic():
         s = Scheduler(db)
         d = s.schedule(TaskContract(capability="ROUTINE_CODING", task_class="coding", allowed_execution_adapters=["AGENTIC"]), "run", "task")
         assert d.selected_model == "test-verified", "Should select verified model"
-        assert d.quota_state == "OK", "Quota state should be OK"
+        assert d.quota_state == "INTERNAL_CAPACITY_OK", "Quota state should be INTERNAL_CAPACITY_OK"
         assert d.usage_state == "UNKNOWN", "Usage state should be UNKNOWN"
     finally:
         os.remove(db)
