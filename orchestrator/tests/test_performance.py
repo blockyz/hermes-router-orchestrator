@@ -17,8 +17,8 @@ import pytest
 def isolated_db(tmp_path, monkeypatch):
     """Create an isolated SQLite DB and patch ROUTER_DB."""
     import sqlite3
-    import router.registry as registry
-    import router.grants as grants
+
+    from router import grants, registry
 
     db_path = str(tmp_path / "test_router.db")
     monkeypatch.setattr(registry, "ROUTER_DB", db_path)
