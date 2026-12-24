@@ -5,12 +5,9 @@ Uses a module-level registry to prevent fabrication of successful evaluations.
 Registry has bounded retention with explicit lifecycle management.
 """
 
-from dataclasses import dataclass, field
-from typing import List, Dict, Optional, FrozenSet, Tuple
+from dataclasses import dataclass
 
-from .contracts import (
-    AcceptanceCriterion, CriterionResult, VerificationOutcome
-)
+from .contracts import AcceptanceCriterion, CriterionResult, VerificationOutcome
 
 # Maximum number of registry entries before eviction
 _MAX_REGISTRY_ENTRIES = 1000
@@ -18,14 +15,14 @@ _MAX_REGISTRY_ENTRIES = 1000
 
 class AcceptanceValidationError(Exception):
     """Raised when acceptance evaluation fails."""
-    def __init__(self, errors: List[str]):
+    def __init__(self, errors: list[str]):
         self.errors = errors
         super().__init__("; ".join(errors))
 
 
 # Module-level registry of valid evaluation results
 # Only evaluate_acceptance() can register results here
-_valid_evaluations: Dict[str, "AcceptanceEvaluationResult"] = {}
+_valid_evaluations: dict[str, "AcceptanceEvaluationResult"] = {}
 
 
 @dataclass(frozen=True)
@@ -37,7 +34,7 @@ class AcceptanceEvaluationResult:
     """
     task_id: str
     success: bool
-    errors: Tuple[str, ...] = ()
+    errors: tuple[str, ...] = ()
     mandatory_passed: int = 0
     mandatory_failed: int = 0
     mandatory_pending: int = 0
@@ -46,8 +43,8 @@ class AcceptanceEvaluationResult:
     optional_failed: int = 0
     optional_pending: int = 0
     optional_skipped: int = 0
-    criterion_ids: FrozenSet[str] = frozenset()
-    _registry_key: Optional[str] = None
+    criterion_ids: frozenset[str] = frozenset()
+    _registry_key: str | None = None
 
     def is_valid(self) -> bool:
         """Check if this evaluation was produced by the authoritative evaluator."""
@@ -56,7 +53,7 @@ class AcceptanceEvaluationResult:
         return self._registry_key in _valid_evaluations
 
 
-def _make_registry_key(task_id: str, criterion_ids: FrozenSet[str]) -> str:
+def _make_registry_key(task_id: str, criterion_ids: frozenset[str]) -> str:
     """Create a deterministic registry key."""
     sorted_ids = sorted(criterion_ids)
     return f"{task_id}::{','.join(sorted_ids)}"
@@ -64,8 +61,8 @@ def _make_registry_key(task_id: str, criterion_ids: FrozenSet[str]) -> str:
 
 def evaluate_acceptance(
     task_id: str,
-    criteria: List[AcceptanceCriterion],
-    results: List[CriterionResult]
+    criteria: list[AcceptanceCriterion],
+    results: list[CriterionResult]
 ) -> AcceptanceEvaluationResult:
     """Evaluate acceptance criteria against task success.
 
@@ -91,7 +88,7 @@ def evaluate_acceptance(
     optional_skipped = 0
 
     # Build map of criteria by ID
-    criteria_map: Dict[str, AcceptanceCriterion] = {}
+    criteria_map: dict[str, AcceptanceCriterion] = {}
     for crit in criteria:
         if crit.criterion_id in criteria_map:
             errors.append(f"duplicate criterion_id: {crit.criterion_id}")
@@ -100,7 +97,7 @@ def evaluate_acceptance(
     criterion_ids = frozenset(criteria_map.keys())
 
     # Build map of results by ID
-    results_map: Dict[str, CriterionResult] = {}
+    results_map: dict[str, CriterionResult] = {}
     for res in results:
         if res.criterion_id in results_map:
             errors.append(f"duplicate criterion_result_id: {res.criterion_id}")
@@ -114,33 +111,33 @@ def evaluate_acceptance(
 
     # Evaluate each criterion
     for crit_id, crit in criteria_map.items():
-        res = results_map.get(crit_id)
+        criterion_result = results_map.get(crit_id)
 
         if crit.mandatory:
-            if res is None:
+            if criterion_result is None:
                 errors.append(f"missing result for mandatory criterion: {crit_id}")
                 mandatory_pending += 1
-            elif res.verification_outcome == VerificationOutcome.PASSED:
+            elif criterion_result.verification_outcome == VerificationOutcome.PASSED:
                 mandatory_passed += 1
-            elif res.verification_outcome == VerificationOutcome.FAILED:
+            elif criterion_result.verification_outcome == VerificationOutcome.FAILED:
                 errors.append(f"mandatory criterion FAILED: {crit_id}")
                 mandatory_failed += 1
-            elif res.verification_outcome == VerificationOutcome.PENDING:
+            elif criterion_result.verification_outcome == VerificationOutcome.PENDING:
                 errors.append(f"mandatory criterion PENDING: {crit_id}")
                 mandatory_pending += 1
-            elif res.verification_outcome == VerificationOutcome.SKIPPED:
+            elif criterion_result.verification_outcome == VerificationOutcome.SKIPPED:
                 errors.append(f"mandatory criterion SKIPPED: {crit_id}")
                 mandatory_skipped += 1
         else:
-            if res is None:
+            if criterion_result is None:
                 optional_pending += 1
-            elif res.verification_outcome == VerificationOutcome.PASSED:
+            elif criterion_result.verification_outcome == VerificationOutcome.PASSED:
                 optional_passed += 1
-            elif res.verification_outcome == VerificationOutcome.FAILED:
+            elif criterion_result.verification_outcome == VerificationOutcome.FAILED:
                 optional_failed += 1
-            elif res.verification_outcome == VerificationOutcome.PENDING:
+            elif criterion_result.verification_outcome == VerificationOutcome.PENDING:
                 optional_pending += 1
-            elif res.verification_outcome == VerificationOutcome.SKIPPED:
+            elif criterion_result.verification_outcome == VerificationOutcome.SKIPPED:
                 optional_skipped += 1
 
     success = (
@@ -206,7 +203,7 @@ def evaluate_acceptance(
     return evaluation
 
 
-def release_evaluation(task_id: str, criterion_ids: FrozenSet[str]):
+def release_evaluation(task_id: str, criterion_ids: frozenset[str]):
     """Release a registry entry when authorization is no longer needed.
 
     Deterministic and idempotent.

@@ -4,14 +4,13 @@ Task Result Envelope, InvocationRecord, and Parent Result aggregation.
 """
 
 from dataclasses import dataclass, field
-from typing import List, Optional, Any, Dict, Set
-from datetime import datetime, timezone
+from datetime import datetime
 from enum import Enum
 
-from .contracts import TaskContract, ParentRequest, CriterionResult, AcceptanceCriterion
-from .states import TaskState, ParentState, TerminationReason
-from .accounting import TokenUsage, AccountingStatus, AccountableTotal
-from .acceptance import evaluate_acceptance, AcceptanceEvaluationResult
+from .acceptance import AcceptanceEvaluationResult, evaluate_acceptance
+from .accounting import AccountableTotal, TokenUsage
+from .contracts import AcceptanceCriterion, CriterionResult, ParentRequest
+from .states import ParentState, TaskState, TerminationReason
 
 
 class FailureCategory(str, Enum):
@@ -38,17 +37,16 @@ class InvocationStatus(str, Enum):
 
 class TaskResultError(Exception):
     """Raised when TaskResult invariant is violated."""
-    pass
 
 
 @dataclass
 class FailureEvidence:
     """Structured failure evidence."""
-    error_code: Optional[str] = None
-    error_message: Optional[str] = None
-    failure_stage: Optional[str] = None
-    timestamp: Optional[str] = None
-    invocation_id: Optional[str] = None
+    error_code: str | None = None
+    error_message: str | None = None
+    failure_stage: str | None = None
+    timestamp: str | None = None
+    invocation_id: str | None = None
     classification_provenance: str = ""
 
 
@@ -61,10 +59,10 @@ class ClassificationResult:
 
 
 def classify_failure(
-    error_code: Optional[str],
-    error_message: Optional[str] = None,
-    failure_stage: Optional[str] = None,
-    explicit_category: Optional[FailureCategory] = None,
+    error_code: str | None,
+    error_message: str | None = None,
+    failure_stage: str | None = None,
+    explicit_category: FailureCategory | None = None,
     classification_provenance: str = ""
 ) -> ClassificationResult:
     """Classify a failure based on explicit evidence.
@@ -138,24 +136,24 @@ class InvocationRecord:
     invocation_id: str = ""
     task_id: str = ""
     sequence: int = 1
-    requested_model: Optional[str] = None
-    resolved_model: Optional[str] = None
-    provider: Optional[str] = None
-    physical_upstream_model: Optional[str] = None
+    requested_model: str | None = None
+    resolved_model: str | None = None
+    provider: str | None = None
+    physical_upstream_model: str | None = None
     execution_mode: str = "AGENTIC"
-    started_at: Optional[str] = None
-    completed_at: Optional[str] = None
+    started_at: str | None = None
+    completed_at: str | None = None
     status: InvocationStatus = InvocationStatus.PENDING
-    failure_category: Optional[FailureCategory] = None
-    failure_evidence: Optional[FailureEvidence] = None
+    failure_category: FailureCategory | None = None
+    failure_evidence: FailureEvidence | None = None
     token_usage: TokenUsage = field(default_factory=TokenUsage)
     accounting_provenance: str = ""
 
-    def duration_s(self) -> Optional[float]:
+    def duration_s(self) -> float | None:
         if self.started_at and self.completed_at:
             try:
-                start = datetime.fromisoformat(self.started_at.replace("Z", "+00:00"))
-                end = datetime.fromisoformat(self.completed_at.replace("Z", "+00:00"))
+                start = datetime.fromisoformat(self.started_at)
+                end = datetime.fromisoformat(self.completed_at)
                 return (end - start).total_seconds()
             except ValueError:
                 return None
@@ -172,19 +170,19 @@ class TaskResult:
                  task_id: str = "",
                  parent_request_id: str = "",
                  state: TaskState = TaskState.PENDING,
-                 termination_reason: Optional[TerminationReason] = None,
+                 termination_reason: TerminationReason | None = None,
                  requested_execution_mode: str = "",
                  executed_execution_mode: str = "",
                  result_summary: str = "",
-                 criterion_results: Optional[List[CriterionResult]] = None,
-                 output_artifacts: Optional[List[str]] = None,
-                 failure_category: Optional[FailureCategory] = None,
-                 failure_evidence: Optional[FailureEvidence] = None,
-                 invocations: Optional[List[InvocationRecord]] = None,
-                 started_at: Optional[str] = None,
-                 completed_at: Optional[str] = None,
-                 terminated_at: Optional[str] = None,
-                 acceptance_evaluation: Optional[AcceptanceEvaluationResult] = None):
+                 criterion_results: list[CriterionResult] | None = None,
+                 output_artifacts: list[str] | None = None,
+                 failure_category: FailureCategory | None = None,
+                 failure_evidence: FailureEvidence | None = None,
+                 invocations: list[InvocationRecord] | None = None,
+                 started_at: str | None = None,
+                 completed_at: str | None = None,
+                 terminated_at: str | None = None,
+                 acceptance_evaluation: AcceptanceEvaluationResult | None = None):
         self.task_id = task_id
         self.parent_request_id = parent_request_id
         self._state = state
@@ -211,7 +209,7 @@ class TaskResult:
                 )
             self._accepted_evaluation = True
 
-    def _is_valid_evaluation(self, evaluation: Optional[AcceptanceEvaluationResult]) -> bool:
+    def _is_valid_evaluation(self, evaluation: AcceptanceEvaluationResult | None) -> bool:
         """Check if evaluation is valid and matches this task."""
         if evaluation is None:
             return False
@@ -221,9 +219,7 @@ class TaskResult:
         if not evaluation.is_valid():
             return False
         # Must match this task
-        if evaluation.task_id != self.task_id:
-            return False
-        return True
+        return evaluation.task_id == self.task_id
 
     @property
     def state(self) -> TaskState:
@@ -241,7 +237,7 @@ class TaskResult:
         self._state = new_state
 
     def evaluate_and_transition_to_success(
-        self, criteria: List[AcceptanceCriterion]
+        self, criteria: list[AcceptanceCriterion]
     ) -> bool:
         """Evaluate acceptance criteria and transition to SUCCEEDED if all pass.
 
@@ -259,7 +255,7 @@ class TaskResult:
         return False
 
     @property
-    def acceptance_evaluation(self) -> Optional[AcceptanceEvaluationResult]:
+    def acceptance_evaluation(self) -> AcceptanceEvaluationResult | None:
         return self._acceptance_evaluation
 
     def account_total(self) -> AccountableTotal:
@@ -274,11 +270,11 @@ class ParentResult:
     """Parent request result envelope."""
     parent_request_id: str = ""
     state: ParentState = ParentState.PENDING
-    termination_reason: Optional[TerminationReason] = None
+    termination_reason: TerminationReason | None = None
     objective: str = ""
-    task_results: List[TaskResult] = field(default_factory=list)
-    started_at: Optional[str] = None
-    completed_at: Optional[str] = None
+    task_results: list[TaskResult] = field(default_factory=list)
+    started_at: str | None = None
+    completed_at: str | None = None
 
     def to_dict(self) -> dict:
         return {
@@ -300,7 +296,7 @@ class ParentResult:
 
 
 def aggregate_parent_result(parent_request: ParentRequest,
-                            task_results: List[TaskResult]) -> ParentState:
+                            task_results: list[TaskResult]) -> ParentState:
     """Determine parent request state from task results.
 
     Policy: ALL_REQUIRED
@@ -311,7 +307,6 @@ def aggregate_parent_result(parent_request: ParentRequest,
     - All-cancelled remains distinct from failure
     - Empty Parent: PENDING if tasks exist but no results, FAILED if no tasks
     """
-    policy = parent_request.parent_completion_policy
 
     if not task_results:
         # Empty parent - no results
@@ -320,7 +315,7 @@ def aggregate_parent_result(parent_request: ParentRequest,
         return ParentState.PENDING  # Tasks not yet started
 
     task_states = {tr.task_id: tr.state for tr in task_results}
-    task_map = {t.task_id: t for t in parent_request.tasks}
+    {t.task_id: t for t in parent_request.tasks}
 
     # Check if any tasks are still nonterminal
     has_nonterminal = any(

@@ -12,17 +12,41 @@ The Router makes the final eligibility decision:
 
 Deterministic and unit-testable without external LLM calls.
 """
-import json, sqlite3
+import sqlite3
 from dataclasses import dataclass, field
-from typing import Optional
-from registry import (
-    ROUTER_DB, NORMAL, RESERVED, DISABLED, QUARANTINED,
-    AVAILABLE, RATE_LIMITED, COOLDOWN, QUOTA_EXHAUSTED, UNKNOWN,
-    VERIFIED, PROVISIONAL, UNVERIFIED, REJECTED,
-    ADAPTER_MAIN, ADAPTER_AGENTIC, ADAPTER_ONE_SHOT,
-    CAP_ROUTINE_CODING, CAP_DEEP_DEBUGGING, CAP_ARCHITECTURE, CAP_REVIEW, CAP_ONE_SHOT_TEXT,
-)
 
+try:  # package-qualified context (repository root on sys.path)
+    from router.registry import (
+        ADAPTER_AGENTIC,
+        ADAPTER_MAIN,
+        ADAPTER_ONE_SHOT,
+        COOLDOWN,
+        DISABLED,
+        NORMAL,
+        PROVISIONAL,
+        QUOTA_EXHAUSTED,
+        REJECTED,
+        RESERVED,
+        ROUTER_DB,
+        UNVERIFIED,
+        VERIFIED,
+    )
+except ImportError:  # standalone context: router/ directory itself on sys.path  # type: ignore[no-redef]
+    from registry import (  # type: ignore[no-redef]
+        ADAPTER_AGENTIC,
+        ADAPTER_MAIN,
+        ADAPTER_ONE_SHOT,
+        COOLDOWN,
+        DISABLED,
+        NORMAL,
+        PROVISIONAL,
+        QUOTA_EXHAUSTED,
+        REJECTED,
+        RESERVED,
+        ROUTER_DB,
+        UNVERIFIED,
+        VERIFIED,
+    )
 
 # Output kinds
 TEXT = "text"
@@ -70,15 +94,15 @@ class RouterResult:
     task_contract: TaskContract
     capability_group: str
     candidates: list = field(default_factory=list)
-    selected_model: Optional[str] = None
-    selected_adapter: Optional[str] = None
+    selected_model: str | None = None
+    selected_adapter: str | None = None
     selection_reason: str = ""
     excluded_models: list = field(default_factory=list)
     reserved_status: str = ""
-    grant_id: Optional[str] = None
-    quota_identity: Optional[str] = None
-    quota_reservation_id: Optional[str] = None
-    final_route: Optional[str] = None
+    grant_id: str | None = None
+    quota_identity: str | None = None
+    quota_reservation_id: str | None = None
+    final_route: str | None = None
     status: str = "NO_QUALIFIED_CANDIDATE"
 
 
@@ -118,7 +142,7 @@ def _rank_evidence(model_id: str, capability_group: str, task_class: str, adapte
     return score
 
 
-def route(contract: TaskContract, run_id: str, grants: Optional[list] = None) -> RouterResult:
+def route(contract: TaskContract, run_id: str, grants: list | None = None) -> RouterResult:
     """Run the deterministic router.
 
     Args:
@@ -145,7 +169,7 @@ def route(contract: TaskContract, run_id: str, grants: Optional[list] = None) ->
             allowed_adapters = [ADAPTER_AGENTIC, ADAPTER_ONE_SHOT]
 
     # Build grants lookup
-    grant_lookup = {}
+    grant_lookup: dict[str | None, list[dict]] = {}
     for g in (grants or []):
         grant_lookup.setdefault(g.get("model_id"), []).append(g)
 
@@ -165,19 +189,19 @@ def route(contract: TaskContract, run_id: str, grants: Optional[list] = None) ->
                ON c.model_id = p.model_id
            WHERE c.retired = 0
            AND (p.policy IS NULL OR p.policy != ?)
-        """.format(", ".join("?" for _ in allowed_adapters), QUARANTINED),
+        """.format(", ".join("?" for _ in allowed_adapters), ),
         (contract.capability, contract.task_class,
          *allowed_adapters, DISABLED))
 
     for row in cursor:
-        model_id, alias, provider, availability, retired, cap_group, task_class, adapter, evidence_state, policy, reserved_quota = row
+        model_id, alias, provider, availability, _retired, _cap_group, _task_class, adapter, evidence_state, policy, _reserved_quota = row
         # Check evidence state
         if evidence_state in (UNVERIFIED, REJECTED, None):
-            result.excluded_models.append({"model_id": model_id, "reason": "evidence_state=%s" % evidence_state})
+            result.excluded_models.append({"model_id": model_id, "reason": f"evidence_state={evidence_state}"})
             continue
         # Check availability
         if availability in (QUOTA_EXHAUSTED, COOLDOWN):
-            result.excluded_models.append({"model_id": model_id, "reason": "availability=%s" % availability})
+            result.excluded_models.append({"model_id": model_id, "reason": f"availability={availability}"})
             continue
         # Check reserved policy
         if policy == RESERVED:
@@ -196,7 +220,7 @@ def route(contract: TaskContract, run_id: str, grants: Optional[list] = None) ->
 
         # Check adapter compatibility
         if adapter not in allowed_adapters:
-            result.excluded_models.append({"model_id": model_id, "reason": "incompatible_adapter=%s" % adapter})
+            result.excluded_models.append({"model_id": model_id, "reason": f"incompatible_adapter={adapter}"})
             continue
 
         # Score for ranking
@@ -219,7 +243,7 @@ def route(contract: TaskContract, run_id: str, grants: Optional[list] = None) ->
         best = candidates[0]
         result.selected_model = best["model_id"]
         result.selected_adapter = best["adapter"]
-        result.selection_reason = "highest_evidence_score=%s" % best["score"]
+        result.selection_reason = "highest_evidence_score={}".format(best["score"])
         result.final_route = best["alias"]
         result.status = "QUALIFIED"
     else:

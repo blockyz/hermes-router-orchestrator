@@ -2,13 +2,12 @@
 
 Tests concurrent grant consumption and edge cases not covered by E2E tests.
 """
-import os
-import sys
 import sqlite3
-import pytest
+import sys
 import threading
-from datetime import datetime, timezone, timedelta
-from tempfile import mktemp
+from datetime import UTC, datetime, timedelta
+
+import pytest
 
 sys.path.insert(0, "X:/hermes-router-orchestrator/router")
 
@@ -67,8 +66,8 @@ class TestExpiredGrant:
         # Create grant with past expiration
         conn = sqlite3.connect(isolated_db)
         grant_id = "test-grant"
-        past = (datetime.now(timezone.utc) - timedelta(minutes=1)).strftime("%Y-%m-%dT%H:%M:%SZ")
-        now = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        past = (datetime.now(UTC) - timedelta(minutes=1)).strftime("%Y-%m-%dT%H:%M:%SZ")
+        now = datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
         conn.execute("""INSERT INTO grants (grant_id, model_id, provider, quota_identity, run_id, granted_by,
             max_calls, calls_used, max_output_tokens, granted_at, expires_at, status,
             execution_modes, allowed_task_classes, max_tool_invocations, tool_invocations_used)
@@ -183,8 +182,6 @@ class TestConcurrentConsumption:
         - Remaining attempts rejected
         - Persisted counter and status verified
         """
-        import threading
-        from datetime import datetime, timezone, timedelta
         
         # Create grant with exactly one slot
         grant = grants.issue_grant(
@@ -209,7 +206,7 @@ class TestConcurrentConsumption:
             except PermissionError:
                 with results_lock:
                     results["failure"] += 1
-            except Exception as e:
+            except Exception as e:  # noqa: BLE001 - capture unexpected exceptions
                 # Capture unexpected exceptions
                 with exceptions_lock:
                     exceptions.append((threading.current_thread().name, type(e).__name__, str(e)))
@@ -392,9 +389,9 @@ class TestGrantFaultInjection:
             allowed_task_classes TEXT, max_tool_invocations INTEGER,
             tool_invocations_used INTEGER DEFAULT 0
         )""")
-        from datetime import datetime, timezone
-        now = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-        future = (datetime.now(timezone.utc) + timedelta(hours=1)).strftime("%Y-%m-%dT%H:%M:%SZ")
+        from datetime import datetime
+        now = datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+        future = (datetime.now(UTC) + timedelta(hours=1)).strftime("%Y-%m-%dT%H:%M:%SZ")
         conn.execute("""INSERT INTO grants VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
             ("grant-1", "model-A", "provider-A", "cred-A", "run-1", "user",
              10, 0, 1000, now, future, "active", "ONE_SHOT,AGENTIC", "coding", 10, 0))
@@ -445,9 +442,9 @@ class TestGrantFaultInjection:
 
         # Pre-create grant
         conn = original_connect(str(isolated_db))
-        from datetime import datetime, timezone
-        now = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-        future = (datetime.now(timezone.utc) + timedelta(hours=1)).strftime("%Y-%m-%dT%H:%M:%SZ")
+        from datetime import datetime
+        now = datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+        future = (datetime.now(UTC) + timedelta(hours=1)).strftime("%Y-%m-%dT%H:%M:%SZ")
         conn.execute("""INSERT INTO grants VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
             ("grant-1", "model-A", "provider-A", "cred-A", "run-1", "user",
              10, 0, 1000, now, future, "active", "ONE_SHOT,AGENTIC", "coding", 10, 0))
@@ -491,9 +488,9 @@ class TestGrantFaultInjection:
 
         # Pre-create grant
         conn = original_connect(str(isolated_db))
-        from datetime import datetime, timezone
-        now = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-        future = (datetime.now(timezone.utc) + timedelta(hours=1)).strftime("%Y-%m-%dT%H:%M:%SZ")
+        from datetime import datetime
+        now = datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+        future = (datetime.now(UTC) + timedelta(hours=1)).strftime("%Y-%m-%dT%H:%M:%SZ")
         conn.execute("""INSERT INTO grants VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
             ("grant-1", "model-A", "provider-A", "cred-A", "run-1", "user",
              10, 0, 1000, now, future, "active", "ONE_SHOT,AGENTIC", "coding", 10, 0))
@@ -533,9 +530,9 @@ class TestGrantFaultInjection:
 
         # Pre-create grant
         conn = original_connect(str(isolated_db))
-        from datetime import datetime, timezone
-        now = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-        future = (datetime.now(timezone.utc) + timedelta(hours=1)).strftime("%Y-%m-%dT%H:%M:%SZ")
+        from datetime import datetime
+        now = datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+        future = (datetime.now(UTC) + timedelta(hours=1)).strftime("%Y-%m-%dT%H:%M:%SZ")
         conn.execute("""INSERT INTO grants VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
             ("grant-1", "model-A", "provider-A", "cred-A", "run-1", "user",
              10, 0, 1000, now, future, "active", "ONE_SHOT,AGENTIC", "coding", 10, 0))
@@ -577,9 +574,9 @@ class TestGrantFaultInjection:
 
         # Pre-create grant
         conn = original_connect(str(isolated_db))
-        from datetime import datetime, timezone
-        now = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-        future = (datetime.now(timezone.utc) + timedelta(hours=1)).strftime("%Y-%m-%dT%H:%M:%SZ")
+        from datetime import datetime
+        now = datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+        future = (datetime.now(UTC) + timedelta(hours=1)).strftime("%Y-%m-%dT%H:%M:%SZ")
         conn.execute("""INSERT INTO grants VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
             ("grant-1", "model-A", "provider-A", "cred-A", "run-1", "user",
              10, 0, 1000, now, future, "active", "ONE_SHOT,AGENTIC", "coding", 10, 0))
@@ -614,9 +611,9 @@ class TestGrantFaultInjection:
 
         # Pre-create grant
         conn = original_connect(str(isolated_db))
-        from datetime import datetime, timezone
-        now = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-        future = (datetime.now(timezone.utc) + timedelta(hours=1)).strftime("%Y-%m-%dT%H:%M:%SZ")
+        from datetime import datetime
+        now = datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+        future = (datetime.now(UTC) + timedelta(hours=1)).strftime("%Y-%m-%dT%H:%M:%SZ")
         conn.execute("""INSERT INTO grants VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
             ("grant-1", "model-A", "provider-A", "cred-A", "run-1", "user",
              10, 0, 1000, now, future, "active", "ONE_SHOT,AGENTIC", "coding", 10, 0))
@@ -658,9 +655,9 @@ class TestGrantFaultInjection:
 
         # Pre-create grant
         conn = original_connect(str(isolated_db))
-        from datetime import datetime, timezone
-        now = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-        future = (datetime.now(timezone.utc) + timedelta(hours=1)).strftime("%Y-%m-%dT%H:%M:%SZ")
+        from datetime import datetime
+        now = datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+        future = (datetime.now(UTC) + timedelta(hours=1)).strftime("%Y-%m-%dT%H:%M:%SZ")
         conn.execute("""INSERT INTO grants VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
             ("grant-1", "model-A", "provider-A", "cred-A", "run-1", "user",
              10, 0, 1000, now, future, "active", "ONE_SHOT,AGENTIC", "coding", 10, 0))

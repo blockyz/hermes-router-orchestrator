@@ -3,17 +3,17 @@
 Coordinates Task execution with reservation and acceptance.
 """
 
-from dataclasses import dataclass, field
-from typing import Optional, List, Dict, Any
-from enum import Enum
-from datetime import datetime, timezone
 import threading
 import uuid
+from dataclasses import dataclass, field
+from datetime import UTC, datetime
+from enum import Enum
+from typing import Any
 
+from .acceptance import AcceptanceEvaluationResult
 from .contracts import TaskContract
-from .states import TaskState, TaskStateMachine
-from .results import TaskResult, FailureCategory
-from .acceptance import evaluate_acceptance, AcceptanceEvaluationResult
+from .results import FailureCategory, TaskResult
+from .states import TaskState
 from .trace import ExecutionTrace, ExecutionTraceStore
 
 
@@ -67,7 +67,7 @@ class DefinitivePreDispatchError(Exception):
     definitive pre-start failures.
     """
     reason: str = ""
-    evidence: Dict[str, Any] = field(default_factory=dict)
+    evidence: dict[str, Any] = field(default_factory=dict)
 
 
 @dataclass
@@ -76,15 +76,15 @@ class InvocationResult:
     outcome: InvocationOutcome
     task_id: str = ""
     sequence: int = 1
-    requested_model: Optional[str] = None
-    resolved_model: Optional[str] = None
-    provider: Optional[str] = None
-    error_message: Optional[str] = None
-    failure_category: Optional[FailureCategory] = None
-    token_usage: Optional[Any] = None
-    started_at: Optional[str] = None
-    completed_at: Optional[str] = None
-    evidence: Dict[str, Any] = field(default_factory=dict)
+    requested_model: str | None = None
+    resolved_model: str | None = None
+    provider: str | None = None
+    error_message: str | None = None
+    failure_category: FailureCategory | None = None
+    token_usage: Any | None = None
+    started_at: str | None = None
+    completed_at: str | None = None
+    evidence: dict[str, Any] = field(default_factory=dict)
 
 
 class ExecutionAdapter:
@@ -130,26 +130,26 @@ class ReservationAPI:
     """
     
     def create_reservation(self, quota_identity: str, run_id: str, model_id: str,
-                          estimated_requests: int = 1, ttl_seconds: int = 300) -> Dict[str, Any]:
+                          estimated_requests: int = 1, ttl_seconds: int = 300) -> dict[str, Any]:
         """Create a reservation. Returns dict with reservation_id."""
         raise NotImplementedError
     
-    def consume_reservation(self, reservation_id: str) -> Dict[str, Any]:
+    def consume_reservation(self, reservation_id: str) -> dict[str, Any]:
         """Mark reservation as consumed."""
         raise NotImplementedError
     
-    def release_reservation(self, reservation_id: str) -> Dict[str, Any]:
+    def release_reservation(self, reservation_id: str) -> dict[str, Any]:
         """Release reservation (not started)."""
         raise NotImplementedError
     
-    def mark_unknown_outcome(self, reservation_id: str) -> Dict[str, Any]:
+    def mark_unknown_outcome(self, reservation_id: str) -> dict[str, Any]:
         """Mark reservation with unknown outcome."""
         raise NotImplementedError
     
-    def claim_dispatch(self, reservation_id: str) -> Dict[str, Any]:
+    def claim_dispatch(self, reservation_id: str) -> dict[str, Any] | None:
         """Atomically claim dispatch for durable execution idempotency.
         
-        Returns dict with already_dispatched flag.
+        Returns dict with already_dispatched flag, or None if reservation not found.
         """
         raise NotImplementedError
     
@@ -160,7 +160,6 @@ class ReservationAPI:
 
 class LifecycleError(Exception):
     """Raised when lifecycle invariant is violated."""
-    pass
 
 
 # Terminal states that cannot be overwritten
@@ -185,24 +184,24 @@ class ExecutionLifecycleCoordinator:
     def __init__(self, 
                  execution_adapter: ExecutionAdapter,
                  reservation_api: ReservationAPI,
-                 trace_store: Optional[ExecutionTraceStore] = None,
+                 trace_store: ExecutionTraceStore | None = None,
                  run_id: str = ""):
         self.execution_adapter = execution_adapter
         self.reservation_api = reservation_api
         self.trace_store = trace_store
         self.run_id = run_id
         self._coordinator_id = str(uuid.uuid4())
-        self._task_states: Dict[str, LifecycleState] = {}
-        self._task_results: Dict[str, TaskResult] = {}
-        self._reservation_ids: Dict[str, str] = {}
-        self._invocation_started: Dict[str, bool] = {}
-        self._start_evidence: Dict[str, dict] = {}
-        self._attempts: Dict[str, List[dict]] = {}
-        self._model_ids: Dict[str, str] = {}
-        self._provider_ids: Dict[str, str] = {}
-        self._invocation_ids: Dict[str, str] = {}
+        self._task_states: dict[str, LifecycleState] = {}
+        self._task_results: dict[str, TaskResult] = {}
+        self._reservation_ids: dict[str, str] = {}
+        self._invocation_started: dict[str, bool] = {}
+        self._start_evidence: dict[str, dict] = {}
+        self._attempts: dict[str, list[dict]] = {}
+        self._model_ids: dict[str, str] = {}
+        self._provider_ids: dict[str, str] = {}
+        self._invocation_ids: dict[str, str] = {}
         self._invocation_id_lock = threading.Lock()
-        self._task_locks: Dict[str, threading.RLock] = {}
+        self._task_locks: dict[str, threading.RLock] = {}
         self._task_locks_lock = threading.Lock()
     
     @property
@@ -271,20 +270,20 @@ class ExecutionLifecycleCoordinator:
         self._attempts[task_id].append(attempt)
     
     def _record_trace(self, task_id: str, outcome: str, 
-                      failure_category: Optional[str] = None,
-                      failure_category_provenance: Optional[str] = None,
-                      error_message: Optional[str] = None,
-                      error_type: Optional[str] = None,
-                      error_code: Optional[str] = None,
-                      failure_stage: Optional[str] = None,
-                      invocation_id: Optional[str] = None,
-                      started_at: Optional[str] = None,
-                      completed_at: Optional[str] = None,
+                      failure_category: str | None = None,
+                      failure_category_provenance: str | None = None,
+                      error_message: str | None = None,
+                      error_type: str | None = None,
+                      error_code: str | None = None,
+                      failure_stage: str | None = None,
+                      invocation_id: str | None = None,
+                      started_at: str | None = None,
+                      completed_at: str | None = None,
                       usage_provenance: str = "UNKNOWN",
-                      token_usage: Optional[Dict[str, Any]] = None,
-                      execution_mode: Optional[str] = None,
-                      retry_events: Optional[int] = None,
-                      fallback_events: Optional[int] = None,
+                      token_usage: dict[str, Any] | None = None,
+                      execution_mode: str | None = None,
+                      retry_events: int | None = None,
+                      fallback_events: int | None = None,
                       **kwargs) -> None:
         """Record an execution trace (passive, no side effects)."""
         if not self.trace_store:
@@ -298,8 +297,8 @@ class ExecutionLifecycleCoordinator:
         duration_s = None
         if started_at and completed_at:
             try:
-                start = datetime.fromisoformat(started_at.replace("Z", "+00:00"))
-                end = datetime.fromisoformat(completed_at.replace("Z", "+00:00"))
+                start = datetime.fromisoformat(started_at)
+                end = datetime.fromisoformat(completed_at)
                 duration_s = (end - start).total_seconds()
             except ValueError:
                 pass
@@ -322,6 +321,7 @@ class ExecutionLifecycleCoordinator:
             run_id=self.run_id,
             task_id=task_id,
             invocation_id=invocation_id,
+
             coordinator_id=self._coordinator_id,
             model_id=self._model_ids.get(task_id),
             provider_id=self._provider_ids.get(task_id),
@@ -344,8 +344,8 @@ class ExecutionLifecycleCoordinator:
         )
         self.trace_store.record(trace)
     
-    def set_model_identity(self, task_id: str, model_id: Optional[str] = None,
-                           provider_id: Optional[str] = None) -> None:
+    def set_model_identity(self, task_id: str, model_id: str | None = None,
+                           provider_id: str | None = None) -> None:
         """Set model identity for trace recording."""
         if model_id:
             self._model_ids[task_id] = model_id
@@ -369,10 +369,10 @@ class ExecutionLifecycleCoordinator:
             self._invocation_ids.pop(task_id, None)
     
     def _classify_failure_category(self, 
-                                   explicit_category: Optional[str] = None,
-                                   error_code: Optional[str] = None,
-                                   error_message: Optional[str] = None,
-                                   failure_stage: Optional[str] = None) -> tuple:
+                                   explicit_category: str | None = None,
+                                   error_code: str | None = None,
+                                   error_message: str | None = None,
+                                   failure_stage: str | None = None) -> tuple:
         """Classify failure with provenance.
         
         Returns (category, provenance) tuple.
@@ -405,7 +405,7 @@ class ExecutionLifecycleCoordinator:
         return "UNKNOWN", "UNKNOWN"
     
     def _handle_unknown_outcome(self, task_id: str, reason: str, 
-                                  evidence: dict = None) -> None:
+                                  evidence: dict | None = None) -> None:
         """Handle unknown outcome: mark reservation, set state, record attempt."""
         reservation_id = self._reservation_ids.get(task_id)
         if reservation_id:
@@ -415,7 +415,7 @@ class ExecutionLifecycleCoordinator:
             "type": "unknown_outcome",
             "reason": reason,
             "evidence": evidence or {},
-            "timestamp": datetime.now(timezone.utc).isoformat()
+            "timestamp": datetime.now(UTC).isoformat()
         })
     
     def prepare_task(self, task: TaskContract) -> None:
@@ -451,12 +451,12 @@ class ExecutionLifecycleCoordinator:
             self._reservation_ids[task.task_id] = reservation_id
             self._set_state(task.task_id, LifecycleState.RESERVED)
             return reservation_id
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001 - any reservation failure must finalize safely
             self._set_state(task.task_id, LifecycleState.FINALIZED)
             self._record_attempt(task.task_id, {
                 "type": "reservation_failed",
                 "error": str(e),
-                "timestamp": datetime.now(timezone.utc).isoformat()
+                "timestamp": datetime.now(UTC).isoformat()
             })
             # Record trace for reservation failure with proper classification
             error_code = getattr(e, 'code', None) or type(e).__name__
@@ -541,7 +541,7 @@ class ExecutionLifecycleCoordinator:
             
             # Call adapter to start invocation with exception handling
             try:
-                invocation_result = self.execution_adapter.invoke(task, reservation_id)
+                invocation_result = self.execution_adapter.invoke(task, reservation_id or "")
             except DefinitivePreDispatchError as e:
                 # Typed definitive pre-dispatch failure: release reservation
                 if reservation_id:
@@ -552,7 +552,7 @@ class ExecutionLifecycleCoordinator:
                     "type": "pre_dispatch_rejected",
                     "error": e.reason,
                     "evidence": e.evidence,
-                    "timestamp": datetime.now(timezone.utc).isoformat()
+                    "timestamp": datetime.now(UTC).isoformat()
                 })
                 # Record trace for definitive pre-dispatch rejection
                 self._record_trace(
@@ -567,7 +567,7 @@ class ExecutionLifecycleCoordinator:
                 # Clear invocation ID after trace recording
                 self._clear_invocation_id(task.task_id)
                 return
-            except Exception as e:
+            except Exception as e:  # noqa: BLE001 - unexpected: treat as potentially dispatched (UNKNOWN)
                 # Unexpected exception: treat as potentially dispatched
                 self._check_and_set_state(task.task_id, LifecycleState.RESERVED, LifecycleState.UNKNOWN_OUTCOME)
                 self._handle_unknown_outcome(
@@ -599,7 +599,7 @@ class ExecutionLifecycleCoordinator:
                 self._record_attempt(task.task_id, {
                     "type": "rejected_before_start",
                     "error": invocation_result.error_message,
-                    "timestamp": datetime.now(timezone.utc).isoformat()
+                    "timestamp": datetime.now(UTC).isoformat()
                 })
                 # Record trace for definitive pre-dispatch rejection
                 category = invocation_result.failure_category.value if invocation_result.failure_category else "UNKNOWN"
@@ -621,7 +621,7 @@ class ExecutionLifecycleCoordinator:
             # Call adapter to confirm start with exception handling
             try:
                 confirmation = self.execution_adapter.confirm_start(task.task_id)
-            except Exception:
+            except Exception:  # noqa: BLE001 - confirm_start raised: treat as AMBIGUOUS/UNKNOWN
                 # confirm_start() raised: treat as AMBIGUOUS
                 self._check_and_set_state(task.task_id, LifecycleState.RESERVED, LifecycleState.UNKNOWN_OUTCOME)
                 self._handle_unknown_outcome(
@@ -645,7 +645,7 @@ class ExecutionLifecycleCoordinator:
                 self._check_and_set_state(task.task_id, LifecycleState.RESERVED, LifecycleState.EXECUTION_STARTED)
                 self._invocation_started[task.task_id] = True
                 self._start_evidence[task.task_id] = {
-                    "confirmed_at": datetime.now(timezone.utc).isoformat(),
+                    "confirmed_at": datetime.now(UTC).isoformat(),
                     "evidence": invocation_result.evidence
                 }
                 # Do NOT clear invocation ID - complete_execution() will clear it later
@@ -658,7 +658,7 @@ class ExecutionLifecycleCoordinator:
                 self._record_attempt(task.task_id, {
                     "type": "start_rejected",
                     "error": invocation_result.error_message,
-                    "timestamp": datetime.now(timezone.utc).isoformat()
+                    "timestamp": datetime.now(UTC).isoformat()
                 })
                 # Record trace for definitive rejection
                 self._record_trace(
@@ -761,7 +761,7 @@ class ExecutionLifecycleCoordinator:
             raise LifecycleError(f"Unexpected outcome: {result.outcome}")
     
     def evaluate_acceptance(self, task: TaskContract, 
-                           criterion_results: List) -> AcceptanceEvaluationResult:
+                           criterion_results: list) -> AcceptanceEvaluationResult:
         """Evaluate acceptance criteria.
         
         Requires EXECUTION_SUCCEEDED state.
@@ -812,6 +812,8 @@ class ExecutionLifecycleCoordinator:
             # Clear invocation ID after final rejection trace
             self._clear_invocation_id(task.task_id)
         
+        if evaluation is None:
+            raise LifecycleError("Acceptance evaluation was not produced")
         return evaluation
     
     def release_reservation_before_start(self, task: TaskContract) -> None:
@@ -841,14 +843,14 @@ class ExecutionLifecycleCoordinator:
         """Get current lifecycle state for a task."""
         return self._get_state(task_id)
     
-    def get_task_result(self, task_id: str) -> Optional[TaskResult]:
+    def get_task_result(self, task_id: str) -> TaskResult | None:
         """Get task result."""
         return self._task_results.get(task_id)
     
-    def get_attempts(self, task_id: str) -> List[dict]:
+    def get_attempts(self, task_id: str) -> list[dict]:
         """Get all attempts recorded for a task."""
         return self._attempts.get(task_id, [])
     
-    def get_start_evidence(self, task_id: str) -> Optional[dict]:
+    def get_start_evidence(self, task_id: str) -> dict | None:
         """Get evidence of confirmed start."""
         return self._start_evidence.get(task_id)

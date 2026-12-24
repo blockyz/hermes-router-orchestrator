@@ -3,27 +3,23 @@
 Deterministic, quality-aware model selection with quota constraints,
 token/latency optimization, and classified fallback.
 """
-import json
 import sqlite3
-import time
 import uuid
 from contextlib import contextmanager
-from datetime import datetime, timedelta, timezone
 from dataclasses import dataclass, field
-from typing import Optional
+from datetime import UTC, datetime, timedelta
 
 try:  # package-qualified context (repository root on sys.path)
     from router.registry import ROUTER_DB
 except ImportError:  # standalone context: router/ directory itself on sys.path
-    from registry import ROUTER_DB
+    from registry import ROUTER_DB  # type: ignore[no-redef]  # dual-context import fallback
 
 
 class IdempotencyConflictError(Exception):
     """Raised when an idempotency key is reused with conflicting reservation identity."""
-    pass
 
 
-def _parse_score(score_str: Optional[str]) -> Optional[float]:
+def _parse_score(score_str: str | None) -> float | None:
     """Parse a score string like '7/7' into a float (0.0-1.0).
 
     Returns None if the score is missing or unparseable.
@@ -43,8 +39,8 @@ def _parse_score(score_str: Optional[str]) -> Optional[float]:
         return None
 
 
-def _compute_quality_score(coding: Optional[str], debugging: Optional[str],
-                           architecture: Optional[str], review: Optional[str]) -> tuple:
+def _compute_quality_score(coding: str | None, debugging: str | None,
+                           architecture: str | None, review: str | None) -> tuple:
     """Compute a composite quality score from evidence scores.
 
     Returns (score, provenance, comparable) where:
@@ -84,7 +80,7 @@ def _compute_quality_score(coding: Optional[str], debugging: Optional[str],
         return None, None, False
 
     avg = sum(scores) / len(scores)
-    provenance = "avg(%s) from phase1_benchmark [DIAGNOSTIC ONLY]" % "+".join(labels)
+    provenance = "avg({}) from phase1_benchmark [DIAGNOSTIC ONLY]".format("+".join(labels))
     return avg, provenance, False
 
 # ---------------------------------------------------------------------------
@@ -116,15 +112,15 @@ class Candidate:
     quality_score: float
     evidence_state: str
     lifecycle: str
-    latency_p50_s: Optional[float] = None
-    token_efficiency: Optional[float] = None
-    rpm_limit: Optional[int] = None
+    latency_p50_s: float | None = None
+    token_efficiency: float | None = None
+    rpm_limit: int | None = None
     available: bool = True
     reserved: bool = False
     disabled: bool = False
     policy: str = "NORMAL"
     rejection_reasons: list = field(default_factory=list)
-    quality_provenance: Optional[str] = None
+    quality_provenance: str | None = None
     quality_comparable: bool = False
 
 
@@ -136,10 +132,10 @@ class ScheduleDecision:
     execution_mode: str
     candidates: list
     rejected: list
-    selected_model: Optional[str]
-    provider: Optional[str]
-    quota_identity: Optional[str]
-    capability_evidence: Optional[str]
+    selected_model: str | None
+    provider: str | None
+    quota_identity: str | None
+    capability_evidence: str | None
     selection_reason: str
     quota_state: str
     budget_reservations: dict
@@ -147,9 +143,9 @@ class ScheduleDecision:
     fallback_eligible: bool
     decision_timestamp: str
     shadow_mode: bool = False
-    current_route: Optional[str] = None
-    proposed_route: Optional[str] = None
-    capability_group: Optional[str] = None
+    current_route: str | None = None
+    proposed_route: str | None = None
+    capability_group: str | None = None
 
 
 # ---------------------------------------------------------------------------
@@ -205,23 +201,23 @@ class Scheduler:
             if transaction_active and conn is not None:
                 try:
                     conn.execute("ROLLBACK")
-                except Exception as ce:
+                except Exception as ce:  # noqa: BLE001 - cleanup must never fail silently
                     cleanup_exception = ce
             if conn is not None:
                 try:
                     conn.close()
-                except Exception as ce:
+                except Exception as ce:  # noqa: BLE001 - cleanup must never fail silently
                     cleanup_exception = ce
             if primary_exception is not None and cleanup_exception is not None:
                 primary_exception.__cause__ = cleanup_exception
 
     def schedule(self, contract: TaskContract, run_id: str, task_id: str,
-                 current_route: Optional[str] = None) -> ScheduleDecision:
+                 current_route: str | None = None) -> ScheduleDecision:
         """Run the deterministic scheduling decision.
 
         Returns a ScheduleDecision with the selected model and all evidence.
         """
-        now = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        now = datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
 
         # Step 1: Discover candidates
         candidates = self._discover_candidates(contract)
@@ -284,9 +280,9 @@ class Scheduler:
         candidates = []
         for row in rows:
             model_id, provider, credential_identity, cap_group, task_class, \
-                adapter, evidence_state, availability, live, retired, policy, \
+                adapter, evidence_state, _availability, live, retired, policy, \
                 coding_score, debugging_score, arch_score, review_score, \
-                evidence_source = row
+                _evidence_source = row
 
             # Compute quality score from evidence
             q_score, q_prov, q_comparable = _compute_quality_score(
@@ -344,10 +340,10 @@ class Scheduler:
                 c.rejection_reasons.append("invalid_access_policy")
                 continue
             # 5. Execution mode compatibility
-            if contract.allowed_execution_adapters:
-                if c.execution_mode not in contract.allowed_execution_adapters:
-                    c.rejection_reasons.append("incompatible_execution_mode")
-                    continue
+            if contract.allowed_execution_adapters \
+                    and c.execution_mode not in contract.allowed_execution_adapters:
+                c.rejection_reasons.append("incompatible_execution_mode")
+                continue
             # 6. Evidence state - only VERIFIED for production eligibility
             if c.evidence_state != "VERIFIED":
                 c.rejection_reasons.append("insufficient_evidence")
@@ -405,7 +401,7 @@ class Scheduler:
                     "  (status='RESERVED' AND expires_at > ?)"
                     "  OR status='UNKNOWN_OUTCOME'"
                     ")",
-                    (candidate.quota_identity, datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"))
+                    (candidate.quota_identity, datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"))
                 ).fetchone()[0]
 
                 # Conservative internal ceiling: 10 concurrent requests per quota identity
@@ -420,7 +416,7 @@ class Scheduler:
 
     def create_reservation(self, quota_identity: str, run_id: str, model_id: str,
                            estimated_requests: int = 1, ttl_seconds: int = 300,
-                           idempotency_key: Optional[str] = None) -> dict:
+                           idempotency_key: str | None = None) -> dict:
         """Create an atomic internal quota reservation.
         
         This is NOT a provider quota deduction. It is an internal admission control.
@@ -430,7 +426,7 @@ class Scheduler:
         - If a reservation with that key exists with conflicting parameters, raise IntegrationError.
         - Otherwise, create a new reservation with that key.
         """
-        now = datetime.now(timezone.utc)
+        now = datetime.now(UTC)
         expires = now + timedelta(seconds=ttl_seconds)
         reservation_id = str(uuid.uuid4())[:12]
 
@@ -478,7 +474,7 @@ class Scheduler:
 
             internal_ceiling = 10
             if active >= internal_ceiling:
-                raise PermissionError("Capacity exceeded for quota identity: %s" % quota_identity)
+                raise PermissionError(f"Capacity exceeded for quota identity: {quota_identity}")
 
             # Create reservation
             if idempotency_key:
@@ -504,7 +500,7 @@ class Scheduler:
                 "run_id": run_id, "model_id": model_id, "status": "RESERVED",
                 "idempotent": False}
 
-    def get_reservation_by_idempotency_key(self, idempotency_key: str) -> Optional[dict]:
+    def get_reservation_by_idempotency_key(self, idempotency_key: str) -> dict | None:
         """Retrieve a reservation by its idempotency key.
 
         Returns the reservation dict if found, None otherwise.
@@ -528,7 +524,7 @@ class Scheduler:
             }
         return None
 
-    def consume_reservation(self, reservation_id: str) -> dict:
+    def consume_reservation(self, reservation_id: str) -> dict | None:
         """Mark a reservation as consumed.
         
         Returns CONSUMED if the reservation existed and was in a valid state.
@@ -544,7 +540,7 @@ class Scheduler:
             conn.execute("UPDATE quota_reservations SET status='CONSUMED' WHERE id=?", (reservation_id,))
         return {"reservation_id": reservation_id, "status": "CONSUMED"}
 
-    def release_reservation(self, reservation_id: str) -> dict:
+    def release_reservation(self, reservation_id: str) -> dict | None:
         """Release a reservation (request not started or rejected).
         
         Returns RELEASED if the reservation existed and was in a valid state.
@@ -566,7 +562,7 @@ class Scheduler:
             conn.execute("UPDATE quota_reservations SET status='UNKNOWN_OUTCOME' WHERE id=?", (reservation_id,))
         return {"reservation_id": reservation_id, "status": "UNKNOWN_OUTCOME"}
 
-    def reconcile_unknown_outcome(self, reservation_id: str, final_status: str) -> dict:
+    def reconcile_unknown_outcome(self, reservation_id: str, final_status: str) -> dict | None:
         """Reconcile an UNKNOWN_OUTCOME reservation to CONSUMED or RELEASED.
         
         Requires authoritative evidence for the final status.
@@ -587,7 +583,7 @@ class Scheduler:
             conn.execute("UPDATE quota_reservations SET status=? WHERE id=?", (final_status, reservation_id))
         return {"reservation_id": reservation_id, "status": final_status, "reconciled": True}
 
-    def claim_dispatch(self, reservation_id: str) -> dict:
+    def claim_dispatch(self, reservation_id: str) -> dict | None:
         """Atomically claim dispatch for a reservation (durable execution idempotency).
 
         Sets dispatched_at on a RESERVED reservation so that a repeated request
@@ -638,7 +634,7 @@ class Scheduler:
                     "already_dispatched": True,
                 }
 
-            now = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+            now = datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
             conn.execute(
                 "UPDATE quota_reservations SET dispatched_at=? WHERE id=?",
                 (now, reservation_id)
@@ -680,8 +676,8 @@ class Scheduler:
             "rejection_reasons": c.rejection_reasons,
         }
 
-    def _selection_reason(self, selected: Optional[Candidate], contract: TaskContract,
-                          ranked: Optional[list] = None) -> str:
+    def _selection_reason(self, selected: Candidate | None, contract: TaskContract,
+                          ranked: list | None = None) -> str:
         if not selected:
             return "No eligible model found"
 
@@ -694,26 +690,22 @@ class Scheduler:
         if not all_comparable:
             # Rule B: Insufficient comparable quality evidence
             if len(comparable_candidates) == 0:
-                return ("INSUFFICIENT_COMPARABLE_QUALITY_EVIDENCE: %s selected via deterministic "
-                        "tie-break (model_id alphabetical). No quality evidence available for any candidate."
-                        % selected.model_id)
+                return (f"INSUFFICIENT_COMPARABLE_QUALITY_EVIDENCE: {selected.model_id} selected via deterministic "
+                        "tie-break (model_id alphabetical). No quality evidence available for any candidate.")
             else:
-                return ("INSUFFICIENT_COMPARABLE_QUALITY_EVIDENCE: %s selected via deterministic "
-                        "tie-break (model_id alphabetical). Only %d of %d candidates have comparable quality evidence."
-                        % (selected.model_id, len(comparable_candidates), len(ranked)))
+                return (f"INSUFFICIENT_COMPARABLE_QUALITY_EVIDENCE: {selected.model_id} selected via deterministic "
+                        f"tie-break (model_id alphabetical). Only {len(comparable_candidates)} of {len(ranked)} candidates have comparable quality evidence.")
 
         # Rule A or C: All candidates have comparable evidence
-        scores = set(round(c.quality_score, 10) for c in comparable_candidates)
+        scores = {round(c.quality_score, 10) for c in comparable_candidates}
         if len(scores) == 1:
             # Genuine quality tie
-            return ("QUALITY_TIE: %s selected via deterministic tie-break (model_id alphabetical). "
-                    "All candidates have comparable quality evidence with equal score %.2f. Provenance: %s"
-                    % (selected.model_id, selected.quality_score, selected.quality_provenance))
+            return (f"QUALITY_TIE: {selected.model_id} selected via deterministic tie-break (model_id alphabetical). "
+                    f"All candidates have comparable quality evidence with equal score {selected.quality_score:.2f}. Provenance: {selected.quality_provenance}")
         else:
             # Comparable unequal scores
-            return ("QUALITY_RANKED: %s selected as highest-quality candidate (score %.2f). "
-                    "Provenance: %s"
-                    % (selected.model_id, selected.quality_score, selected.quality_provenance))
+            return (f"QUALITY_RANKED: {selected.model_id} selected as highest-quality candidate (score {selected.quality_score:.2f}). "
+                    f"Provenance: {selected.quality_provenance}")
 
 
 # ---------------------------------------------------------------------------
@@ -737,7 +729,7 @@ FAILURE_CATEGORIES = {
 }
 
 
-def classify_failure(error_type: str, status_code: Optional[int] = None) -> str:
+def classify_failure(error_type: str, status_code: int | None = None) -> str:
     """Classify a failure into a category.
     
     NOTE: status_code may be None for errors that occur before HTTP dispatch

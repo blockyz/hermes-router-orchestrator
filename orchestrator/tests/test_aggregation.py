@@ -21,21 +21,18 @@ Tests cover:
 15. Existing behavior remains unchanged
 """
 
-import pytest
-from typing import List
 
-from orchestrator.accounting import TokenUsage, AccountingStatus, AccountableTotal
-from orchestrator.results import InvocationRecord, TaskResult, FailureCategory, InvocationStatus
-from orchestrator.contracts import ParentRequest, TaskContract, ExecutionStrategy, CompletionPolicy
-from orchestrator.trace import ExecutionTrace, ExecutionTraceStore, UsageProvenance
+from orchestrator.accounting import AccountableTotal, AccountingStatus, TokenUsage
 from orchestrator.aggregation import (
-    ObservedCount,
     AggregationResult,
-    count_invocations,
-    count_trace_events,
-    count_tasks,
+    ObservedCount,
     aggregate_token_usage,
+    count_invocations,
+    count_tasks,
+    count_trace_events,
 )
+from orchestrator.results import InvocationRecord, TaskResult
+from orchestrator.trace import ExecutionTrace, ExecutionTraceStore
 
 
 class TestObservedCountVsCompleteTotal:
@@ -75,7 +72,7 @@ class TestEmptySourceVsUnavailableSource:
 
     def test_empty_enumerated_source_returns_zero_count(self):
         """Empty but successfully enumerated source returns zero count, not unavailable."""
-        task_results: List[TaskResult] = []
+        task_results: list[TaskResult] = []
         result = count_invocations(task_results)
         assert result.observed_count is not None
         assert result.observed_count.count == 0

@@ -22,9 +22,9 @@ def worker(db,qi,rid,mid,q):
             c.execute("COMMIT"); q.put(("success",rid))
         else:
             c.execute("ROLLBACK"); q.put(("rejected",rid))
-    except Exception as e:
+    except Exception as e:  # noqa: BLE001 - capture worker exception
         try: c.execute("ROLLBACK")
-        except: pass
+        except Exception: pass  # noqa: BLE001,S110 - cleanup must not fail
         q.put(("error",str(e)))
     finally: c.close()
 

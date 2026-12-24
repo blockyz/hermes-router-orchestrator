@@ -4,16 +4,17 @@ E2E tests traverse real production components from application entry point
 to external Fake Provider boundary. Database path is isolated via monkeypatch.
 """
 import os
-import sys
 import sqlite3
+import sys
+from datetime import UTC, datetime
+
 import pytest
-from datetime import datetime, timezone
 
 sys.path.insert(0, "X:/hermes-router-orchestrator/router")
 
-from scheduler import Scheduler, TaskContract, classify_failure
 import grants
 import registry
+from scheduler import Scheduler, TaskContract, classify_failure
 
 
 @pytest.fixture
@@ -310,8 +311,9 @@ class TestE2EGrantEnforcement:
         5. Persisted counter remains 1
         6. Exhausted Grant cannot authorize another
         """
-        import subprocess, json
-        from datetime import datetime, timezone, timedelta
+        import json
+        import subprocess
+        from datetime import timedelta
         
         sys.path.insert(0, 'X:/hermes-router-orchestrator')
         sys.path.insert(0, 'X:/hermes-router-orchestrator/router')
@@ -345,8 +347,8 @@ class TestE2EGrantEnforcement:
         conn.commit()
         
         # RESERVED model and grant with exactly one slot
-        now = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-        future = (datetime.now(timezone.utc) + timedelta(hours=1)).strftime("%Y-%m-%dT%H:%M:%SZ")
+        now = datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+        future = (datetime.now(UTC) + timedelta(hours=1)).strftime("%Y-%m-%dT%H:%M:%SZ")
         
         conn.execute("INSERT INTO catalog VALUES ('model-reserved', 'provider', 'cred', 'alias', 'upstream', 'AVAILABLE', 1, 0, NULL)")
         conn.execute("INSERT INTO access_policy VALUES ('model-reserved', 'RESERVED', 'cred')")
@@ -377,7 +379,8 @@ class TestE2EGrantEnforcement:
             capture_output=True,
             text=True,
             timeout=30,
-            env=env
+            env=env,
+            check=False
         )
         
         # First should be allowed (returncode 0, no block)
@@ -411,7 +414,8 @@ class TestE2EGrantEnforcement:
             capture_output=True,
             text=True,
             timeout=30,
-            env=env
+            env=env,
+            check=False
         )
         
         # Second should be blocked (block JSON in stdout)

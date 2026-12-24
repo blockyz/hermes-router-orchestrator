@@ -11,17 +11,15 @@ Rules:
 """
 
 from dataclasses import dataclass, field
-from typing import List, Optional, Dict, Any, Set, Tuple
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
-from .accounting import TokenUsage, AccountingStatus, AccountableTotal
-from .results import InvocationRecord, TaskResult, ParentResult, FailureCategory
-from .contracts import ParentRequest, TaskContract
-from .trace import ExecutionTrace, ExecutionTraceStore, UsageProvenance
+from .accounting import AccountableTotal
+from .results import InvocationRecord, TaskResult
+from .trace import ExecutionTraceStore, UsageProvenance
 
 
 def _utc_now() -> str:
-    return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    return datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
 @dataclass
@@ -38,7 +36,7 @@ class ObservedCount:
     evidence_source: str
     scope: str
     count: int
-    time_window: Optional[str] = None
+    time_window: str | None = None
     inclusion_rules: str = ""
     deduplication_method: str = ""
     known_limitations: str = ""
@@ -69,14 +67,14 @@ class AggregationResult:
     - Identity and deduplication limitations
     """
     metric: str
-    observed_count: Optional[ObservedCount] = None
-    complete_total: Optional[int] = None
+    observed_count: ObservedCount | None = None
+    complete_total: int | None = None
     actual_total: int = 0
     estimated_total: int = 0
     has_unknown: bool = False
     unknown_count: int = 0
     aggregation_scope: str = ""
-    evidence_sources: List[str] = field(default_factory=list)
+    evidence_sources: list[str] = field(default_factory=list)
     known_limitations: str = ""
     aggregated_at: str = field(default_factory=_utc_now)
 
@@ -96,7 +94,7 @@ class AggregationResult:
         }
 
 
-def count_invocations(task_results: List[TaskResult],
+def count_invocations(task_results: list[TaskResult],
                       scope: str = "task_results") -> AggregationResult:
     """Count observed invocations from task results.
 
@@ -136,7 +134,7 @@ def count_invocations(task_results: List[TaskResult],
 
 
 def count_trace_events(trace_store: ExecutionTraceStore,
-                       run_id: Optional[str] = None,
+                       run_id: str | None = None,
                        scope: str = "trace_store") -> AggregationResult:
     """Count observed trace events from trace store.
 
@@ -185,7 +183,7 @@ def count_trace_events(trace_store: ExecutionTraceStore,
     )
 
 
-def count_tasks(task_results: List[TaskResult],
+def count_tasks(task_results: list[TaskResult],
                 scope: str = "task_results") -> AggregationResult:
     """Count observed tasks from task results.
 
@@ -213,7 +211,7 @@ def count_tasks(task_results: List[TaskResult],
     )
 
 
-def aggregate_token_usage(invocations: List[InvocationRecord],
+def aggregate_token_usage(invocations: list[InvocationRecord],
                           scope: str = "invocations") -> AggregationResult:
     """Aggregate token usage from invocations.
 

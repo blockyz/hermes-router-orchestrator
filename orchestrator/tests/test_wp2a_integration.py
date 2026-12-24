@@ -15,14 +15,14 @@ Covers the required scenarios:
 All tests use isolated test databases created by the source-controlled
 wp2a_fixture module. No real Provider data or credentials are touched.
 """
-import unittest
-import sys
+import multiprocessing
 import os
-import tempfile
 import shutil
 import sqlite3
-import multiprocessing
+import sys
+import tempfile
 import threading
+import unittest
 
 # Resolve the repository root relative to this file so the suite is
 # reproducible from a clean checkout (no hard-coded absolute path).
@@ -30,37 +30,56 @@ _REPO_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__f
 if _REPO_ROOT not in sys.path:
     sys.path.insert(0, _REPO_ROOT)
 
-from wp2a_fixture import (
-    create_isolated_test_db, insert_model, insert_grant,
-    WP2A_MODEL_ID, WP2A_PROVIDER, WP2A_QUOTA_IDENTITY,
-    WP2A_GRANT_ID, WP2A_RUN_ID,
-)
-import wp2a_fixture
-from wp2a_entry_point import (
-    WP2AVerticalSlice, LocalExecutionAdapter, ProtectedDispatchBoundaryAdapter,
-    validate_host_request, construct_task_contract, execute_vertical_slice,
-    HostRequest,
-)
-from orchestrator.contracts import (
-    TaskContract, AcceptanceCriterion, VerificationType, VerificationOutcome,
-    CriterionResult, ExecutionMode,
-)
-from orchestrator.lifecycle import (
-    LifecycleState, DefinitivePreDispatchError, ConfirmationResult,
-    ExecutionLifecycleCoordinator, ExecutionAdapter, ReservationAPI,
-    InvocationResult, InvocationOutcome, LifecycleError,
-)
-from orchestrator.states import TaskState
-from orchestrator.integration import IntegrationError
 import importlib.util as _importlib_util
 import os as _os
+
+import wp2a_fixture
+from orchestrator.contracts import (
+    AcceptanceCriterion,
+    CriterionResult,
+    ExecutionMode,
+    TaskContract,
+    VerificationOutcome,
+    VerificationType,
+)
+from orchestrator.lifecycle import (
+    ConfirmationResult,
+    ExecutionAdapter,
+    ExecutionLifecycleCoordinator,
+    InvocationOutcome,
+    InvocationResult,
+    LifecycleError,
+    LifecycleState,
+    ReservationAPI,
+)
+from orchestrator.states import TaskState
+from wp2a_entry_point import (
+    LocalExecutionAdapter,
+    WP2AVerticalSlice,
+    execute_vertical_slice,
+    validate_host_request,
+)
+from wp2a_fixture import (
+    WP2A_GRANT_ID,
+    WP2A_MODEL_ID,
+    WP2A_PROVIDER,
+    WP2A_QUOTA_IDENTITY,
+    WP2A_RUN_ID,
+    create_isolated_test_db,
+    insert_grant,
+)
+
 
 def _load_router_module(module_name: str, file_name: str):
     """Load a router module directly from its file path (robust to sys.path)."""
     module_path = _os.path.join(_REPO_ROOT, "router", file_name)
     spec = _importlib_util.spec_from_file_location(module_name, module_path)
+    if spec is None:
+        raise ImportError(f"Cannot create spec for {module_name}")
     module = _importlib_util.module_from_spec(spec)
     sys.modules[module_name] = module
+    if spec.loader is None:
+        raise ImportError(f"Cannot load {module_name} (no loader)")
     spec.loader.exec_module(module)
     return module
 
@@ -291,11 +310,11 @@ class TestGrantValidation(unittest.TestCase):
         db_path = os.path.join(tmp, "wp2a_test.db")
         create_isolated_test_db(db_path)
         # Replace the grant with mismatched identity fields.
-        grant_kwargs = dict(
-            grant_id=WP2A_GRANT_ID, model_id=WP2A_MODEL_ID,
-            provider=WP2A_PROVIDER, quota_identity=WP2A_QUOTA_IDENTITY,
-            run_id=WP2A_RUN_ID,
-        )
+        grant_kwargs = {
+            "grant_id": WP2A_GRANT_ID, "model_id": WP2A_MODEL_ID,
+            "provider": WP2A_PROVIDER, "quota_identity": WP2A_QUOTA_IDENTITY,
+            "run_id": WP2A_RUN_ID,
+        }
         grant_kwargs.update(grant_overrides)
         insert_grant(db_path, **grant_kwargs)
         return tmp, db_path
@@ -494,10 +513,10 @@ class TestPreDispatchAndAmbiguous(unittest.TestCase):
     def test_ambiguous_outcome_does_not_retry(self):
         """If confirm_start returns UNKNOWN, the lifecycle is in
         UNKNOWN_OUTCOME and must not trigger a blind retry/redispatch."""
-        with _TempDB() as db:
+        with _TempDB():
             from orchestrator.lifecycle import (
-                ExecutionLifecycleCoordinator, InvocationResult,
-                InvocationOutcome, ReservationAPI,
+                ExecutionLifecycleCoordinator,
+                ReservationAPI,
             )
 
             class UnknownConfirmAdapter(LocalExecutionAdapter):
@@ -546,7 +565,7 @@ class TestDuplicateIdempotency(unittest.TestCase):
             slice = WP2AVerticalSlice(db_path=db.db_path, run_id=WP2A_RUN_ID)
             # The coordinator's reservation creation is idempotent: the same
             # idempotency key returns the same reservation id.
-            idempotency_key = "%s:%s" % (WP2A_RUN_ID, "t10")
+            idempotency_key = "{}:{}".format(WP2A_RUN_ID, "t10")
             res1 = slice.coordinator._get_or_create_reservation(
                 idempotency_key, WP2A_QUOTA_IDENTITY, WP2A_RUN_ID, WP2A_MODEL_ID
             )
@@ -600,9 +619,9 @@ class TestDeliveryFailureIdempotency(unittest.TestCase):
 def _mp_consume_grant(db_path, grant_id, run_id, model_id, execution_mode,
                       task_class, result_queue):
     """Worker: consume the grant in a separate process."""
-    import sys as _sys
-    import os as _os
     import importlib.util as _importlib_util
+    import os as _os
+    import sys as _sys
     _root = _os.path.dirname(_os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))))
     if _root not in _sys.path:
         _sys.path.insert(0, _root)
@@ -620,7 +639,7 @@ def _mp_consume_grant(db_path, grant_id, run_id, model_id, execution_mode,
                           execution_mode=execution_mode, task_class=task_class,
                           db_path=db_path)
         result_queue.put(("success", result))
-    except Exception as e:
+    except Exception as e:  # noqa: BLE001 - capture worker exception
         result_queue.put(("error", str(e)))
 
 
@@ -793,9 +812,9 @@ class TestAuthoritativeTaskResultFlow(unittest.TestCase):
 
 def _mp_claim_dispatch(db_path, reservation_id, result_queue):
     """Worker: claim dispatch for a reservation in a separate process."""
-    import sys as _sys
-    import os as _os
     import importlib.util as _importlib_util
+    import os as _os
+    import sys as _sys
     _root = _os.path.dirname(_os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))))
     if _root not in _sys.path:
         _sys.path.insert(0, _root)
@@ -811,7 +830,7 @@ def _mp_claim_dispatch(db_path, reservation_id, result_queue):
         scheduler = Scheduler(db_path=db_path)
         result = scheduler.claim_dispatch(reservation_id)
         result_queue.put(("success", result))
-    except Exception as e:
+    except Exception as e:  # noqa: BLE001 - capture worker exception
         result_queue.put(("error", str(e)))
 
 
@@ -822,9 +841,9 @@ def _mp_start_execution(db_path, run_id, model_id, quota_identity, task_id,
     Uses the real coordinator + Scheduler-backed reservation API. Returns the
     outcome (dispatched / already-dispatched error) and the invocation count.
     """
-    import sys as _sys
-    import os as _os
     import importlib.util as _importlib_util
+    import os as _os
+    import sys as _sys
     _root = _os.path.dirname(_os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))))
     if _root not in _sys.path:
         _sys.path.insert(0, _root)
@@ -836,12 +855,19 @@ def _mp_start_execution(db_path, run_id, model_id, quota_identity, task_id,
         _sched_mod = _importlib_util.module_from_spec(_spec)
         _spec.loader.exec_module(_sched_mod)
         Scheduler = _sched_mod.Scheduler
-    from orchestrator.lifecycle import (
-        ExecutionLifecycleCoordinator, ExecutionAdapter, ReservationAPI,
-        InvocationResult, InvocationOutcome, ConfirmationResult,
-    )
     from orchestrator.contracts import (
-        TaskContract, AcceptanceCriterion, VerificationType, ExecutionMode,
+        AcceptanceCriterion,
+        ExecutionMode,
+        TaskContract,
+        VerificationType,
+    )
+    from orchestrator.lifecycle import (
+        ConfirmationResult,
+        ExecutionAdapter,
+        ExecutionLifecycleCoordinator,
+        InvocationOutcome,
+        InvocationResult,
+        ReservationAPI,
     )
 
     class _Adapter(ExecutionAdapter):
@@ -902,9 +928,9 @@ def _mp_start_execution(db_path, run_id, model_id, quota_identity, task_id,
         try:
             coordinator.start_execution(contract)
             result_queue.put(("dispatched", adapter.count))
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001 - capture dispatch exception
             result_queue.put(("error", type(e).__name__, str(e)))
-    except Exception as e:
+    except Exception as e:  # noqa: BLE001 - capture fatal exception
         result_queue.put(("fatal", str(e)))
 
 
@@ -1093,7 +1119,7 @@ class TestStartExecutionRace(unittest.TestCase):
             try:
                 coordinator.start_execution(contract)
                 results[idx] = ("ok", coordinator.get_task_state(contract.task_id))
-            except Exception as e:
+            except Exception as e:  # noqa: BLE001 - capture thread exception
                 results[idx] = ("error", type(e).__name__, str(e))
 
         threads = [threading.Thread(target=_start, args=(i,)) for i in range(2)]

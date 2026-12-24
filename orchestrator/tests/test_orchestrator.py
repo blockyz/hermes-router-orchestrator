@@ -4,33 +4,56 @@ All tests are deterministic and isolated.
 No provider calls or live Hermes delegation.
 """
 
-import unittest
 import sys
-import os
+import unittest
+from typing import Any
 
 sys.path.insert(0, "X:/hermes-router-orchestrator")
 
-from orchestrator.contracts import (
-    ParentRequest, TaskContract, AcceptanceCriterion, CriterionResult, Artifact,
-    ExecutionStrategy, ExecutionMode, VerificationType, VerificationOutcome
+from orchestrator.acceptance import AcceptanceEvaluationResult, evaluate_acceptance
+from orchestrator.accounting import (
+    AccountableTotal,
+    AccountingStatus,
+    AccountingValidationError,
+    TokenUsage,
 )
-from orchestrator.dag import validate_dag, get_ready_tasks, topological_order, DAGValidationError
-from orchestrator.states import (
-    TaskState, ParentState, TaskStateMachine, ParentStateMachine,
-    TerminationReason, InvalidTransitionError
+from orchestrator.contracts import (
+    AcceptanceCriterion,
+    Artifact,
+    CriterionResult,
+    ExecutionMode,
+    ParentRequest,
+    TaskContract,
+    VerificationOutcome,
+    VerificationType,
+)
+from orchestrator.dag import get_ready_tasks, topological_order, validate_dag
+from orchestrator.lifecycle import (
+    ConfirmationResult,
+    DefinitivePreDispatchError,
+    ExecutionAdapter,
+    ExecutionLifecycleCoordinator,
+    InvocationOutcome,
+    InvocationResult,
+    LifecycleError,
+    LifecycleState,
+    ReservationAPI,
 )
 from orchestrator.results import (
-    InvocationRecord, TaskResult, ParentResult, aggregate_parent_result,
-    FailureCategory, FailureEvidence, classify_failure, InvocationStatus
+    FailureCategory,
+    InvocationRecord,
+    TaskResult,
+    aggregate_parent_result,
+    classify_failure,
 )
-from orchestrator.accounting import TokenUsage, AccountingStatus, AccountableTotal, AccountingValidationError
-from orchestrator.acceptance import evaluate_acceptance, AcceptanceEvaluationResult
-from orchestrator.lifecycle import (
-    ExecutionLifecycleCoordinator, ExecutionAdapter, ReservationAPI,
-    InvocationResult, InvocationOutcome, LifecycleState, LifecycleError,
-    ConfirmationResult, DefinitivePreDispatchError
+from orchestrator.states import (
+    InvalidTransitionError,
+    ParentState,
+    ParentStateMachine,
+    TaskState,
+    TaskStateMachine,
+    TerminationReason,
 )
-
 
 # === Contract Validation ===
 
@@ -119,7 +142,7 @@ class TestDAGValidation(unittest.TestCase):
         errors = validate_dag(self._make_parent(tasks))
         self.assertTrue(any("circular" in e for e in errors))
         # Extract cycle path from error
-        cycle_error = [e for e in errors if "circular" in e][0]
+        cycle_error = next(e for e in errors if "circular" in e)
         cycle_path = cycle_error.split("circular dependency: ")[1]
         nodes = cycle_path.split(" -> ")
         # First and last must be identical
@@ -978,7 +1001,6 @@ class TestAcceptanceRegistryLifecycle(unittest.TestCase):
 
     def test_fabricated_evaluation_rejected(self):
         """Manually constructed evaluation should not authorize success."""
-        from orchestrator.acceptance import AcceptanceEvaluationResult
         from orchestrator.results import TaskResultError
         # Fabricate an evaluation (not from evaluate_acceptance)
         fake_eval = AcceptanceEvaluationResult(task_id="t1", success=True)
@@ -994,7 +1016,7 @@ class TestAcceptanceRegistryLifecycle(unittest.TestCase):
                                          verification_type=VerificationType.AUTO, mandatory=True)]
         results = [CriterionResult(criterion_id="c1", verification_outcome=VerificationOutcome.PASSED)]
         # Evaluate for task "t1"
-        eval_t1 = evaluate_acceptance("t1", criteria, results)
+        evaluate_acceptance("t1", criteria, results)
         # Try to use it for task "t2"
         result = TaskResult(task_id="t2", parent_request_id="p1")
         result.criterion_results = results
@@ -1025,7 +1047,11 @@ class TestAcceptanceRegistryLifecycle(unittest.TestCase):
 
     def test_registry_bounded(self):
         """Registry should have bounded retention."""
-        from orchestrator.acceptance import evaluate_acceptance, registry_size, clear_valid_evaluations
+        from orchestrator.acceptance import (
+            clear_valid_evaluations,
+            evaluate_acceptance,
+            registry_size,
+        )
         clear_valid_evaluations()
         # Create many evaluations
         for i in range(1100):
@@ -1038,19 +1064,28 @@ class TestAcceptanceRegistryLifecycle(unittest.TestCase):
 
     def test_release_evaluation(self):
         """Releasing evaluation should remove it from registry."""
-        from orchestrator.acceptance import evaluate_acceptance, release_evaluation, registry_size, clear_valid_evaluations
+        from orchestrator.acceptance import (
+            clear_valid_evaluations,
+            evaluate_acceptance,
+            registry_size,
+            release_evaluation,
+        )
         clear_valid_evaluations()
         criteria = [AcceptanceCriterion(criterion_id="c1", description="d",
                                          verification_type=VerificationType.AUTO, mandatory=True)]
         results = [CriterionResult(criterion_id="c1", verification_outcome=VerificationOutcome.PASSED)]
-        eval1 = evaluate_acceptance("t1", criteria, results)
+        evaluate_acceptance("t1", criteria, results)
         self.assertEqual(registry_size(), 1)
         release_evaluation("t1", frozenset(["c1"]))
         self.assertEqual(registry_size(), 0)
 
     def test_repeated_cleanup_idempotent(self):
         """Repeated cleanup should be idempotent."""
-        from orchestrator.acceptance import release_evaluation, registry_size, clear_valid_evaluations
+        from orchestrator.acceptance import (
+            clear_valid_evaluations,
+            registry_size,
+            release_evaluation,
+        )
         clear_valid_evaluations()
         release_evaluation("nonexistent", frozenset(["c1"]))
         self.assertEqual(registry_size(), 0)
@@ -1067,7 +1102,6 @@ class TestAllRequiredPolicy(unittest.TestCase):
         return ParentRequest(parent_request_id="p1", objective="test", tasks=tasks)
 
     def _make_succeeded_result(self, task_id):
-        from orchestrator.acceptance import evaluate_acceptance
         criteria = [AcceptanceCriterion(criterion_id="c1", description="d",
                                          verification_type=VerificationType.AUTO, mandatory=True)]
         result = TaskResult(task_id=task_id, parent_request_id="p1")
@@ -1142,12 +1176,12 @@ class TestAllRequiredPolicy(unittest.TestCase):
 class FakeExecutionAdapter(ExecutionAdapter):
     """Fake execution adapter for testing."""
     
-    def __init__(self, outcomes: Dict[str, InvocationOutcome] = None,
-                 confirmations: Dict[str, ConfirmationResult] = None):
+    def __init__(self, outcomes: dict[str, InvocationOutcome] | None = None,
+                 confirmations: dict[str, ConfirmationResult] | None = None):
         self.outcomes = outcomes or {}
         self.confirmations = confirmations or {}
-        self.invocations: List[dict] = []
-        self.confirmations_called: List[str] = []
+        self.invocations: list[dict] = []
+        self.confirmations_called: list[str] = []
     
     def invoke(self, task: TaskContract, reservation_id: str) -> InvocationResult:
         self.invocations.append({
@@ -1172,11 +1206,11 @@ class FakeReservationAPI(ReservationAPI):
     """Fake reservation API for testing."""
     
     def __init__(self):
-        self.reservations: Dict[str, dict] = {}
+        self.reservations: dict[str, dict] = {}
         self._next_id = 1
     
     def create_reservation(self, quota_identity: str, run_id: str, model_id: str,
-                          estimated_requests: int = 1, ttl_seconds: int = 300) -> Dict[str, Any]:
+                          estimated_requests: int = 1, ttl_seconds: int = 300) -> dict[str, Any]:
         reservation_id = f"res-{self._next_id}"
         self._next_id += 1
         self.reservations[reservation_id] = {
@@ -1188,22 +1222,22 @@ class FakeReservationAPI(ReservationAPI):
         }
         return self.reservations[reservation_id]
     
-    def consume_reservation(self, reservation_id: str) -> Dict[str, Any]:
+    def consume_reservation(self, reservation_id: str) -> dict[str, Any]:
         if reservation_id in self.reservations:
             self.reservations[reservation_id]["status"] = "CONSUMED"
         return {"reservation_id": reservation_id, "status": "CONSUMED"}
     
-    def release_reservation(self, reservation_id: str) -> Dict[str, Any]:
+    def release_reservation(self, reservation_id: str) -> dict[str, Any]:
         if reservation_id in self.reservations:
             self.reservations[reservation_id]["status"] = "RELEASED"
         return {"reservation_id": reservation_id, "status": "RELEASED"}
     
-    def mark_unknown_outcome(self, reservation_id: str) -> Dict[str, Any]:
+    def mark_unknown_outcome(self, reservation_id: str) -> dict[str, Any]:
         if reservation_id in self.reservations:
             self.reservations[reservation_id]["status"] = "UNKNOWN_OUTCOME"
         return {"reservation_id": reservation_id, "status": "UNKNOWN_OUTCOME"}
     
-    def claim_dispatch(self, reservation_id: str) -> Dict[str, Any]:
+    def claim_dispatch(self, reservation_id: str) -> dict[str, Any] | None:
         if reservation_id in self.reservations:
             res = self.reservations[reservation_id]
             if res.get("dispatched_at") is not None:
@@ -1452,10 +1486,10 @@ class TestLifecycleCoordinator(unittest.TestCase):
     
     def test_duplicate_terminal_event_rejected(self):
         """Duplicate terminal events cannot overwrite the first terminal outcome."""
-        coordinator, adapter, reservation_api = self._make_coordinator()
+        coordinator, _adapter, _reservation_api = self._make_coordinator()
         task = self._make_task()
         coordinator.prepare_task(task)
-        reservation_id = coordinator.request_reservation(task, "quota-1", "model-1", "run-1")
+        coordinator.request_reservation(task, "quota-1", "model-1", "run-1")
         coordinator.start_execution(task)
         coordinator.complete_execution(task, InvocationResult(outcome=InvocationOutcome.FAILED, task_id="t1"))
         # Try to complete again with a different outcome
@@ -1553,7 +1587,7 @@ class FakeScheduler:
         self.quota_identity = quota_identity
         self.provider = provider
         self.execution_mode = execution_mode
-        self.reservations: Dict[str, dict] = {}
+        self.reservations: dict[str, dict] = {}
         self._counter = 0
     
     def schedule(self, contract, run_id, task_id):
@@ -1584,14 +1618,14 @@ class FakeScheduler:
         # If idempotency_key is provided and we have an existing reservation with that key,
         # return it (idempotent)
         if idempotency_key:
-            for res_id, res in self.reservations.items():
+            for res in self.reservations.values():
                 if res.get("idempotency_key") == idempotency_key:
                     res_copy = dict(res)
                     res_copy["idempotent"] = True
                     return res_copy
         
         self._counter += 1
-        reservation_id = "res-%d" % self._counter
+        reservation_id = f"res-{self._counter}"
         self.reservations[reservation_id] = {
             "reservation_id": reservation_id,
             "quota_identity": quota_identity,
@@ -1687,7 +1721,10 @@ class TestIntegrationCoordinator(unittest.TestCase):
         scheduler = FakeScheduler()
         adapter = self._make_fake_adapter()
         
-        from orchestrator.integration import SchedulerAdapter, ExecutionIntegrationCoordinator
+        from orchestrator.integration import (
+            ExecutionIntegrationCoordinator,
+            SchedulerAdapter,
+        )
         sched_adapter = SchedulerAdapter(scheduler)
         
         coordinator = ExecutionIntegrationCoordinator(adapter, sched_adapter)
@@ -1703,7 +1740,11 @@ class TestIntegrationCoordinator(unittest.TestCase):
         scheduler = FakeScheduler(selected_model=None)
         adapter = self._make_fake_adapter()
         
-        from orchestrator.integration import SchedulerAdapter, ExecutionIntegrationCoordinator, IntegrationError
+        from orchestrator.integration import (
+            ExecutionIntegrationCoordinator,
+            IntegrationError,
+            SchedulerAdapter,
+        )
         sched_adapter = SchedulerAdapter(scheduler)
         
         coordinator = ExecutionIntegrationCoordinator(adapter, sched_adapter)
@@ -1718,7 +1759,10 @@ class TestIntegrationCoordinator(unittest.TestCase):
         scheduler = FakeScheduler()
         adapter = self._make_fake_adapter()
         
-        from orchestrator.integration import SchedulerAdapter, ExecutionIntegrationCoordinator
+        from orchestrator.integration import (
+            ExecutionIntegrationCoordinator,
+            SchedulerAdapter,
+        )
         sched_adapter = SchedulerAdapter(scheduler)
         
         coordinator = ExecutionIntegrationCoordinator(adapter, sched_adapter)
@@ -1742,7 +1786,10 @@ class TestIntegrationCoordinator(unittest.TestCase):
         scheduler = FakeScheduler()
         adapter = RaisingAdapter()
         
-        from orchestrator.integration import SchedulerAdapter, ExecutionIntegrationCoordinator
+        from orchestrator.integration import (
+            ExecutionIntegrationCoordinator,
+            SchedulerAdapter,
+        )
         sched_adapter = SchedulerAdapter(scheduler)
         
         coordinator = ExecutionIntegrationCoordinator(adapter, sched_adapter)
@@ -1763,7 +1810,10 @@ class TestIntegrationCoordinator(unittest.TestCase):
         scheduler = FakeScheduler()
         adapter = AmbiguousAdapter()
         
-        from orchestrator.integration import SchedulerAdapter, ExecutionIntegrationCoordinator
+        from orchestrator.integration import (
+            ExecutionIntegrationCoordinator,
+            SchedulerAdapter,
+        )
         sched_adapter = SchedulerAdapter(scheduler)
         
         coordinator = ExecutionIntegrationCoordinator(adapter, sched_adapter)
@@ -1786,7 +1836,11 @@ class TestIntegrationCoordinator(unittest.TestCase):
         scheduler = FakeScheduler()
         adapter = self._make_fake_adapter()
         
-        from orchestrator.integration import SchedulerAdapter, SchedulerReservationAPI, ExecutionIntegrationCoordinator
+        from orchestrator.integration import (
+            ExecutionIntegrationCoordinator,
+            SchedulerAdapter,
+            SchedulerReservationAPI,
+        )
         sched_adapter = SchedulerAdapter(scheduler)
         failing_lifecycle = FailingLifecycle(adapter, SchedulerReservationAPI(sched_adapter))
         
@@ -1798,11 +1852,12 @@ class TestIntegrationCoordinator(unittest.TestCase):
         
         # Reservation should be released
         self.assertEqual(len(scheduler.reservations), 1)
-        res_id = list(scheduler.reservations.keys())[0]
+        res_id = next(iter(scheduler.reservations.keys()))
         self.assertEqual(scheduler.reservations[res_id]["status"], "RELEASED")
         
         # Should not be able to start execution
-        with self.assertRaises(Exception):
+        from orchestrator.integration import IntegrationError
+        with self.assertRaises(IntegrationError):
             coordinator.start_execution(contract)
     
     def test_route_mismatch_blocks_invocation(self):
@@ -1810,7 +1865,11 @@ class TestIntegrationCoordinator(unittest.TestCase):
         scheduler = FakeScheduler(execution_mode="ONE_SHOT")
         adapter = self._make_fake_adapter()
         
-        from orchestrator.integration import SchedulerAdapter, ExecutionIntegrationCoordinator, IntegrationError
+        from orchestrator.integration import (
+            ExecutionIntegrationCoordinator,
+            IntegrationError,
+            SchedulerAdapter,
+        )
         sched_adapter = SchedulerAdapter(scheduler)
         
         coordinator = ExecutionIntegrationCoordinator(adapter, sched_adapter)
@@ -1836,7 +1895,11 @@ class TestIntegrationCoordinator(unittest.TestCase):
         scheduler = UnverifiedScheduler()
         adapter = self._make_fake_adapter()
         
-        from orchestrator.integration import SchedulerAdapter, ExecutionIntegrationCoordinator, IntegrationError
+        from orchestrator.integration import (
+            ExecutionIntegrationCoordinator,
+            IntegrationError,
+            SchedulerAdapter,
+        )
         sched_adapter = SchedulerAdapter(scheduler)
         
         coordinator = ExecutionIntegrationCoordinator(adapter, sched_adapter)
@@ -1850,11 +1913,14 @@ class TestIntegrationCoordinator(unittest.TestCase):
         scheduler = FakeScheduler()
         adapter = self._make_fake_adapter()
         
-        from orchestrator.integration import SchedulerAdapter, ExecutionIntegrationCoordinator
+        from orchestrator.integration import (
+            ExecutionIntegrationCoordinator,
+            SchedulerAdapter,
+        )
         sched_adapter = SchedulerAdapter(scheduler)
         
         coordinator = ExecutionIntegrationCoordinator(adapter, sched_adapter)
-        contract = self._make_contract()
+        self._make_contract()
         
         import threading
         results = []
@@ -1866,7 +1932,7 @@ class TestIntegrationCoordinator(unittest.TestCase):
                     "run-1:t1", "quota-1", "run-1", "test-model"
                 )
                 results.append(ctx)
-            except Exception as e:
+            except Exception as e:  # noqa: BLE001 - capture any thread exception
                 errors.append(e)
         
         threads = [threading.Thread(target=run) for _ in range(5)]
@@ -1886,7 +1952,10 @@ class TestIntegrationCoordinator(unittest.TestCase):
         scheduler = FakeScheduler()
         adapter = self._make_fake_adapter()
         
-        from orchestrator.integration import SchedulerAdapter, ExecutionIntegrationCoordinator
+        from orchestrator.integration import (
+            ExecutionIntegrationCoordinator,
+            SchedulerAdapter,
+        )
         sched_adapter = SchedulerAdapter(scheduler)
         
         coordinator = ExecutionIntegrationCoordinator(adapter, sched_adapter)
@@ -1914,7 +1983,10 @@ class TestIntegrationCoordinator(unittest.TestCase):
         scheduler = FailingThenWorkingScheduler()
         adapter = self._make_fake_adapter()
         
-        from orchestrator.integration import SchedulerAdapter, ExecutionIntegrationCoordinator
+        from orchestrator.integration import (
+            ExecutionIntegrationCoordinator,
+            SchedulerAdapter,
+        )
         sched_adapter = SchedulerAdapter(scheduler)
         
         coordinator = ExecutionIntegrationCoordinator(adapter, sched_adapter)
@@ -1937,7 +2009,10 @@ class TestIntegrationCoordinator(unittest.TestCase):
         scheduler = FailingReservationScheduler()
         adapter = self._make_fake_adapter()
         
-        from orchestrator.integration import SchedulerAdapter, ExecutionIntegrationCoordinator
+        from orchestrator.integration import (
+            ExecutionIntegrationCoordinator,
+            SchedulerAdapter,
+        )
         sched_adapter = SchedulerAdapter(scheduler)
         
         coordinator = ExecutionIntegrationCoordinator(adapter, sched_adapter)

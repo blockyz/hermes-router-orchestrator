@@ -7,14 +7,14 @@ no inference, no telemetry infrastructure.
 import json
 import os
 import threading
-from dataclasses import dataclass, field, asdict
-from typing import Optional, List, Dict, Any
-from datetime import datetime, timezone
+from dataclasses import asdict, dataclass, field
+from datetime import UTC, datetime
 from enum import Enum
+from typing import Any
 
 
 def _utc_now() -> str:
-    return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    return datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
 class UsageProvenance(str, Enum):
@@ -33,43 +33,43 @@ class ExecutionTrace:
     """
     run_id: str
     task_id: str
-    invocation_id: str  # Required - must be a stable identifier
+    invocation_id: str | None  # Stable identifier; None when no invocation occurred (e.g., pre-dispatch failure)
     
     # Model identity (only when known)
-    model_id: Optional[str] = None
-    provider_id: Optional[str] = None
-    execution_mode: Optional[str] = None
+    model_id: str | None = None
+    provider_id: str | None = None
+    execution_mode: str | None = None
     
     # Reservation
-    reservation_id: Optional[str] = None
+    reservation_id: str | None = None
     
     # Timing
-    started_at: Optional[str] = None
-    completed_at: Optional[str] = None
-    duration_s: Optional[float] = None
+    started_at: str | None = None
+    completed_at: str | None = None
+    duration_s: float | None = None
     
     # Outcome
     outcome: str = ""
-    failure_category: Optional[str] = None
+    failure_category: str | None = None
     failure_category_provenance: str = "UNKNOWN"  # EXPLICIT, INFERRED, or UNKNOWN
-    error_message: Optional[str] = None
-    error_type: Optional[str] = None
-    failure_stage: Optional[str] = None
+    error_message: str | None = None
+    error_type: str | None = None
+    failure_stage: str | None = None
     
     # Usage accounting with explicit provenance
     usage_provenance: str = UsageProvenance.UNKNOWN.value
-    token_usage: Optional[Dict[str, Any]] = None
+    token_usage: dict[str, Any] | None = None
     
     # Events (None = unknown/unavailable, 0 = verified zero)
-    retry_events: Optional[int] = None
-    fallback_events: Optional[int] = None
+    retry_events: int | None = None
+    fallback_events: int | None = None
     
     # Trace metadata
     recorded_at: str = field(default_factory=_utc_now)
     trace_source: str = "lifecycle"
     
     # Coordinator identity (added in Phase 2.7C.8, positioned at end to preserve positional compatibility)
-    coordinator_id: Optional[str] = None
+    coordinator_id: str | None = None
     
     def to_dict(self) -> dict:
         d = asdict(self)
@@ -87,8 +87,8 @@ class ExecutionTraceStore:
     Thread-safe. No external dependencies.
     """
     
-    def __init__(self, output_path: Optional[str] = None):
-        self._traces: List[ExecutionTrace] = []
+    def __init__(self, output_path: str | None = None):
+        self._traces: list[ExecutionTrace] = []
         self._lock = threading.Lock()
         self._output_path = output_path
         self._seen_keys: set = set()
@@ -116,12 +116,16 @@ class ExecutionTraceStore:
     
     def _persist(self, trace: ExecutionTrace):
         """Append trace to output file (JSONL)."""
-        os.makedirs(os.path.dirname(self._output_path), exist_ok=True)
+        if not self._output_path:
+            return
+        output_dir = os.path.dirname(self._output_path)
+        if output_dir:
+            os.makedirs(output_dir, exist_ok=True)
         with open(self._output_path, "a", encoding="utf-8") as f:
             f.write(json.dumps(trace.to_dict()) + "\n")
     
-    def get_traces(self, run_id: Optional[str] = None, 
-                   task_id: Optional[str] = None) -> List[ExecutionTrace]:
+    def get_traces(self, run_id: str | None = None, 
+                   task_id: str | None = None) -> list[ExecutionTrace]:
         """Retrieve traces, optionally filtered."""
         with self._lock:
             traces = self._traces

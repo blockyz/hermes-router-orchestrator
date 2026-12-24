@@ -4,21 +4,23 @@ Bridges the Orchestrator Lifecycle Coordinator with the Router/Scheduler.
 """
 
 import threading
-from dataclasses import dataclass, field
-from typing import Optional, List, Dict, Any, Tuple
-from enum import Enum
+from dataclasses import dataclass
+from types import SimpleNamespace
+from typing import Any
 
-from .contracts import TaskContract as OrchestratorTaskContract, ExecutionMode
+from .contracts import ExecutionMode
+from .contracts import TaskContract as OrchestratorTaskContract
 from .lifecycle import (
-    ExecutionLifecycleCoordinator, ExecutionAdapter, ReservationAPI,
-    InvocationResult, InvocationOutcome, LifecycleState, LifecycleError,
-    ConfirmationResult, DefinitivePreDispatchError
- )
+    ExecutionAdapter,
+    ExecutionLifecycleCoordinator,
+    InvocationResult,
+    LifecycleState,
+    ReservationAPI,
+)
 
 
 class IntegrationError(Exception):
     """Raised when integration invariant is violated."""
-    pass
 
 
 @dataclass
@@ -28,11 +30,11 @@ class IntegrationContext:
     run_id: str
     schedule_decision: Any = None
     router_result: Any = None
-    reservation_id: Optional[str] = None
-    quota_identity: Optional[str] = None
-    selected_model: Optional[str] = None
-    selected_provider: Optional[str] = None
-    execution_mode: Optional[str] = None
+    reservation_id: str | None = None
+    quota_identity: str | None = None
+    selected_model: str | None = None
+    selected_provider: str | None = None
+    execution_mode: str | None = None
 
 
 class SchedulerAdapter:
@@ -59,33 +61,38 @@ class SchedulerAdapter:
         """
         # Map execution_mode_requirement to allowed_execution_adapters
         adapters = []
-        if contract.execution_mode_requirement:
-            if contract.execution_mode_requirement != ExecutionMode.ANY:
-                adapters = [contract.execution_mode_requirement.value]
+        if contract.execution_mode_requirement is not None \
+                and contract.execution_mode_requirement != ExecutionMode.ANY:
+            adapters = [contract.execution_mode_requirement.value]
         
         # Try to create a proper Scheduler TaskContract
+        SchedulerTaskContract = None
         try:
-            from router.scheduler import TaskContract as SchedulerTaskContract
+            from router.scheduler import TaskContract as _STC
+            SchedulerTaskContract = _STC
         except ImportError:
             try:
-                from scheduler import TaskContract as SchedulerTaskContract
+                from scheduler import TaskContract as _STC  # type: ignore[no-redef]  # dual-context import fallback
+                SchedulerTaskContract = _STC
             except ImportError:
-                # Fallback: create a minimal namespace
-                class _MinimalContract:
-                    pass
-                c = _MinimalContract()
-                c.capability = contract.required_capability
-                c.task_class = contract.task_class
-                c.allowed_execution_adapters = adapters
-                c.required_repository_access = False
-                c.required_tools = []
-                c.side_effect_scope = "none"
-                c.output_kind = "text"
-                c.risk_level = "low"
-                c.context_budget = 32768
-                c.acceptance_criteria = ""
-                return c
-        
+                SchedulerTaskContract = None
+
+        if SchedulerTaskContract is None:
+            # Fallback: create a minimal namespace
+            c = SimpleNamespace(
+                capability=contract.required_capability,
+                task_class=contract.task_class,
+                allowed_execution_adapters=adapters,
+                required_repository_access=False,
+                required_tools=[],
+                side_effect_scope="none",
+                output_kind="text",
+                risk_level="low",
+                context_budget=32768,
+                acceptance_criteria="",
+            )
+            return c
+
         return SchedulerTaskContract(
             capability=contract.required_capability,
             task_class=contract.task_class,
@@ -99,7 +106,7 @@ class SchedulerAdapter:
         return self.scheduler.schedule(sched_contract, run_id, task_id)
     
     def create_reservation(self, quota_identity: str, run_id: str, 
-                            model_id: str, idempotency_key: Optional[str] = None) -> Dict[str, Any]:
+                            model_id: str, idempotency_key: str | None = None) -> dict[str, Any]:
         """Create a reservation via Scheduler.
         
         If idempotency_key is provided, the Scheduler MUST support durable idempotency.
@@ -138,21 +145,21 @@ class SchedulerAdapter:
             model_id=model_id
         )
     
-    def get_reservation_by_idempotency_key(self, idempotency_key: str) -> Optional[Dict[str, Any]]:
+    def get_reservation_by_idempotency_key(self, idempotency_key: str) -> dict[str, Any] | None:
         """Retrieve a reservation by its idempotency key."""
         if hasattr(self.scheduler, 'get_reservation_by_idempotency_key'):
             return self.scheduler.get_reservation_by_idempotency_key(idempotency_key)
         return None
     
-    def consume_reservation(self, reservation_id: str) -> Dict[str, Any]:
+    def consume_reservation(self, reservation_id: str) -> dict[str, Any]:
         """Consume a reservation via Scheduler."""
         return self.scheduler.consume_reservation(reservation_id)
     
-    def release_reservation(self, reservation_id: str) -> Dict[str, Any]:
+    def release_reservation(self, reservation_id: str) -> dict[str, Any]:
         """Release a reservation via Scheduler."""
         return self.scheduler.release_reservation(reservation_id)
     
-    def mark_unknown_outcome(self, reservation_id: str) -> Dict[str, Any]:
+    def mark_unknown_outcome(self, reservation_id: str) -> dict[str, Any]:
         """Mark unknown outcome via Scheduler."""
         return self.scheduler.mark_unknown_outcome(reservation_id)
 
@@ -164,19 +171,19 @@ class SchedulerReservationAPI(ReservationAPI):
         self.adapter = adapter
     
     def create_reservation(self, quota_identity: str, run_id: str, model_id: str,
-                          estimated_requests: int = 1, ttl_seconds: int = 300) -> Dict[str, Any]:
+                          estimated_requests: int = 1, ttl_seconds: int = 300) -> dict[str, Any]:
         return self.adapter.create_reservation(quota_identity, run_id, model_id)
     
-    def consume_reservation(self, reservation_id: str) -> Dict[str, Any]:
+    def consume_reservation(self, reservation_id: str) -> dict[str, Any]:
         return self.adapter.consume_reservation(reservation_id)
     
-    def release_reservation(self, reservation_id: str) -> Dict[str, Any]:
+    def release_reservation(self, reservation_id: str) -> dict[str, Any]:
         return self.adapter.release_reservation(reservation_id)
     
-    def mark_unknown_outcome(self, reservation_id: str) -> Dict[str, Any]:
+    def mark_unknown_outcome(self, reservation_id: str) -> dict[str, Any]:
         return self.adapter.mark_unknown_outcome(reservation_id)
     
-    def claim_dispatch(self, reservation_id: str) -> Dict[str, Any]:
+    def claim_dispatch(self, reservation_id: str) -> dict[str, Any]:
         return self.adapter.scheduler.claim_dispatch(reservation_id)
     
     def clear_dispatch(self, reservation_id: str) -> None:
@@ -202,16 +209,16 @@ class ExecutionIntegrationCoordinator:
     def __init__(self, 
                  execution_adapter: ExecutionAdapter,
                  scheduler_adapter: SchedulerAdapter,
-                 lifecycle_coordinator: Optional[ExecutionLifecycleCoordinator] = None):
+                 lifecycle_coordinator: ExecutionLifecycleCoordinator | None = None):
         self.execution_adapter = execution_adapter
         self.scheduler_adapter = scheduler_adapter
         self.reservation_api = SchedulerReservationAPI(scheduler_adapter)
         self.lifecycle = lifecycle_coordinator or ExecutionLifecycleCoordinator(
             execution_adapter, self.reservation_api
         )
-        self._contexts: Dict[str, IntegrationContext] = {}
-        self._reservations_created: Dict[str, str] = {}
-        self._preparation_failures: Dict[str, dict] = {}
+        self._contexts: dict[str, IntegrationContext] = {}
+        self._reservations_created: dict[str, str] = {}
+        self._preparation_failures: dict[str, dict] = {}
         self._reservation_lock = threading.Lock()
     
     def execute_task(self, contract: OrchestratorTaskContract, 
@@ -286,7 +293,7 @@ class ExecutionIntegrationCoordinator:
         self.lifecycle.complete_execution(contract, result)
     
     def evaluate_acceptance(self, contract: OrchestratorTaskContract,
-                           criterion_results: List) -> Any:
+                           criterion_results: list) -> Any:
         """Evaluate acceptance criteria."""
         return self.lifecycle.evaluate_acceptance(contract, criterion_results)
     
@@ -294,11 +301,11 @@ class ExecutionIntegrationCoordinator:
         """Get current lifecycle state."""
         return self.lifecycle.get_task_state(task_id)
     
-    def get_context(self, task_id: str) -> Optional[IntegrationContext]:
+    def get_context(self, task_id: str) -> IntegrationContext | None:
         """Get integration context."""
         return self._contexts.get(task_id)
     
-    def get_attempts(self, task_id: str) -> List[dict]:
+    def get_attempts(self, task_id: str) -> list[dict]:
         """Get all attempts."""
         return self.lifecycle.get_attempts(task_id)
     
@@ -313,11 +320,11 @@ class ExecutionIntegrationCoordinator:
         """
         # Check execution mode compatibility
         contract_mode = contract.execution_mode_requirement
-        if contract_mode and decision.execution_mode:
-            if contract_mode != ExecutionMode.ANY and contract_mode != decision.execution_mode:
-                raise IntegrationError(
-                    f"Execution mode mismatch: contract={contract_mode}, "
-                    f"route={decision.execution_mode}"
+        if contract_mode and decision.execution_mode \
+                and contract_mode != ExecutionMode.ANY and contract_mode != decision.execution_mode:
+            raise IntegrationError(
+                f"Execution mode mismatch: contract={contract_mode}, "
+                f"route={decision.execution_mode}"
                 )
         
         # Check required capability against selected candidate's capability_group
@@ -336,10 +343,10 @@ class ExecutionIntegrationCoordinator:
                 )
         
         # Check capability evidence state
-        if decision.capability_evidence is not None:
-            if decision.capability_evidence != "VERIFIED":
-                raise IntegrationError(
-                    f"Capability evidence not VERIFIED: {decision.capability_evidence}"
+        if decision.capability_evidence is not None \
+                and decision.capability_evidence != "VERIFIED":
+            raise IntegrationError(
+                f"Capability evidence not VERIFIED: {decision.capability_evidence}"
                 )
     
     def _get_or_create_reservation(self, idempotency_key: str, quota_identity: str,
@@ -354,19 +361,16 @@ class ExecutionIntegrationCoordinator:
             if idempotency_key in self._reservations_created:
                 return self._reservations_created[idempotency_key]
             
-            try:
-                reservation = self.scheduler_adapter.create_reservation(
-                    quota_identity, run_id, model_id, idempotency_key
-                )
-                reservation_id = reservation.get("reservation_id")
-                if not reservation_id:
-                    raise IntegrationError("Reservation creation did not return reservation_id")
-                
-                self._reservations_created[idempotency_key] = reservation_id
-                return reservation_id
-            except Exception:
-                # Don't cache failed creation - allow retry
-                raise
+            reservation = self.scheduler_adapter.create_reservation(
+                quota_identity, run_id, model_id, idempotency_key
+            )
+            reservation_id = reservation.get("reservation_id")
+            if not reservation_id:
+                raise IntegrationError("Reservation creation did not return reservation_id")
+            
+            # Only cache successful creation; failed creation propagates for retry.
+            self._reservations_created[idempotency_key] = reservation_id
+            return reservation_id
     
     def _handle_preparation_failure(self, task_id: str, reservation_id: str, 
                                       error: Exception) -> None:
@@ -384,12 +388,12 @@ class ExecutionIntegrationCoordinator:
         try:
             self.scheduler_adapter.release_reservation(reservation_id)
             self._preparation_failures[task_id]["reservation_released"] = True
-        except Exception as release_error:
+        except Exception:  # noqa: BLE001 - cleanup must not fail silently; mark UNKNOWN
             try:
                 self.scheduler_adapter.mark_unknown_outcome(reservation_id)
-            except Exception:
+            except Exception:  # noqa: BLE001,S110 - best-effort; outcome already recorded
                 pass
     
-    def get_preparation_failure(self, task_id: str) -> Optional[dict]:
+    def get_preparation_failure(self, task_id: str) -> dict | None:
         """Get preparation failure info for a task."""
         return self._preparation_failures.get(task_id)

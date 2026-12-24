@@ -1,5 +1,4 @@
 """Scheduler tests - Phase 2.2C.1R.3. RECREATED (original lost)."""
-from pathlib import Path
 import os
 import sqlite3
 import sys
@@ -33,45 +32,7 @@ def setup_db():
     c.execute("INSERT INTO access_policy VALUES ('test-disabled','DISABLED','pool')")
     c.commit(); c.close()
     return db
-def main():
-    global PASS,FAIL
-    print("=== Phase 2.2C.1R.3 Scheduler Tests ===")
-    db=setup_db(); s=Scheduler(db)
-    d=s.schedule(TaskContract(capability="ROUTINE_CODING",task_class="coding",allowed_execution_adapters=["AGENTIC"]),"run","task")
-    test("A1_verified",d.selected_model=="test-verified")
-    test("A2_provisional_rej",any(r["model_id"]=="test-provisional" and "insufficient_evidence" in r["reasons"] for r in d.rejected))
-    test("A3_reserved_rej",any(r["model_id"]=="test-reserved" and "reserved_requires_grant" in r["reasons"] for r in d.rejected))
-    test("A4_disabled_rej",any(r["model_id"]=="test-disabled" and "disabled" in r["reasons"] for r in d.rejected))
-    os.remove(db)
-    db=setup_db(); s=Scheduler(db)
-    d=s.schedule(TaskContract(capability="ROUTINE_CODING",task_class="coding",allowed_execution_adapters=["AGENTIC"]),"run","task")
-    test("B1_quota_ok",d.quota_state=="OK"); os.remove(db)
-    db=setup_db(); s=Scheduler(db)
-    d=s.schedule(TaskContract(capability="ROUTINE_CODING",task_class="coding",allowed_execution_adapters=["AGENTIC"]),"run","task")
-    test("C1_usage_unknown",d.usage_state=="UNKNOWN"); os.remove(db)
-    test("D1_401",classify_failure("auth",401)=="auth_credential_failure")
-    test("D2_429",classify_failure("rl",429)=="rpm_rate_limit")
-    test("D3_500",classify_failure("se",500)=="provider_server_error")
-    test("D4_no_fb",get_fallback_policy("auth_credential_failure")["fallback"]==False)
-    test("D5_fb",get_fallback_policy("rpm_rate_limit")["fallback"]==True)
-    test("D6_no_fb2",get_fallback_policy("contract_incompatibility")["fallback"]==False)
-    import subprocess
-    r=subprocess.run(["python","X:/hermes-router-orchestrator/router/tests/test_router.py"],capture_output=True,text=True,timeout=60)
-    test("E1_router",("14 PASS" in r.stdout) or ("PASS" in r.stdout))
-    db=setup_db(); s=Scheduler(db)
-    res=s.create_reservation("pool","run","test-verified")
-    test("F1_created",res["status"]=="RESERVED")
-    c=sqlite3.connect(db); row=c.execute("SELECT id FROM quota_reservations ORDER BY id DESC LIMIT 1").fetchone(); c.close()
-    if row:
-        test("F2_consumed",s.consume_reservation(row[0])["status"]=="CONSUMED")
-        test("F3_released",s.release_reservation(row[0])["status"]=="RELEASED")
-        test("F4_unknown",s.mark_unknown_outcome(row[0])["status"]=="UNKNOWN_OUTCOME")
-    else:
-        test("F2_consumed",False); test("F3_released",False); test("F4_unknown",False)
-    os.remove(db)
-    print("\n=== Results: %d PASS, %d FAIL ===" % (PASS,FAIL))
-    sys.exit(FAIL)
-if __name__=="__main__": main()
+
 
 # pytest entry point
 def test_scheduler_basic():

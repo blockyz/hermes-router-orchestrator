@@ -4,11 +4,11 @@ Uses the real Registry and Scheduler implementations with an isolated
 test database. Does not use FakeScheduler.
 """
 
-import unittest
-import sys
 import os
-import tempfile
 import sqlite3
+import sys
+import tempfile
+import unittest
 
 # Resolve the repository root relative to this file so the suite is
 # reproducible from a clean checkout (no hard-coded absolute path).
@@ -16,27 +16,35 @@ _REPO_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__f
 if _REPO_ROOT not in sys.path:
     sys.path.insert(0, _REPO_ROOT)
 
-from orchestrator.contracts import (
-    TaskContract, AcceptanceCriterion, VerificationType, ExecutionMode
-)
-from orchestrator.lifecycle import (
-    ExecutionAdapter, InvocationResult, InvocationOutcome,
-    LifecycleState, ConfirmationResult
-)
-from orchestrator.integration import (
-    ExecutionIntegrationCoordinator, SchedulerAdapter, IntegrationError
-)
-
 # Robust router imports: some test modules (e.g. router hook tests) put router/
 # on sys.path, which makes `router` resolve to router/router.py (a module) and
 # shadows the router package. Load the router modules directly from their files.
 import importlib.util as _importlib_util
 
+from orchestrator.contracts import ExecutionMode, TaskContract
+from orchestrator.integration import (
+    ExecutionIntegrationCoordinator,
+    IntegrationError,
+    SchedulerAdapter,
+)
+from orchestrator.lifecycle import (
+    ConfirmationResult,
+    ExecutionAdapter,
+    InvocationOutcome,
+    InvocationResult,
+    LifecycleState,
+)
+
+
 def _load_router_module(module_name: str, file_name: str):
     module_path = os.path.join(_REPO_ROOT, "router", file_name)
     spec = _importlib_util.spec_from_file_location(module_name, module_path)
+    if spec is None:
+        raise ImportError(f"Cannot create spec for {module_name}")
     module = _importlib_util.module_from_spec(spec)
     sys.modules.setdefault(module_name, module)
+    if spec.loader is None:
+        raise ImportError(f"Cannot load {module_name} (no loader)")
     spec.loader.exec_module(module)
     return module
 
@@ -224,12 +232,12 @@ class TestRealSchedulerIntegration(unittest.TestCase):
         scheduler = self._make_scheduler()
         adapter = FakeExecutionAdapter()
         sched_adapter = SchedulerAdapter(scheduler)
-        coordinator = ExecutionIntegrationCoordinator(adapter, sched_adapter)
+        ExecutionIntegrationCoordinator(adapter, sched_adapter)
         
         # The PROVISIONAL model should not be selected by the real Scheduler
         # because _filter_eligible requires evidence_state == "VERIFIED"
         # But if we force it, the integration should reject
-        contract = self._make_contract()
+        self._make_contract()
         
         # Verify the real Scheduler doesn't select the PROVISIONAL model
         decision = scheduler.schedule(

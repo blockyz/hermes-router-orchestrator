@@ -3,22 +3,23 @@
 Grants are atomic, single-purpose, and cannot be reused or exceeded.
 No Reserved API call may be sent without a valid Grant.
 """
-import sqlite3, uuid, json
-from typing import Optional
-from datetime import datetime, timezone, timedelta
+import sqlite3
+import uuid
+from datetime import UTC, datetime, timedelta
+
 try:
     from router.registry import ROUTER_DB
 except ImportError:
     # Router tests import the module top-level with router/ on sys.path,
     # where router/router.py shadows the router package.
-    from registry import ROUTER_DB
+    from registry import ROUTER_DB  # type: ignore[no-redef]  # dual-context import fallback
 
 
 def issue_grant(model_id: str, provider: str, quota_identity: str, run_id: str,
                 granted_by: str, max_calls: int, max_output_tokens: int,
                 ttl_minutes: int = 60, execution_modes: str = "ONE_SHOT,AGENTIC",
                 allowed_task_classes: str = "coding,consultation",
-                db_path: Optional[str] = None) -> dict:
+                db_path: str | None = None) -> dict:
     """Issue a new grant for a reserved model.
 
     db_path: isolated database to write to. Defaults to ROUTER_DB.
@@ -27,7 +28,7 @@ def issue_grant(model_id: str, provider: str, quota_identity: str, run_id: str,
     if db_path is None:
         db_path = ROUTER_DB
     grant_id = str(uuid.uuid4())[:12]
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     expires = now + timedelta(minutes=ttl_minutes)
 
     conn = sqlite3.connect(db_path)
@@ -55,8 +56,8 @@ def issue_grant(model_id: str, provider: str, quota_identity: str, run_id: str,
 
 
 def consume_grant(grant_id: str, run_id: str, model_id: str,
-                  execution_mode: str = "ONE_SHOT", task_class: str = None,
-                  db_path: str = None) -> dict:
+                  execution_mode: str = "ONE_SHOT", task_class: str | None = None,
+                  db_path: str | None = None) -> dict:
     """Consume one tool invocation from a grant.
 
     Atomic: uses BEGIN IMMEDIATE to lock the database, then checks status,
@@ -82,7 +83,7 @@ def consume_grant(grant_id: str, run_id: str, model_id: str,
         conn.execute("BEGIN IMMEDIATE")
         transaction_active = True
 
-        now = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        now = datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
 
         # Check grant validity (within transaction)
         grant = conn.execute(
@@ -91,8 +92,8 @@ def consume_grant(grant_id: str, run_id: str, model_id: str,
         if not grant:
             raise PermissionError("Grant not found, wrong run_id, wrong model_id, or inactive")
 
-        grant_id_db, model_id_db, provider, quota_identity, run_id_db, granted_by, \
-            max_calls, calls_used, max_output_tokens, granted_at, expires_at, status = grant[0], grant[1], grant[2], grant[3], grant[4], grant[5], grant[6], grant[7], grant[8], grant[9], grant[10], grant[11]
+        _grant_id_db, model_id_db, _provider, _quota_identity, _run_id_db, _granted_by, \
+            max_calls, calls_used, _max_output_tokens, _granted_at, expires_at, _status = grant[0], grant[1], grant[2], grant[3], grant[4], grant[5], grant[6], grant[7], grant[8], grant[9], grant[10], grant[11]
         execution_modes = grant[12] if len(grant) > 12 else None
         allowed_task_classes = grant[13] if len(grant) > 13 else None
         max_tool_invocations = grant[14] if len(grant) > 14 else max_calls
@@ -109,7 +110,7 @@ def consume_grant(grant_id: str, run_id: str, model_id: str,
         if execution_modes:
             allowed_modes = [m.strip() for m in execution_modes.split(",")]
             if execution_mode not in allowed_modes:
-                raise PermissionError("Execution mode '%s' not allowed by grant (allowed: %s)" % (execution_mode, execution_modes))
+                raise PermissionError(f"Execution mode '{execution_mode}' not allowed by grant (allowed: {execution_modes})")
 
         # Check task class
         if allowed_task_classes is not None and allowed_task_classes != "":
@@ -121,7 +122,7 @@ def consume_grant(grant_id: str, run_id: str, model_id: str,
             if task_class is None:
                 raise PermissionError("Task class required by restricted grant but not provided")
             if task_class not in allowed_classes:
-                raise PermissionError("Task class '%s' not allowed by grant (allowed: %s)" % (task_class, allowed_task_classes))
+                raise PermissionError(f"Task class '{task_class}' not allowed by grant (allowed: {allowed_task_classes})")
 
         # Check tool invocation count
         if tool_invocations_used >= max_tool_invocations:
@@ -148,12 +149,12 @@ def consume_grant(grant_id: str, run_id: str, model_id: str,
         if transaction_active and conn is not None:
             try:
                 conn.execute("ROLLBACK")
-            except Exception as ce:
+            except Exception as ce:  # noqa: BLE001 - cleanup must never fail silently
                 cleanup_exception = ce
         if conn is not None:
             try:
                 conn.close()
-            except Exception as ce:
+            except Exception as ce:  # noqa: BLE001 - cleanup must never fail silently
                 cleanup_exception = ce
 
         # Chain cleanup exception if primary exists
@@ -162,7 +163,7 @@ def consume_grant(grant_id: str, run_id: str, model_id: str,
             primary_exception.__cause__ = cleanup_exception
 
 
-def get_grant(grant_id: str, db_path: Optional[str] = None) -> Optional[dict]:
+def get_grant(grant_id: str, db_path: str | None = None) -> dict | None:
     """Read a grant's identity fields WITHOUT consuming it.
 
     Used for independent, pre-dispatch verification of the complete selected
@@ -205,12 +206,12 @@ def get_grant(grant_id: str, db_path: Optional[str] = None) -> Optional[dict]:
     }
 
 
-def get_valid_grants(run_id: str, db_path: Optional[str] = None) -> list:
+def get_valid_grants(run_id: str, db_path: str | None = None) -> list:
     """Get all valid grants for a run."""
     if db_path is None:
         db_path = ROUTER_DB
     conn = sqlite3.connect(db_path)
-    now = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    now = datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
     rows = conn.execute(
         "SELECT * FROM grants WHERE run_id=? AND status='active' AND expires_at>=?",
         (run_id, now)).fetchall()
@@ -226,7 +227,7 @@ def get_valid_grants(run_id: str, db_path: Optional[str] = None) -> list:
     return grants
 
 
-def revoke_grant(grant_id: str, db_path: Optional[str] = None) -> bool:
+def revoke_grant(grant_id: str, db_path: str | None = None) -> bool:
     """Revoke a grant."""
     if db_path is None:
         db_path = ROUTER_DB

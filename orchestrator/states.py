@@ -4,7 +4,6 @@ Deterministic state transitions with validation.
 """
 
 from enum import Enum
-from typing import Optional
 
 
 class TaskState(str, Enum):
@@ -72,12 +71,12 @@ class TaskStateMachine:
     def __init__(self, task_id: str):
         self.task_id = task_id
         self.state = TaskState.PENDING
-        self.termination_reason: Optional[TerminationReason] = None
-        self.terminated_at: Optional[str] = None
+        self.termination_reason: TerminationReason | None = None
+        self.terminated_at: str | None = None
 
     def transition(self, target: TaskState,
-                   termination_reason: Optional[TerminationReason] = None,
-                   terminated_at: Optional[str] = None) -> TaskState:
+                   termination_reason: TerminationReason | None = None,
+                   terminated_at: str | None = None) -> TaskState:
         """Transition to a new state. Raises InvalidTransitionError if illegal."""
         if target not in TASK_TRANSITIONS[self.state]:
             raise InvalidTransitionError(self.state.value, target.value)
@@ -98,12 +97,12 @@ class ParentStateMachine:
     def __init__(self, parent_request_id: str):
         self.parent_request_id = parent_request_id
         self.state = ParentState.PENDING
-        self.termination_reason: Optional[TerminationReason] = None
-        self.terminated_at: Optional[str] = None
+        self.termination_reason: TerminationReason | None = None
+        self.terminated_at: str | None = None
 
     def transition(self, target: ParentState,
-                   termination_reason: Optional[TerminationReason] = None,
-                   terminated_at: Optional[str] = None) -> ParentState:
+                   termination_reason: TerminationReason | None = None,
+                   terminated_at: str | None = None) -> ParentState:
         """Transition to a new state. Raises InvalidTransitionError if illegal."""
         if target not in PARENT_TRANSITIONS[self.state]:
             raise InvalidTransitionError(self.state.value, target.value)

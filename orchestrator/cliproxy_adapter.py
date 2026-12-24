@@ -1,0 +1,552 @@
+"""CLIProxyAPI Production Adapter.
+
+Concrete :class:`ExecutionAdapter` for the CLIProxyAPI OpenAI-compatible provider
+boundary (default ``http://127.0.0.1:8317/v1``). This adapter executes *exactly*
+the selected route (model) -- it does NOT select routes (the Scheduler is the
+sole route-selection authority). It implements the adapter contract from
+``orchestrator.lifecycle``:
+
+- ``invoke(task, reservation_id)`` returns an :class:`InvocationResult` and does
+  not raise for expected failures (it signals them via ``outcome``).
+- ``confirm_start(invocation_id)`` returns CONFIRMED / REJECTED / AMBIGUOUS and
+  does not raise.
+
+Responsibilities:
+- request construction (model, messages, tools, streaming, max tokens)
+- authentication injection (Bearer token) without ever exposing it in logs/
+  error messages/evidence
+- request timeout and cancellation
+- streaming (SSE) and non-streaming response handling
+- response parsing and usage extraction (ACTUAL / ESTIMATED / UNKNOWN)
+- HTTP/provider error classification: 429 + Retry-After, 5xx, context
+  overflow, malformed response, auth, quota, network
+- start confirmation
+
+The HTTP transport is pluggable (:class:`HttpClient`) so the adapter can be
+verified against a deterministic local mock server without touching the live
+provider. The default transport uses only the standard library (urllib).
+"""
+from __future__ import annotations
+
+import json
+import os
+import threading
+import urllib.error
+import urllib.request
+from dataclasses import dataclass
+from datetime import UTC, datetime
+from enum import Enum
+from typing import Any
+
+from .lifecycle import (
+    ConfirmationResult,
+    DefinitivePreDispatchError,
+    ExecutionAdapter,
+    InvocationOutcome,
+    InvocationResult,
+)
+from .results import FailureCategory
+
+# ---------------------------------------------------------------------------
+# Time helper
+# ---------------------------------------------------------------------------
+
+def _now_iso() -> str:
+    return datetime.now(UTC).isoformat()
+
+
+# ---------------------------------------------------------------------------
+# Error classification
+# ---------------------------------------------------------------------------
+
+class ProviderError(Exception):
+    """Base provider/transport error with a stable classification."""
+
+    error_class: str = "provider_error"
+    retryable: bool = False
+
+    def __init__(self, message: str, retry_after: float | None = None,
+                 http_status: int | None = None):
+        super().__init__(message)
+        self.message = message
+        self.retry_after = retry_after
+        self.http_status = http_status
+
+
+class RateLimitError(ProviderError):
+    error_class = "rate_limited"
+    retryable = True
+
+
+class QuotaExhaustedError(ProviderError):
+    error_class = "quota_exhausted"
+    retryable = False
+
+
+class AuthenticationError(ProviderError):
+    error_class = "authentication"
+    retryable = False
+
+
+class ContextOverflowError(ProviderError):
+    error_class = "context_overflow"
+    retryable = False
+
+
+class MalformedResponseError(ProviderError):
+    error_class = "malformed_response"
+    retryable = False
+
+
+class ProviderServerError(ProviderError):
+    error_class = "provider_server"
+    retryable = True
+
+
+class NetworkError(ProviderError):
+    """Connection-level failure (before send). The request did not go out."""
+    error_class = "network_error"
+    retryable = False
+
+
+class ProviderTimeoutError(ProviderError):
+    """Timeout: the request may or may not have been sent (ambiguous)."""
+    error_class = "timeout"
+    retryable = False
+
+
+# ---------------------------------------------------------------------------
+# Usage evidence
+# ---------------------------------------------------------------------------
+
+class UsageAccounting(str, Enum):
+    ACTUAL = "ACTUAL"
+    ESTIMATED = "ESTIMATED"
+    UNKNOWN = "UNKNOWN"
+
+
+@dataclass
+class UsageEvidence:
+    """Provider usage evidence.
+
+    ACTUAL is only set when the provider explicitly returned usage. A missing
+    usage field is UNKNOWN (never zero, never estimated by guessing).
+    """
+    accounting: str = UsageAccounting.UNKNOWN.value
+    prompt_tokens: int | None = None
+    completion_tokens: int | None = None
+    total_tokens: int | None = None
+    source: str = "none"
+    confidence: str = "unknown"
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "accounting": self.accounting,
+            "prompt_tokens": self.prompt_tokens,
+            "completion_tokens": self.completion_tokens,
+            "total_tokens": self.total_tokens,
+            "source": self.source,
+            "confidence": self.confidence,
+        }
+
+
+# ---------------------------------------------------------------------------
+# HTTP transport
+# ---------------------------------------------------------------------------
+
+@dataclass
+class HttpResponse:
+    status_code: int
+    headers: dict[str, str]
+    body: bytes
+
+    def json(self) -> Any:
+        return json.loads(self.body.decode("utf-8"))
+
+    def text(self) -> str:
+        return self.body.decode("utf-8")
+
+
+class HttpClient:
+    """Minimal HTTP POST transport. Replace for deterministic testing."""
+
+    def post(self, url: str, headers: dict[str, str], body: bytes,
+             timeout_s: float) -> HttpResponse:
+        raise NotImplementedError
+
+
+class UrllibHttpClient(HttpClient):
+    """Standard-library HTTP POST transport."""
+
+    def post(self, url: str, headers: dict[str, str], body: bytes,
+             timeout_s: float) -> HttpResponse:
+        req = urllib.request.Request(url, data=body, method="POST")
+        for key, value in headers.items():
+            req.add_header(key, value)
+        try:
+            with urllib.request.urlopen(req, timeout=timeout_s) as resp:
+                return HttpResponse(resp.status, dict(resp.headers), resp.read())
+        except urllib.error.HTTPError as e:
+            # A non-2xx response is still a complete response.
+            try:
+                body_bytes = e.read()
+            except (OSError, ValueError):
+                body_bytes = b""
+            return HttpResponse(e.code, dict(e.headers or {}), body_bytes)
+        except urllib.error.URLError as e:
+            # Connection-level failure: the request did not go out.
+            raise NetworkError(str(e.reason))
+        except TimeoutError:
+            raise ProviderTimeoutError("request timed out")
+
+
+# ---------------------------------------------------------------------------
+# Adapter
+# ---------------------------------------------------------------------------
+
+class CliProxyApiAdapter(ExecutionAdapter):
+    """Production adapter for the CLIProxyAPI OpenAI-compatible boundary.
+
+    Execute exactly the selected route. Does not select routes, does not
+    retry, and never logs credentials.
+    """
+
+    def __init__(self,
+                 base_url: str,
+                 api_key: str | None = None,
+                 model_id: str | None = None,
+                 timeout_s: float = 120.0,
+                 stream: bool = False,
+                 http_client: HttpClient | None = None,
+                 default_max_tokens: int = 4096,
+                 api_key_env: str = "HERMES_PROVIDER_CLI_PROXY_API_KEY"):
+        self.base_url = (base_url or "http://127.0.0.1:8317/v1").rstrip("/")
+        self._api_key = api_key
+        self._api_key_env = api_key_env
+        self.model_id = model_id
+        self.provider: str | None = None
+        self.timeout_s = timeout_s
+        self.stream = stream
+        self.http_client = http_client or UrllibHttpClient()
+        self.default_max_tokens = default_max_tokens
+        self._last_results: dict[str, InvocationResult] = {}
+        self._started: dict[str, bool] = {}
+        self._lock = threading.Lock()
+
+    # -- credential handling (never logged) --------------------------------
+    def _resolve_api_key(self) -> str | None:
+        if self._api_key:
+            return self._api_key
+        return os.environ.get(self._api_key_env)
+
+    def _build_headers(self) -> dict[str, str]:
+        headers = {
+            "Content-Type": "application/json",
+            "Accept": "application/json" if not self.stream else "text/event-stream",
+        }
+        api_key = self._resolve_api_key()
+        if api_key:
+            headers["Authorization"] = f"Bearer {api_key}"
+        return headers
+
+    def _resolve_model(self, task: Any) -> str:
+        # Allow a task to override the model (duck typing) for operational use.
+        model = getattr(task, "selected_model", None) or getattr(task, "model_id", None)
+        if model:
+            return model
+        if self.model_id:
+            return self.model_id
+        raise DefinitivePreDispatchError(
+            reason="No model selected for invocation (adapter has no default model)",
+            evidence={"task_id": getattr(task, "task_id", None)},
+        )
+
+    # -- route identity (for the protected dispatch boundary) --------------
+    def set_route_identity(self, selected_model: str, provider: str | None = None) -> None:
+        """Record the exact selected Route the adapter must execute.
+
+        The protected dispatch boundary calls this before invoke() so the
+        adapter executes exactly the Scheduler-selected route. ``selected_model``
+        is used as the request model ID; ``provider`` is recorded for trace.
+        """
+        self.model_id = selected_model
+        self.provider = provider
+
+    # -- request construction ---------------------------------------------
+    def _build_messages(self, task: Any) -> list[dict[str, str]]:
+        messages: list[dict[str, str]] = []
+        objective = getattr(task, "objective", "") or ""
+        if objective:
+            messages.append({"role": "user", "content": objective})
+        if not messages:
+            # A task with no objective is a pre-dispatch contract defect.
+            raise DefinitivePreDispatchError(
+                reason="Task has no objective; nothing to send",
+                evidence={"task_id": getattr(task, "task_id", None)},
+            )
+        return messages
+
+    def _build_tools(self, task: Any) -> list[dict[str, Any]]:
+        tools = getattr(task, "tools", None)
+        if not tools:
+            return []
+        return [
+            {
+                "type": "function",
+                "function": {
+                    "name": name,
+                    "description": name,
+                    "parameters": {"type": "object", "properties": {}},
+                },
+            }
+            for name in tools
+        ]
+
+    def _build_request(self, task: Any, model_id: str) -> dict[str, Any]:
+        max_tokens = self.default_max_tokens
+        constraints = getattr(task, "constraints", None)
+        if isinstance(constraints, dict):
+            max_tokens = int(constraints.get("max_output_tokens", self.default_max_tokens))
+
+        request: dict[str, Any] = {
+            "model": model_id,
+            "messages": self._build_messages(task),
+            "stream": self.stream,
+            "max_tokens": max_tokens,
+        }
+        tools = self._build_tools(task)
+        if tools:
+            request["tools"] = tools
+        return request
+
+    # -- usage extraction --------------------------------------------------
+    @staticmethod
+    def _extract_usage(usage: dict[str, Any] | None) -> UsageEvidence:
+        if not usage:
+            return UsageEvidence(accounting=UsageAccounting.UNKNOWN.value, source="none")
+        prompt = usage.get("prompt_tokens")
+        completion = usage.get("completion_tokens")
+        total = usage.get("total_tokens")
+        if any(v is None for v in (prompt, completion, total)):
+            # Incomplete usage block: treat as unknown, do not guess.
+            return UsageEvidence(accounting=UsageAccounting.UNKNOWN.value,
+                                 source="provider-usage-incomplete")
+        return UsageEvidence(
+            accounting=UsageAccounting.ACTUAL.value,
+            prompt_tokens=int(prompt) if prompt is not None else 0,
+            completion_tokens=int(completion) if completion is not None else 0,
+            total_tokens=int(total) if total is not None else 0,
+            source="provider-usage",
+            confidence="verified",
+        )
+
+    # -- response parsing --------------------------------------------------
+    @staticmethod
+    def _parse_sse(body: bytes) -> tuple[str, dict[str, Any] | None, int]:
+        """Parse an SSE body into (content, final_usage, chunk_count)."""
+        content_parts: list[str] = []
+        usage: dict[str, Any] | None = None
+        chunk_count = 0
+        for raw_line in body.decode("utf-8").splitlines():
+            line = raw_line.strip()
+            if not line.startswith("data:"):
+                continue
+            payload = line[len("data:"):].strip()
+            if payload == "[DONE]":
+                break
+            chunk_count += 1
+            try:
+                data = json.loads(payload)
+            except json.JSONDecodeError:
+                continue
+            if data.get("usage"):
+                usage = data["usage"]
+            choices = data.get("choices") or []
+            if choices:
+                delta = choices[0].get("delta") or {}
+                if delta.get("content"):
+                    content_parts.append(delta["content"])
+        return "".join(content_parts), usage, chunk_count
+
+    # -- error classification ----------------------------------------------
+    @staticmethod
+    def _parse_retry_after(headers: dict[str, str]) -> float | None:
+        value = headers.get("Retry-After") or headers.get("retry-after")
+        if not value:
+            return None
+        try:
+            return float(value)
+        except ValueError:
+            return None
+
+    def _classify_http_error(self, status_code: int, body_text: str,
+                             headers: dict[str, str]) -> ProviderError:
+        lower = body_text.lower()
+        if status_code == 429:
+            return RateLimitError(
+                "Rate limited (HTTP 429)",
+                retry_after=self._parse_retry_after(headers),
+                http_status=429,
+            )
+        if status_code == 401:
+            return AuthenticationError("Authentication failed (HTTP 401)", http_status=401)
+        if status_code in (402, 403):
+            return QuotaExhaustedError(
+                f"Quota/access denied (HTTP {status_code})", http_status=status_code)
+        if status_code == 400:
+            if "context" in lower and ("length" in lower or "overflow" in lower
+                                        or "too long" in lower or "exceed" in lower):
+                return ContextOverflowError("Context overflow (HTTP 400)", http_status=400)
+            return ProviderError(f"Bad request (HTTP 400): {body_text[:200]}", http_status=400)
+        if status_code >= 500:
+            return ProviderServerError(f"Provider server error (HTTP {status_code})",
+                                       http_status=status_code)
+        return ProviderError(f"Provider error (HTTP {status_code}): {body_text[:200]}",
+                             http_status=status_code)
+
+    # -- result construction -----------------------------------------------
+    def _result(self, task: Any, model_id: str, outcome: InvocationOutcome,
+                *,
+                failure_category: FailureCategory | None = None,
+                error_message: str | None = None,
+                usage: UsageEvidence | None = None,
+                evidence: dict[str, Any] | None = None,
+                content: str | None = None,
+                started_at: str) -> InvocationResult:
+        completed_at = _now_iso()
+        task_id = getattr(task, "task_id", "")
+        result = InvocationResult(
+            outcome=outcome,
+            task_id=task_id,
+            requested_model=model_id,
+            resolved_model=model_id,
+            provider=self.provider,
+            error_message=error_message,
+            failure_category=failure_category,
+            token_usage=usage.to_dict() if usage else None,
+            started_at=started_at,
+            completed_at=completed_at,
+            evidence=dict(evidence or {}),
+        )
+        with self._lock:
+            self._last_results[task_id] = result
+            if outcome in (InvocationOutcome.STARTED,
+                           InvocationOutcome.COMPLETED_SUCCESSFULLY):
+                self._started[task_id] = True
+        return result
+
+    # -- ExecutionAdapter interface ----------------------------------------
+    def invoke(self, task: Any, reservation_id: str) -> InvocationResult:
+        """Execute the selected route. Returns an InvocationResult.
+
+        Does not raise for expected failures (uses ``outcome``). May raise
+        :class:`DefinitivePreDispatchError` only for definitive pre-dispatch
+        contract defects.
+        """
+        model_id = self._resolve_model(task)
+        started_at = _now_iso()
+
+        # Build request (DefinitivePreDispatchError may be raised here).
+        request = self._build_request(task, model_id)
+        body = json.dumps(request).encode("utf-8")
+        headers = self._build_headers()
+        url = f"{self.base_url}/chat/completions"
+
+        try:
+            response = self.http_client.post(url, headers, body, self.timeout_s)
+        except ProviderTimeoutError as e:
+            # Ambiguous: the request may or may not have been sent.
+            return self._result(task, model_id, InvocationOutcome.UNKNOWN,
+                                failure_category=FailureCategory.PROVIDER,
+                                error_message=str(e), started_at=started_at)
+        except NetworkError as e:
+            # Definitive pre-dispatch failure: the request did not go out.
+            return self._result(task, model_id, InvocationOutcome.REJECTED_BEFORE_START,
+                                failure_category=FailureCategory.PROVIDER,
+                                error_message=str(e), started_at=started_at)
+
+        # Classify non-2xx responses.
+        if response.status_code != 200:
+            try:
+                body_text = response.text()
+            except (ValueError, UnicodeDecodeError):
+                body_text = ""
+            error = self._classify_http_error(response.status_code, body_text,
+                                              response.headers)
+            if isinstance(error, AuthenticationError):
+                outcome = InvocationOutcome.REJECTED_BEFORE_START
+                category = FailureCategory.PROVIDER
+            elif isinstance(error, QuotaExhaustedError):
+                outcome = InvocationOutcome.REJECTED_BEFORE_START
+                category = FailureCategory.QUOTA
+            elif isinstance(error, ContextOverflowError):
+                outcome = InvocationOutcome.FAILED
+                category = FailureCategory.MODEL
+            else:
+                outcome = InvocationOutcome.FAILED
+                category = FailureCategory.QUOTA if isinstance(error, RateLimitError) \
+                    else FailureCategory.PROVIDER
+            evidence = {
+                "error_class": error.error_class,
+                "http_status": response.status_code,
+                "retryable": error.retryable,
+            }
+            if error.retry_after is not None:
+                evidence["retry_after"] = error.retry_after
+            return self._result(task, model_id, outcome, failure_category=category,
+                                error_message=error.message, evidence=evidence,
+                                started_at=started_at)
+
+        # 200: parse the response.
+        try:
+            if self.stream:
+                content, usage_block, _ = self._parse_sse(response.body)
+                usage = self._extract_usage(usage_block)
+                if usage_block is None and content:
+                    # No usage in stream but content arrived; usage stays UNKNOWN.
+                    usage = self._extract_usage(None)
+            else:
+                data = response.json()
+                choices = data.get("choices") or []
+                if not choices:
+                    raise MalformedResponseError("Response has no choices")
+                content = choices[0].get("message", {}).get("content", "")
+                usage = self._extract_usage(data.get("usage"))
+        except (json.JSONDecodeError, KeyError, TypeError, IndexError,
+                MalformedResponseError) as e:
+            return self._result(task, model_id, InvocationOutcome.FAILED,
+                                failure_category=FailureCategory.PROVIDER,
+                                error_message=f"Malformed provider response: {e}",
+                                evidence={"error_class": "malformed_response"},
+                                started_at=started_at)
+
+        return self._result(task, model_id, InvocationOutcome.COMPLETED_SUCCESSFULLY,
+                            usage=usage, content=content, started_at=started_at)
+
+    def confirm_start(self, invocation_id: str) -> ConfirmationResult:
+        """Confirm the invocation started.
+
+        ``invocation_id`` is the task_id (the lifecycle passes task.task_id).
+        Returns CONFIRMED when the invocation demonstrably started, REJECTED when
+        it definitely did not, AMBIGUOUS otherwise. Never raises.
+        """
+        with self._lock:
+            if invocation_id in self._started:
+                return ConfirmationResult.CONFIRMED
+            last = self._last_results.get(invocation_id)
+        if last is None:
+            # No record of any invocation: ambiguous (cannot prove start).
+            return ConfirmationResult.AMBIGUOUS
+        if last.outcome in (InvocationOutcome.REJECTED_BEFORE_START,):
+            return ConfirmationResult.REJECTED
+        if last.outcome in (InvocationOutcome.STARTED,
+                            InvocationOutcome.COMPLETED_SUCCESSFULLY):
+            return ConfirmationResult.CONFIRMED
+        # FAILED/UNKNOWN: the request was sent but failed; treat as started for
+        # lifecycle purposes (the failure is handled in complete_execution).
+        return ConfirmationResult.CONFIRMED
+
+    # -- convenience for the operational path ------------------------------
+    def get_last_result(self, task_id: str) -> InvocationResult | None:
+        with self._lock:
+            return self._last_results.get(task_id)

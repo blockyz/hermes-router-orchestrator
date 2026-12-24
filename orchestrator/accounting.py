@@ -4,9 +4,8 @@ ACTUAL, ESTIMATED, and UNKNOWN remain distinct.
 UNKNOWN is never zero.
 """
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from enum import Enum
-from typing import Optional, List
 
 
 class AccountingStatus(str, Enum):
@@ -18,7 +17,7 @@ class AccountingStatus(str, Enum):
 
 class AccountingValidationError(Exception):
     """Raised when accounting invariants are violated."""
-    def __init__(self, errors: List[str]):
+    def __init__(self, errors: list[str]):
         self.errors = errors
         super().__init__("; ".join(errors))
 
@@ -32,7 +31,7 @@ class TokenUsage:
     - ESTIMATED: value is required (non-negative integer)
     - UNKNOWN: value must be None
     """
-    value: Optional[int] = None
+    value: int | None = None
     accounting_status: AccountingStatus = AccountingStatus.UNKNOWN
     provenance: str = "unavailable"
 
@@ -74,11 +73,13 @@ class AccountableTotal:
     def add(self, usage: TokenUsage):
         """Add a TokenUsage to this total."""
         if usage.accounting_status == AccountingStatus.ACTUAL:
-            self.actual_total += usage.value
-            self.actual_count += 1
+            if usage.value is not None:
+                self.actual_total += usage.value
+                self.actual_count += 1
         elif usage.accounting_status == AccountingStatus.ESTIMATED:
-            self.estimated_total += usage.value
-            self.estimated_count += 1
+            if usage.value is not None:
+                self.estimated_total += usage.value
+                self.estimated_count += 1
         else:  # UNKNOWN
             self.has_unknown = True
             self.unknown_count += 1

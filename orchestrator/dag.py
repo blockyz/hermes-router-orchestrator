@@ -4,18 +4,18 @@ Validates task dependency graphs and determines ready tasks.
 """
 
 from pathlib import Path
-from typing import List, Dict, Set, Tuple, Optional
-from .contracts import TaskContract, ParentRequest
+
+from .contracts import ParentRequest, TaskContract
 
 
 class DAGValidationError(Exception):
     """Raised when DAG validation fails."""
-    def __init__(self, errors: List[str]):
+    def __init__(self, errors: list[str]):
         self.errors = errors
         super().__init__("; ".join(errors))
 
 
-def validate_dag(parent_request: ParentRequest) -> List[str]:
+def validate_dag(parent_request: ParentRequest) -> list[str]:
     """Validate the task dependency graph.
 
     Returns list of errors. Empty list means valid.
@@ -53,16 +53,16 @@ def validate_dag(parent_request: ParentRequest) -> List[str]:
     return errors
 
 
-def _detect_cycle(tasks: List[TaskContract]) -> List[str]:
+def _detect_cycle(tasks: list[TaskContract]) -> list[str]:
     """Detect cycle in dependency graph. Returns complete cycle path or empty list.
 
     The cycle path has first and last node identical.
     """
     WHITE, GRAY, BLACK = 0, 1, 2
-    color: Dict[str, int] = {}
+    color: dict[str, int] = {}
     task_map = {t.task_id: t for t in tasks}
 
-    def dfs(node: str, path: List[str]) -> List[str]:
+    def dfs(node: str, path: list[str]) -> list[str]:
         color[node] = GRAY
         path.append(node)
         for dep in task_map[node].dependencies:
@@ -93,7 +93,7 @@ def _detect_cycle(tasks: List[TaskContract]) -> List[str]:
 ARTIFACT_ROOT = str(Path(__file__).resolve().parent)
 
 
-def _is_within_root(path_segments: List[str], root_segments: List[str]) -> bool:
+def _is_within_root(path_segments: list[str], root_segments: list[str]) -> bool:
     """Check if path_segments is within root_segments using path-component containment.
 
     Returns True if path_segments starts with root_segments (component by component).
@@ -106,7 +106,7 @@ def _is_within_root(path_segments: List[str], root_segments: List[str]) -> bool:
     return True
 
 
-def normalize_artifact_path(path: str) -> Optional[str]:
+def normalize_artifact_path(path: str) -> str | None:
     """Normalize an artifact path to canonical form against ARTIFACT_ROOT.
 
     Returns canonical path or None if path escapes root.
@@ -115,7 +115,7 @@ def normalize_artifact_path(path: str) -> Optional[str]:
         return None
 
     # Reject UNC paths
-    if path.startswith("\\\\") or path.startswith("//"):
+    if path.startswith(("\\\\", "//")):
         return None
 
     # Convert to forward slashes
@@ -132,7 +132,7 @@ def normalize_artifact_path(path: str) -> Optional[str]:
 
     # Split into segments and resolve '.' and '..'
     segments = normalized.split("/")
-    resolved = []
+    resolved: list[str] = []
     for seg in segments:
         if seg == "" or seg == ".":
             continue
@@ -181,14 +181,14 @@ def normalize_artifact_path(path: str) -> Optional[str]:
             return "/".join(root_segments)
 
 
-def _detect_artifact_conflicts(tasks: List[TaskContract]) -> List[str]:
+def _detect_artifact_conflicts(tasks: list[TaskContract]) -> list[str]:
     """Detect conflicting artifact ownership.
 
     Two tasks claiming the same canonical artifact path within the same
     parent request is a conflict.
     """
     conflicts = []
-    artifact_producers = {}
+    artifact_producers: dict[str, list[str]] = {}
 
     for task in tasks:
         for artifact in task.expected_artifacts:
@@ -210,11 +210,11 @@ def _detect_artifact_conflicts(tasks: List[TaskContract]) -> List[str]:
 
 
 def get_ready_tasks(parent_request: ParentRequest,
-                    completed: Set[str],
-                    failed: Set[str],
-                    running: Set[str],
-                    cancelled: Set[str] = None,
-                    parent_cancelled: bool = False) -> List[TaskContract]:
+                    completed: set[str],
+                    failed: set[str],
+                    running: set[str],
+                    cancelled: set[str] | None = None,
+                    parent_cancelled: bool = False) -> list[TaskContract]:
     """Get tasks that are ready to execute.
 
     A task is ready when:
@@ -229,7 +229,7 @@ def get_ready_tasks(parent_request: ParentRequest,
         return []
 
     ready = []
-    task_ids = set(t.task_id for t in parent_request.tasks)
+    {t.task_id for t in parent_request.tasks}
 
     for task in parent_request.tasks:
         if task.task_id in completed:
@@ -256,7 +256,7 @@ def get_ready_tasks(parent_request: ParentRequest,
     return ready
 
 
-def topological_order(parent_request: ParentRequest) -> List[str]:
+def topological_order(parent_request: ParentRequest) -> list[str]:
     """Return deterministic topological order of tasks.
 
     Uses Kahn's algorithm with priority-based ordering.
@@ -264,7 +264,7 @@ def topological_order(parent_request: ParentRequest) -> List[str]:
     tasks = parent_request.tasks
     task_map = {t.task_id: t for t in tasks}
     in_degree = {t.task_id: 0 for t in tasks}
-    dependents = {t.task_id: [] for t in tasks}
+    dependents: dict[str, list[str]] = {t.task_id: [] for t in tasks}
 
     for task in tasks:
         for dep in task.dependencies:

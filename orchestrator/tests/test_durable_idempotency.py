@@ -3,13 +3,13 @@
 Uses the real Scheduler with isolated test databases.
 """
 
-import unittest
-import sys
-import os
-import tempfile
-import sqlite3
-import threading
 import multiprocessing
+import os
+import sqlite3
+import sys
+import tempfile
+import threading
+import unittest
 
 # Resolve the repository root relative to this file so the suite is
 # reproducible from a clean checkout (no hard-coded absolute path).
@@ -22,11 +22,16 @@ if _REPO_ROOT not in sys.path:
 # shadows the router package. Load the router modules directly from their files.
 import importlib.util as _importlib_util
 
+
 def _load_router_module(module_name: str, file_name: str):
     module_path = os.path.join(_REPO_ROOT, "router", file_name)
     spec = _importlib_util.spec_from_file_location(module_name, module_path)
+    if spec is None:
+        raise ImportError(f"Cannot create spec for {module_name}")
     module = _importlib_util.module_from_spec(spec)
     sys.modules.setdefault(module_name, module)
+    if spec.loader is None:
+        raise ImportError(f"Cannot load {module_name} (no loader)")
     spec.loader.exec_module(module)
     return module
 
@@ -131,7 +136,7 @@ class TestDurableReservationIdempotency(unittest.TestCase):
         """Same key with conflicting parameters raises IdempotencyConflictError."""
         scheduler = self._make_scheduler()
         
-        result1 = scheduler.create_reservation(
+        scheduler.create_reservation(
             "pool", "run-1", "model-a", idempotency_key="run-1:task-1"
         )
         
@@ -153,7 +158,7 @@ class TestDurableReservationIdempotency(unittest.TestCase):
                     "pool", "run-1", "test-model", idempotency_key="run-1:task-1"
                 )
                 results.append(result)
-            except Exception as e:
+            except Exception as e:  # noqa: BLE001 - capture any thread exception
                 errors.append(e)
         
         threads = [threading.Thread(target=create) for _ in range(5)]
@@ -165,7 +170,7 @@ class TestDurableReservationIdempotency(unittest.TestCase):
         self.assertEqual(len(errors), 0)
         self.assertEqual(len(results), 5)
         # All should get the same reservation
-        self.assertEqual(len(set(r["reservation_id"] for r in results)), 1)
+        self.assertEqual(len({r["reservation_id"] for r in results}), 1)
         
         # Verify only one reservation in DB
         conn = sqlite3.connect(self.db_path)
@@ -317,7 +322,7 @@ class TestAdapterContractEnforcement(unittest.TestCase):
     
     def test_supported_scheduler_with_key(self):
         """Scheduler that supports idempotency_key works correctly."""
-        from orchestrator.integration import SchedulerAdapter, IntegrationError
+        from orchestrator.integration import SchedulerAdapter
         
         tmp = tempfile.mkdtemp()
         db_path = os.path.join(tmp, "test.db")
@@ -334,7 +339,7 @@ class TestAdapterContractEnforcement(unittest.TestCase):
     
     def test_unsupported_scheduler_with_key_fails(self):
         """Scheduler that doesn't support idempotency_key fails explicitly."""
-        from orchestrator.integration import SchedulerAdapter, IntegrationError
+        from orchestrator.integration import IntegrationError, SchedulerAdapter
         
         class NoIdempotencyScheduler:
             def create_reservation(self, quota_identity, run_id, model_id):
@@ -349,7 +354,7 @@ class TestAdapterContractEnforcement(unittest.TestCase):
     
     def test_unsupported_scheduler_without_key_works(self):
         """Scheduler that doesn't support idempotency_key works without key."""
-        from orchestrator.integration import SchedulerAdapter, IntegrationError
+        from orchestrator.integration import SchedulerAdapter
         
         class NoIdempotencyScheduler:
             def create_reservation(self, quota_identity, run_id, model_id):
@@ -362,7 +367,7 @@ class TestAdapterContractEnforcement(unittest.TestCase):
     
     def test_internal_typeerror_propagates(self):
         """Internal Scheduler TypeError must propagate, not be masked."""
-        from orchestrator.integration import SchedulerAdapter, IntegrationError
+        from orchestrator.integration import SchedulerAdapter
         
         class TypeErrorScheduler:
             def create_reservation(self, quota_identity, run_id, model_id, idempotency_key=None):
@@ -379,7 +384,7 @@ class TestAdapterContractEnforcement(unittest.TestCase):
     
     def test_internal_typeerror_no_key_propagates(self):
         """Internal Scheduler TypeError without key must propagate."""
-        from orchestrator.integration import SchedulerAdapter, IntegrationError
+        from orchestrator.integration import SchedulerAdapter
         
         class TypeErrorScheduler:
             def create_reservation(self, quota_identity, run_id, model_id, idempotency_key=None):
@@ -399,8 +404,8 @@ class TestAdapterContractEnforcement(unittest.TestCase):
 def _mp_create_reservation(db_path: str, quota_identity: str, run_id: str, 
                             model_id: str, idempotency_key: str, result_queue):
     """Worker function for multiprocessing test."""
-    import sys
     import os as _os
+    import sys
     _root = _os.path.dirname(_os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))))
     if _root not in sys.path:
         sys.path.insert(0, _root)
@@ -414,9 +419,13 @@ def _mp_create_reservation(db_path: str, quota_identity: str, run_id: str,
         import importlib.util
         _spec = importlib.util.spec_from_file_location(
             "scheduler", _os.path.join(_root, "router", "scheduler.py"))
+        if _spec is None:
+            raise ImportError("Cannot create spec for scheduler")
         _scheduler_mod = importlib.util.module_from_spec(_spec)
+        if _spec.loader is None:
+            raise ImportError("Cannot load scheduler (no loader)")
         _spec.loader.exec_module(_scheduler_mod)
-        Scheduler = _scheduler_mod.Scheduler
+        Scheduler = _scheduler_mod.Scheduler  # type: ignore[misc]  # dual-context import fallback
     
     scheduler = Scheduler(db_path=db_path)
     try:
@@ -424,7 +433,7 @@ def _mp_create_reservation(db_path: str, quota_identity: str, run_id: str,
             quota_identity, run_id, model_id, idempotency_key=idempotency_key
         )
         result_queue.put(("success", result))
-    except Exception as e:
+    except Exception as e:  # noqa: BLE001 - capture worker exception
         result_queue.put(("error", str(e)))
 
 
@@ -462,13 +471,13 @@ class TestMultiprocessingConcurrency(unittest.TestCase):
         
         # Count successes and errors
         successes = [r for status, r in results if status == "success"]
-        errors = [r for status, r in results if status == "error"]
+        [r for status, r in results if status == "error"]
         
         # At least one should succeed, rest may get idempotent results
         self.assertGreater(len(successes), 0)
         
         # All successful callers should get the same reservation ID
-        reservation_ids = set(r["reservation_id"] for r in successes)
+        reservation_ids = {r["reservation_id"] for r in successes}
         self.assertEqual(len(reservation_ids), 1)
         
         # Verify exactly one reservation in DB

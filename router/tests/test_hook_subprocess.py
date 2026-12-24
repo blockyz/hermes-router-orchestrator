@@ -4,21 +4,16 @@
 Tests actual Hook entry point execution via subprocess.
 Uses real pre_tool_call_enforce.py with isolated test databases.
 """
-import os
-import sys
 import json
+import os
 import sqlite3
 import subprocess
-import tempfile
-import pytest
-from datetime import datetime, timezone, timedelta
+import sys
+from datetime import UTC, datetime, timedelta
 
 sys.path.insert(0, 'X:/hermes-router-orchestrator')
 sys.path.insert(0, 'X:/hermes-router-orchestrator/router')
 
-import grants
-import registry
-from scheduler import TaskContract as SchedulerTaskContract
 
 HOOK_SCRIPT = 'X:/hermes-router-orchestrator/router/hooks/pre_tool_call_enforce.py'
 
@@ -76,7 +71,8 @@ def invoke_hook(db_path, hook_data):
         capture_output=True,
         text=True,
         timeout=30,
-        env=env
+        env=env,
+        check=False
     )
     
     return {
@@ -110,8 +106,8 @@ class TestHookSubprocessValidInput:
         
         # Create RESERVED model and grant
         conn = sqlite3.connect(db_path)
-        now = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-        future = (datetime.now(timezone.utc) + timedelta(hours=1)).strftime("%Y-%m-%dT%H:%M:%SZ")
+        now = datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+        future = (datetime.now(UTC) + timedelta(hours=1)).strftime("%Y-%m-%dT%H:%M:%SZ")
         
         conn.execute("INSERT INTO catalog VALUES ('model-reserved', 'provider-A', 'cred-A', 'alias-A', 'upstream-A', 'AVAILABLE', 1, 0, NULL)")
         conn.execute("INSERT INTO access_policy VALUES ('model-reserved', 'RESERVED', 'cred-A')")
@@ -155,8 +151,8 @@ class TestHookSubprocessValidInput:
         
         # Create RESERVED model and grant (allows only 'coding')
         conn = sqlite3.connect(db_path)
-        now = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-        future = (datetime.now(timezone.utc) + timedelta(hours=1)).strftime("%Y-%m-%dT%H:%M:%SZ")
+        now = datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+        future = (datetime.now(UTC) + timedelta(hours=1)).strftime("%Y-%m-%dT%H:%M:%SZ")
         
         conn.execute("INSERT INTO catalog VALUES ('model-reserved', 'provider-A', 'cred-A', 'alias-A', 'upstream-A', 'AVAILABLE', 1, 0, NULL)")
         conn.execute("INSERT INTO access_policy VALUES ('model-reserved', 'RESERVED', 'cred-A')")
@@ -231,7 +227,8 @@ class TestHookSubprocessMalformedInput:
             capture_output=True,
             text=True,
             timeout=30,
-            env=env
+            env=env,
+            check=False
         )
         
         # Hook should handle malformed JSON gracefully with block response
@@ -258,8 +255,8 @@ class TestHookSubprocessExpiredExhaustedGrant:
         
         # Create expired grant
         conn = sqlite3.connect(db_path)
-        past = (datetime.now(timezone.utc) - timedelta(minutes=1)).strftime("%Y-%m-%dT%H:%M:%SZ")
-        now = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        past = (datetime.now(UTC) - timedelta(minutes=1)).strftime("%Y-%m-%dT%H:%M:%SZ")
+        now = datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
         
         conn.execute("INSERT INTO catalog VALUES ('model-A', 'provider-A', 'cred-A', 'alias-A', 'upstream-A', 'AVAILABLE', 1, 0, NULL)")
         conn.execute("INSERT INTO access_policy VALUES ('model-A', 'RESERVED', 'cred-A')")
@@ -300,8 +297,8 @@ class TestHookSubprocessExpiredExhaustedGrant:
         
         # Create exhausted grant (max_calls=1, calls_used=1)
         conn = sqlite3.connect(db_path)
-        now = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-        future = (datetime.now(timezone.utc) + timedelta(hours=1)).strftime("%Y-%m-%dT%H:%M:%SZ")
+        now = datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+        future = (datetime.now(UTC) + timedelta(hours=1)).strftime("%Y-%m-%dT%H:%M:%SZ")
         
         conn.execute("INSERT INTO catalog VALUES ('model-A', 'provider-A', 'cred-A', 'alias-A', 'upstream-A', 'AVAILABLE', 1, 0, NULL)")
         conn.execute("INSERT INTO access_policy VALUES ('model-A', 'RESERVED', 'cred-A')")
@@ -346,8 +343,8 @@ class TestAskModelOnceHookSubprocess:
         
         # Create model and grant
         conn = sqlite3.connect(db_path)
-        now = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-        future = (datetime.now(timezone.utc) + timedelta(hours=1)).strftime("%Y-%m-%dT%H:%M:%SZ")
+        now = datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+        future = (datetime.now(UTC) + timedelta(hours=1)).strftime("%Y-%m-%dT%H:%M:%SZ")
         
         conn.execute("INSERT INTO catalog VALUES ('model-A', 'provider-A', 'cred-A', 'alias-A', 'upstream-A', 'AVAILABLE', 1, 0, NULL)")
         conn.execute("INSERT INTO access_policy VALUES ('model-A', 'RESERVED', 'cred-A')")
@@ -389,8 +386,8 @@ class TestAskModelOnceHookSubprocess:
         
         # Create model and grant (allows only 'coding')
         conn = sqlite3.connect(db_path)
-        now = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-        future = (datetime.now(timezone.utc) + timedelta(hours=1)).strftime("%Y-%m-%dT%H:%M:%SZ")
+        now = datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+        future = (datetime.now(UTC) + timedelta(hours=1)).strftime("%Y-%m-%dT%H:%M:%SZ")
         
         conn.execute("INSERT INTO catalog VALUES ('model-A', 'provider-A', 'cred-A', 'alias-A', 'upstream-A', 'AVAILABLE', 1, 0, NULL)")
         conn.execute("INSERT INTO access_policy VALUES ('model-A', 'RESERVED', 'cred-A')")

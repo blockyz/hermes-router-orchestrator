@@ -2,20 +2,17 @@
 
 Tests actual Hook enforcement paths with fake dispatch adapter.
 """
-import os
-import sys
 import sqlite3
+import sys
+from datetime import UTC, datetime, timedelta
+
 import pytest
-import threading
-from datetime import datetime, timezone, timedelta
-from tempfile import mktemp
-from unittest.mock import MagicMock
 
 sys.path.insert(0, "X:/hermes-router-orchestrator/router")
 
 import grants
 import registry
-from hooks.pre_tool_call_enforce import _handle_delegate_task, _handle_ask_model_once
+from hooks.pre_tool_call_enforce import _handle_ask_model_once, _handle_delegate_task
 
 
 @pytest.fixture
@@ -99,8 +96,8 @@ class TestDelegateTaskHook:
         """Expired grant should block dispatch."""
         # Create expired grant
         conn = sqlite3.connect(isolated_db)
-        past = (datetime.now(timezone.utc) - timedelta(minutes=1)).strftime("%Y-%m-%dT%H:%M:%SZ")
-        now = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        past = (datetime.now(UTC) - timedelta(minutes=1)).strftime("%Y-%m-%dT%H:%M:%SZ")
+        now = datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
         conn.execute("""INSERT INTO grants VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
             ("grant-1", "model-A", "provider-A", "cred-A", "run-1", "user",
              10, 0, 1000, now, past, "active", "ONE_SHOT", "coding", 10, 0))
@@ -127,8 +124,8 @@ class TestDelegateTaskHook:
         """Exhausted grant should block dispatch."""
         # Create exhausted grant
         conn = sqlite3.connect(isolated_db)
-        now = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-        future = (datetime.now(timezone.utc) + timedelta(hours=1)).strftime("%Y-%m-%dT%H:%M:%SZ")
+        now = datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+        future = (datetime.now(UTC) + timedelta(hours=1)).strftime("%Y-%m-%dT%H:%M:%SZ")
         conn.execute("""INSERT INTO grants VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
             ("grant-1", "model-A", "provider-A", "cred-A", "run-1", "user",
              1, 1, 1000, now, future, "active", "ONE_SHOT", "coding", 1, 1))
@@ -154,8 +151,8 @@ class TestDelegateTaskHook:
         """Valid grant should allow dispatch and consume invocation."""
         # Create catalog entry and valid grant
         conn = sqlite3.connect(isolated_db)
-        now = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-        future = (datetime.now(timezone.utc) + timedelta(hours=1)).strftime("%Y-%m-%dT%H:%M:%SZ")
+        now = datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+        future = (datetime.now(UTC) + timedelta(hours=1)).strftime("%Y-%m-%dT%H:%M:%SZ")
         conn.execute("INSERT INTO catalog VALUES ('model-A', 'provider-A', 'cred-A', 'alias-A', 'upstream-A', 'AVAILABLE', 1, 0, NULL)")
         conn.execute("INSERT INTO access_policy VALUES ('model-A', 'RESERVED', 'cred-A')")
         conn.execute("""INSERT INTO capability_evidence VALUES (?,?,?,?,?,?,?,?,?,?)""",
@@ -166,7 +163,7 @@ class TestDelegateTaskHook:
         conn.commit()
         conn.close()
         
-        adapter = FakeDispatchAdapter()
+        FakeDispatchAdapter()
         session_id = "run-1"
         
         tool_input = {
@@ -212,8 +209,8 @@ class TestAskModelOnceHook:
         """Valid grant should allow ask_model_once."""
         # Create catalog entry and valid grant
         conn = sqlite3.connect(isolated_db)
-        now = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-        future = (datetime.now(timezone.utc) + timedelta(hours=1)).strftime("%Y-%m-%dT%H:%M:%SZ")
+        now = datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+        future = (datetime.now(UTC) + timedelta(hours=1)).strftime("%Y-%m-%dT%H:%M:%SZ")
         conn.execute("INSERT INTO catalog VALUES ('model-A', 'provider-A', 'cred-A', 'alias-A', 'upstream-A', 'AVAILABLE', 1, 0, NULL)")
         conn.execute("INSERT INTO access_policy VALUES ('model-A', 'RESERVED', 'cred-A')")
         conn.execute("""INSERT INTO capability_evidence VALUES (?,?,?,?,?,?,?,?,?,?)""",

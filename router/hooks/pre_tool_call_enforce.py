@@ -6,11 +6,15 @@ Exit code 2 blocks (Claude-Code/Cursor compat).
 
 fail_closed: if this script fails, the tool call is blocked.
 """
-from pathlib import Path
 import sys
+from pathlib import Path
+
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-import sys, json, os, sqlite3
-from datetime import datetime, timezone
+import json
+import os
+import sqlite3
+import sys
+from datetime import UTC, datetime
 
 ROUTER_DB = os.environ.get('HERMES_ROUTER_DB', str(Path(__file__).resolve().parent.parent.parent / 'data' / 'runtime' / 'router.db'))
 HERMES_CONFIG = os.environ.get('HERMES_CONFIG')
@@ -27,7 +31,6 @@ def _load_model_map_keys():
     """
     try:
         with open(HERMES_CONFIG, "r", encoding="utf-8") as f:
-            import re
             # Minimal YAML parse: find delegation.backends.model_map.options
             in_model_map = False
             in_options = False
@@ -57,7 +60,7 @@ def _load_model_map_keys():
                         in_model_map = False
                         in_options = False
         return {k: v for k, v in mapping.items() if v}
-    except Exception:
+    except Exception:  # noqa: BLE001 - fail-soft: parse errors return empty mapping
         return {}
 
 def main():
@@ -73,7 +76,7 @@ def main():
 
         # Check SQLite availability
         if not os.path.exists(ROUTER_DB):
-            _block("ROUTER_DB not found at %s" % ROUTER_DB)
+            _block(f"ROUTER_DB not found at {ROUTER_DB}")
 
         conn = sqlite3.connect(ROUTER_DB)
 
@@ -85,8 +88,8 @@ def main():
         conn.close()
     except PermissionError as e:
         _block(str(e))
-    except Exception as e:
-        _block("Hook error: %s" % str(e)[:200])
+    except Exception as e:  # noqa: BLE001 - fail-closed: block on any hook error
+        _block(f"Hook error: {str(e)[:200]}")
 
 
 def _block(message):
@@ -101,13 +104,13 @@ def _validate_policy(policy, model_route):
     NULL, empty, whitespace-only, unknown, and invalid values fail closed.
     """
     if policy is None:
-        _block("Model route '%s' has NULL access policy" % model_route)
+        _block(f"Model route '{model_route}' has NULL access policy")
     if policy == "":
-        _block("Model route '%s' has empty access policy" % model_route)
+        _block(f"Model route '{model_route}' has empty access policy")
     if policy.strip() == "":
-        _block("Model route '%s' has whitespace-only access policy" % model_route)
+        _block(f"Model route '{model_route}' has whitespace-only access policy")
     if policy not in ("NORMAL", "RESERVED", "DISABLED", "QUARANTINED"):
-        _block("Model route '%s' has invalid access policy '%s'" % (model_route, policy))
+        _block(f"Model route '{model_route}' has invalid access policy '{policy}'")
 
 def _handle_delegate_task(tool_input, conn, session_id):
     """Enforce policy on delegate_task calls."""
@@ -116,7 +119,7 @@ def _handle_delegate_task(tool_input, conn, session_id):
     model_map_keys = _load_model_map_keys()
     for task in tasks:
         option = task.get("option", "")
-        goal = task.get("goal", "")
+        task.get("goal", "")
 
         # If no specific model option, allow (uses default)
         if not option:
@@ -133,29 +136,29 @@ def _handle_delegate_task(tool_input, conn, session_id):
                WHERE c.model_id=? OR c.alias=?""",
             (resolved_model, resolved_model)).fetchone()
         if not row:
-            _block("Route '%s' (resolved: '%s') not found in registry" % (option, resolved_model))
+            _block(f"Route '{option}' (resolved: '{resolved_model}') not found in registry")
 
         policy, model_id, availability, retired = row
         if retired:
-            _block("Model '%s' is retired" % option)
+            _block(f"Model '{option}' is retired")
         if availability == "QUOTA_EXHAUSTED":
-            _block("Model '%s' quota exhausted" % option)
+            _block(f"Model '{option}' quota exhausted")
         
         # Strict policy validation before any authorization or dispatch
         _validate_policy(policy, option)
         
         if policy == "DISABLED":
-            _block("Model '%s' is disabled" % option)
+            _block(f"Model '{option}' is disabled")
         if policy == "QUARANTINED":
-            _block("Model '%s' is quarantined" % option)
+            _block(f"Model '{option}' is quarantined")
         if policy == "RESERVED":
             # Check for valid grant AND consume it atomically
-            now = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+            now = datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
             grant = conn.execute(
                 "SELECT grant_id FROM grants WHERE model_id=? AND status='active' AND expires_at>=? AND calls_used<max_calls",
                 (model_id, now)).fetchone()
             if not grant:
-                _block("Reserved model '%s' requires a valid grant" % option)
+                _block(f"Reserved model '{option}' requires a valid grant")
             
             # Extract task_class from the task (validated by consume_grant against grant's allowed_task_classes)
             task_class = task.get("task_class")
@@ -185,29 +188,29 @@ def _handle_ask_model_once(tool_input, conn, session_id):
            WHERE c.model_id=? OR c.alias=?""",
         (resolved_model, resolved_model)).fetchone()
     if not row:
-        _block("Model route '%s' (resolved: '%s') not found in registry" % (model_route, resolved_model))
+        _block(f"Model route '{model_route}' (resolved: '{resolved_model}') not found in registry")
 
     policy, model_id, availability, retired = row
     if retired:
-        _block("Model '%s' is retired" % model_route)
+        _block(f"Model '{model_route}' is retired")
     if availability == "QUOTA_EXHAUSTED":
-        _block("Model '%s' quota exhausted" % model_route)
+        _block(f"Model '{model_route}' quota exhausted")
     
     # Strict policy validation before any authorization or dispatch
     _validate_policy(policy, model_route)
     
     if policy == "DISABLED":
-        _block("Model '%s' is disabled" % model_route)
+        _block(f"Model '{model_route}' is disabled")
     if policy == "QUARANTINED":
-        _block("Model '%s' is quarantined" % model_route)
+        _block(f"Model '{model_route}' is quarantined")
     if policy == "RESERVED":
         # Check for valid grant AND consume it atomically
-        now = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        now = datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
         grant = conn.execute(
             "SELECT grant_id FROM grants WHERE model_id=? AND status='active' AND expires_at>=? AND calls_used<max_calls",
             (model_id, now)).fetchone()
         if not grant:
-            _block("Reserved model '%s' requires a valid grant" % model_route)
+            _block(f"Reserved model '{model_route}' requires a valid grant")
         
         # Extract task_class from tool_input (validated by consume_grant against grant's allowed_task_classes)
         task_class = tool_input.get("task_class")
@@ -220,14 +223,14 @@ def _handle_ask_model_once(tool_input, conn, session_id):
 
 def _shadow_observe(tool_name, tool_input, session_id):
     """Shadow Observer: evaluate the actual routing decision without changing it."""
-    import json, os, time
-    from datetime import datetime, timezone
+    import os
+    import time
     
     shadow_log_path = os.environ.get('HERMES_SHADOW_LOG', str(Path(__file__).resolve().parent.parent.parent / 'data' / 'runtime' / 'shadow_log.json'))
     
     try:
         # Build Task Contract from actual tool input
-        task_id = "shadow-%s" % int(time.time() * 1000)
+        task_id = f"shadow-{int(time.time() * 1000)}"
         run_id = session_id or "unknown"
         
         if tool_name == "delegate_task":
@@ -244,15 +247,17 @@ def _shadow_observe(tool_name, tool_input, session_id):
             task = tool_input.get("task", "")
             if model_route:
                 _run_shadow(task_id, run_id, model_route, task, "", "ONE_SHOT", shadow_log_path)
-    except Exception as e:
+    except Exception:  # noqa: BLE001,S110 - shadow failure must NOT block actual execution
         # Shadow failure must NOT block the actual execution
         pass
 
 
 def _run_shadow(task_id, run_id, option, goal, context, exec_mode, shadow_log_path):
     """Run the Scheduler in Shadow mode and record the decision."""
-    import json, os, time, sqlite3
-    from datetime import datetime, timezone
+    import json
+    import os
+    import time
+    from datetime import datetime
     
     start = time.time()
     
@@ -289,7 +294,7 @@ def _run_shadow(task_id, run_id, option, goal, context, exec_mode, shadow_log_pa
         
         shadow_record = {
             "shadow_decision_id": task_id,
-            "timestamp": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+            "timestamp": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
             "run_id": run_id,
             "task_id": task_id,
             "task_class": task_class,
@@ -321,7 +326,7 @@ def _run_shadow(task_id, run_id, option, goal, context, exec_mode, shadow_log_pa
             try:
                 with open(shadow_log_path, "r") as f:
                     log_entries = json.load(f)
-            except Exception:
+            except Exception:  # noqa: BLE001 - fail-soft: corrupt log returns empty list
                 log_entries = []
         
         log_entries.append(shadow_record)
@@ -332,8 +337,8 @@ def _run_shadow(task_id, run_id, option, goal, context, exec_mode, shadow_log_pa
         
         with open(shadow_log_path, "w") as f:
             json.dump(log_entries, f, indent=2)
-            
-    except Exception as e:
+    
+    except Exception as e:  # noqa: BLE001 - record failure for any exception
         # Record failure
         try:
             log_entries = []
@@ -342,7 +347,7 @@ def _run_shadow(task_id, run_id, option, goal, context, exec_mode, shadow_log_pa
                     log_entries = json.load(f)
             log_entries.append({
                 "shadow_decision_id": task_id,
-                "timestamp": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+                "timestamp": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
                 "run_id": run_id,
                 "task_id": task_id,
                 "requested_route": option,
@@ -358,7 +363,7 @@ def _run_shadow(task_id, run_id, option, goal, context, exec_mode, shadow_log_pa
                 log_entries = log_entries[-100:]
             with open(shadow_log_path, "w") as f:
                 json.dump(log_entries, f, indent=2)
-        except Exception:
+        except Exception:  # noqa: BLE001,S110 - fail-soft: log write must not crash hook
             pass
 
 

@@ -3,11 +3,11 @@
 Verifies trace recording, failure classification, and accounting provenance.
 """
 
-import unittest
-import sys
-import os
-import tempfile
 import json
+import os
+import sys
+import tempfile
+import unittest
 
 sys.path.insert(0, "X:/hermes-router-orchestrator")
 
@@ -22,7 +22,7 @@ class FakeExecutionAdapter:
         self.invocations = []
     
     def invoke(self, task, reservation_id):
-        from orchestrator.lifecycle import InvocationResult, InvocationOutcome
+        from orchestrator.lifecycle import InvocationOutcome, InvocationResult
         self.invocations.append((task.task_id, reservation_id))
         
         if self.outcome == "REJECTED_BEFORE_START":
@@ -125,7 +125,7 @@ class FakeReservationAPI:
 
 
 def make_contract(task_id="t1"):
-    from orchestrator.contracts import TaskContract, ExecutionMode
+    from orchestrator.contracts import ExecutionMode, TaskContract
     return TaskContract(
         task_id=task_id,
         parent_request_id="p1",
@@ -173,7 +173,7 @@ class TestExecutionTrace(unittest.TestCase):
         coordinator.start_execution(task)
         
         # Complete with success
-        from orchestrator.lifecycle import InvocationResult, InvocationOutcome
+        from orchestrator.lifecycle import InvocationOutcome, InvocationResult
         coordinator.complete_execution(task, InvocationResult(
             outcome=InvocationOutcome.COMPLETED_SUCCESSFULLY,
             task_id=task.task_id,
@@ -212,7 +212,7 @@ class TestExecutionTrace(unittest.TestCase):
         coordinator.start_execution(task)
         
         # Complete with failure
-        from orchestrator.lifecycle import InvocationResult, InvocationOutcome
+        from orchestrator.lifecycle import InvocationOutcome, InvocationResult
         coordinator.complete_execution(task, InvocationResult(
             outcome=InvocationOutcome.FAILED,
             task_id=task.task_id,
@@ -265,7 +265,7 @@ class TestExecutionTrace(unittest.TestCase):
         coordinator.start_execution(task)
         
         # Complete with unknown
-        from orchestrator.lifecycle import InvocationResult, InvocationOutcome
+        from orchestrator.lifecycle import InvocationOutcome, InvocationResult
         coordinator.complete_execution(task, InvocationResult(
             outcome=InvocationOutcome.UNKNOWN,
             task_id=task.task_id,
@@ -299,7 +299,7 @@ class TestExecutionTrace(unittest.TestCase):
         
         try:
             coordinator.request_reservation(task, "pool", "test-model", "run-1")
-        except Exception:
+        except Exception:  # noqa: BLE001,S110 - reservation failure is expected/ignored here
             pass
         
         traces = trace_store.get_traces(run_id="run-1", task_id="t1")
@@ -314,8 +314,13 @@ class TestExecutionTrace(unittest.TestCase):
     
     def test_acceptance_rejection_is_recorded(self):
         """Acceptance rejection is recorded."""
-        from orchestrator.contracts import AcceptanceCriterion, VerificationType, CriterionResult, VerificationOutcome
-        from orchestrator.lifecycle import InvocationResult, InvocationOutcome
+        from orchestrator.contracts import (
+            AcceptanceCriterion,
+            CriterionResult,
+            VerificationOutcome,
+            VerificationType,
+        )
+        from orchestrator.lifecycle import InvocationOutcome, InvocationResult
         
         adapter = FakeExecutionAdapter(outcome="COMPLETED_SUCCESSFULLY")
         reservation_api = FakeReservationAPI()
@@ -368,7 +373,7 @@ class TestExecutionTrace(unittest.TestCase):
         coordinator.request_reservation(task, "pool", "test-model", "run-1")
         coordinator.start_execution(task)
         
-        from orchestrator.lifecycle import InvocationResult, InvocationOutcome
+        from orchestrator.lifecycle import InvocationOutcome, InvocationResult
         coordinator.complete_execution(task, InvocationResult(
             outcome=InvocationOutcome.COMPLETED_SUCCESSFULLY,
             task_id=task.task_id,
@@ -384,7 +389,7 @@ class TestExecutionTrace(unittest.TestCase):
     
     def test_duplicate_trace_handling_is_deterministic(self):
         """Duplicate trace handling is deterministic."""
-        from orchestrator.trace import ExecutionTraceStore, ExecutionTrace
+        from orchestrator.trace import ExecutionTrace, ExecutionTraceStore
         
         store = ExecutionTraceStore()
         
@@ -409,7 +414,7 @@ class TestExecutionTrace(unittest.TestCase):
         coordinator.start_execution(task)
         
         # First invocation
-        from orchestrator.lifecycle import InvocationResult, InvocationOutcome
+        from orchestrator.lifecycle import InvocationOutcome, InvocationResult
         coordinator.complete_execution(task, InvocationResult(
             outcome=InvocationOutcome.COMPLETED_SUCCESSFULLY,
             task_id=task.task_id,
@@ -451,7 +456,7 @@ class TestExecutionTrace(unittest.TestCase):
         coordinator._record_trace(task.task_id, outcome="EXECUTION_IN_PROGRESS")
         
         # Complete the execution
-        from orchestrator.lifecycle import InvocationResult, InvocationOutcome
+        from orchestrator.lifecycle import InvocationOutcome, InvocationResult
         coordinator.complete_execution(task, InvocationResult(
             outcome=InvocationOutcome.COMPLETED_SUCCESSFULLY,
             task_id=task.task_id,
@@ -474,7 +479,7 @@ class TestExecutionTrace(unittest.TestCase):
         coordinator.request_reservation(task, "pool", "test-model", "run-1")
         coordinator.start_execution(task)
         
-        from orchestrator.lifecycle import InvocationResult, InvocationOutcome
+        from orchestrator.lifecycle import InvocationOutcome, InvocationResult
         coordinator.complete_execution(task, InvocationResult(
             outcome=InvocationOutcome.COMPLETED_SUCCESSFULLY,
             task_id=task.task_id,
@@ -519,7 +524,7 @@ class TestExecutionTrace(unittest.TestCase):
         
         try:
             coordinator.request_reservation(task, "pool", "test-model", "run-1")
-        except Exception:
+        except Exception:  # noqa: BLE001,S110 - reservation failure is expected/ignored here
             pass
         
         traces = trace_store.get_traces(run_id="run-1", task_id="t1")
@@ -559,9 +564,9 @@ class TestExecutionTrace(unittest.TestCase):
     
     def test_capacity_code_is_unknown(self):
         """Generic CAPACITY code is classified as UNKNOWN, not QUOTA."""
-        from orchestrator.trace import ExecutionTraceStore, ExecutionTrace
+        from orchestrator.trace import ExecutionTraceStore
         
-        store = ExecutionTraceStore()
+        ExecutionTraceStore()
         coordinator, _ = self._make_coordinator(FakeExecutionAdapter(), FakeReservationAPI())
         
         # CAPACITY alone should be UNKNOWN
@@ -612,7 +617,7 @@ class TestExecutionTrace(unittest.TestCase):
         
         try:
             coordinator.request_reservation(task, "pool", "test-model", "run-1")
-        except Exception:
+        except Exception:  # noqa: BLE001,S110 - reservation failure is expected/ignored here
             pass
         
         traces = trace_store.get_traces(run_id="run-1", task_id="t1")
@@ -644,7 +649,7 @@ class TestExecutionTrace(unittest.TestCase):
         
         try:
             coordinator.request_reservation(task, "pool", "test-model", "run-1")
-        except Exception:
+        except Exception:  # noqa: BLE001,S110 - reservation failure is expected/ignored here
             pass
         
         traces = trace_store.get_traces(run_id="run-1", task_id="t1")
@@ -657,7 +662,7 @@ class TestExecutionTrace(unittest.TestCase):
     
     def test_retry_events_unknown_semantics(self):
         """Unknown retry/fallback counts remain unknown (None)."""
-        from orchestrator.trace import ExecutionTraceStore, ExecutionTrace
+        from orchestrator.trace import ExecutionTrace, ExecutionTraceStore
         
         store = ExecutionTraceStore()
         
@@ -690,7 +695,7 @@ class TestExecutionTrace(unittest.TestCase):
     
     def test_failure_classification_provenance(self):
         """Failure classification provenance is tracked."""
-        from orchestrator.trace import ExecutionTraceStore, ExecutionTrace
+        from orchestrator.trace import ExecutionTrace, ExecutionTraceStore
         
         store = ExecutionTraceStore()
         
@@ -761,7 +766,7 @@ class TestInvocationIdentityLifecycle(unittest.TestCase):
     def test_acceptance_success_preserves_invocation_id(self):
         """Successful completion followed by acceptance success: all traces have same invocation_id."""
         from orchestrator.contracts import CriterionResult, VerificationOutcome
-        from orchestrator.lifecycle import InvocationResult, InvocationOutcome
+        from orchestrator.lifecycle import InvocationOutcome, InvocationResult
         
         adapter = FakeExecutionAdapter(outcome="COMPLETED_SUCCESSFULLY")
         reservation_api = FakeReservationAPI()
@@ -796,8 +801,13 @@ class TestInvocationIdentityLifecycle(unittest.TestCase):
     
     def test_acceptance_rejection_preserves_invocation_id(self):
         """Successful completion followed by acceptance rejection: rejection trace has same invocation_id."""
-        from orchestrator.contracts import AcceptanceCriterion, VerificationType, CriterionResult, VerificationOutcome
-        from orchestrator.lifecycle import InvocationResult, InvocationOutcome
+        from orchestrator.contracts import (
+            AcceptanceCriterion,
+            CriterionResult,
+            VerificationOutcome,
+            VerificationType,
+        )
+        from orchestrator.lifecycle import InvocationOutcome, InvocationResult
         
         adapter = FakeExecutionAdapter(outcome="COMPLETED_SUCCESSFULLY")
         reservation_api = FakeReservationAPI()
@@ -858,7 +868,6 @@ class TestInvocationIdentityLifecycle(unittest.TestCase):
         # First invocation should have been rejected
         traces1 = trace_store.get_traces(run_id="run-1", task_id="t1")
         self.assertEqual(len([t for t in traces1 if t.outcome == "REJECTED_BEFORE_START"]), 1)
-        first_invocation_id = traces1[0].invocation_id
         
         # Reset state for retry (simulate scheduler creating new reservation)
         from orchestrator.lifecycle import LifecycleState
@@ -1014,7 +1023,7 @@ class TestInvocationIdentityLifecycle(unittest.TestCase):
         coordinator.start_execution(task)
         
         # Complete with unknown
-        from orchestrator.lifecycle import InvocationResult, InvocationOutcome
+        from orchestrator.lifecycle import InvocationOutcome, InvocationResult
         coordinator.complete_execution(task, InvocationResult(
             outcome=InvocationOutcome.UNKNOWN,
             task_id=task.task_id,
@@ -1029,11 +1038,10 @@ class TestInvocationIdentityLifecycle(unittest.TestCase):
     def test_same_task_concurrent_start_attempts(self):
         """Same-task concurrent start attempts are serialized."""
         import concurrent.futures
-        import threading
         
         adapter = FakeExecutionAdapter(outcome="COMPLETED_SUCCESSFULLY")
         reservation_api = FakeReservationAPI()
-        coordinator, trace_store = self._make_coordinator(adapter, reservation_api)
+        coordinator, _trace_store = self._make_coordinator(adapter, reservation_api)
         
         task = make_contract()
         coordinator.prepare_task(task)
@@ -1044,7 +1052,7 @@ class TestInvocationIdentityLifecycle(unittest.TestCase):
         def start():
             try:
                 coordinator.start_execution(task)
-            except Exception as e:
+            except Exception as e:  # noqa: BLE001 - capture any thread exception
                 errors.append(e)
         
         # Try concurrent starts
@@ -1089,7 +1097,7 @@ class TestInvocationIdentityLifecycle(unittest.TestCase):
     
     def test_no_stale_identity_after_terminated_lifecycle(self):
         """No stale invocation identity remains after fully terminated lifecycle."""
-        from orchestrator.lifecycle import InvocationResult, InvocationOutcome
+        from orchestrator.lifecycle import InvocationOutcome, InvocationResult
         
         # Test all terminal paths
         terminal_scenarios = [
@@ -1101,7 +1109,7 @@ class TestInvocationIdentityLifecycle(unittest.TestCase):
         for scenario_name, adapter in terminal_scenarios:
             with self.subTest(scenario=scenario_name):
                 reservation_api = FakeReservationAPI()
-                coordinator, trace_store = self._make_coordinator(adapter, reservation_api)
+                coordinator, _trace_store = self._make_coordinator(adapter, reservation_api)
                 
                 task = make_contract()
                 coordinator.prepare_task(task)
@@ -1197,7 +1205,7 @@ class TestCoordinatorIdentity(unittest.TestCase):
         coordinator.request_reservation(task, "pool", "test-model", "run-1")
         coordinator.start_execution(task)
         
-        from orchestrator.lifecycle import InvocationResult, InvocationOutcome
+        from orchestrator.lifecycle import InvocationOutcome, InvocationResult
         coordinator.complete_execution(task, InvocationResult(
             outcome=InvocationOutcome.COMPLETED_SUCCESSFULLY,
             task_id=task.task_id,
@@ -1238,13 +1246,13 @@ class TestCoordinatorIdentity(unittest.TestCase):
         coord1.prepare_task(task1)
         try:
             coord1.request_reservation(task1, "pool", "test-model", "run-1")
-        except Exception:
+        except Exception:  # noqa: BLE001,S110 - reservation failure is expected/ignored here
             pass
         
         coord2.prepare_task(task2)
         try:
             coord2.request_reservation(task2, "pool", "test-model", "run-1")
-        except Exception:
+        except Exception:  # noqa: BLE001,S110 - reservation failure is expected/ignored here
             pass
         
         traces = trace_store.get_traces(run_id="run-1", task_id="task1")
@@ -1400,8 +1408,9 @@ class TestPositionalCompatibility(unittest.TestCase):
     
     def test_jsonl_serialization_with_coordinator_id(self):
         """JSONL serialization and deserialization preserve coordinator ID."""
+        import json
+
         from orchestrator.trace import ExecutionTrace
-        import tempfile, os, json
         
         trace = ExecutionTrace(
             run_id="run-1",

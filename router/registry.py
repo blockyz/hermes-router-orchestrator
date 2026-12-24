@@ -8,10 +8,11 @@ Separates:
 
 Reads from the existing registry.json and enriches with Phase 1/2/2.1 evidence.
 """
+import json
+import os
+import sqlite3
+from dataclasses import dataclass
 from pathlib import Path
-import json, os, sqlite3
-from dataclasses import dataclass, field
-from typing import Optional
 
 REGISTRY_PATH = "E:/hermes/skills/model-routing-policy/registry.json"
 ROUTER_DB = os.environ.get('HERMES_ROUTER_DB', str(Path(__file__).resolve().parent.parent / 'data' / 'runtime' / 'router.db'))
@@ -58,7 +59,7 @@ class CatalogEntry:
     availability: str = UNKNOWN
     live: bool = True
     retired: bool = False
-    retirement_reason: Optional[str] = None
+    retirement_reason: str | None = None
 
 
 @dataclass
@@ -68,11 +69,11 @@ class CapabilityEvidence:
     task_class: str
     adapter: str
     tool_calling: str = UNVERIFIED
-    coding_score: Optional[str] = None
-    debugging_score: Optional[str] = None
-    architecture_score: Optional[str] = None
-    review_score: Optional[str] = None
-    latency_s: Optional[float] = None
+    coding_score: str | None = None
+    debugging_score: str | None = None
+    architecture_score: str | None = None
+    review_score: str | None = None
+    latency_s: float | None = None
     token_accounting_confidence: str = "unknown"
     evidence_source: str = ""
     sample_count: int = 0
@@ -83,7 +84,7 @@ class CapabilityEvidence:
 class AccessPolicy:
     model_id: str
     policy: str = NORMAL
-    reserved_quota_identity: Optional[str] = None
+    reserved_quota_identity: str | None = None
 
 
 def load_registry() -> list[dict]:
@@ -249,7 +250,7 @@ def init_router_db():
     conn.close()
 
 
-def migrate_router_db(db_path: str = None):
+def migrate_router_db(db_path: str | None = None):
     """Migrate the router database schema.
     
     Adds idempotency_key and dispatched_at columns to quota_reservations if missing.

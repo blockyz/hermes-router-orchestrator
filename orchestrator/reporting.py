@@ -16,13 +16,10 @@ Rules:
 """
 
 from dataclasses import dataclass, field
-from typing import List, Optional, Dict, Any
 
 from .aggregation import (
     AggregationResult,
-    ObservedCount,
 )
-from .accounting import AccountingStatus
 
 
 @dataclass
@@ -41,13 +38,13 @@ class MetricRecord:
     measurement_boundary: str
     evidence_source: str
     scope: str
-    observed_count: Optional[int] = None
-    complete_total: Optional[int] = None
+    observed_count: int | None = None
+    complete_total: int | None = None
     complete_total_established: bool = False
-    actual_value: Optional[int] = None
-    estimated_value: Optional[int] = None
+    actual_value: int | None = None
+    estimated_value: int | None = None
     has_unknown: bool = False
-    unknown_count: Optional[int] = None
+    unknown_count: int | None = None
     known_limitations: str = ""
     unavailable: bool = False
 
@@ -86,8 +83,8 @@ class ReportingProjection:
     - Production request-path integration
     - Generated timestamps (deterministic output)
     """
-    metrics: List[MetricRecord] = field(default_factory=list)
-    unavailable_metrics: List[str] = field(default_factory=list)
+    metrics: list[MetricRecord] = field(default_factory=list)
+    unavailable_metrics: list[str] = field(default_factory=list)
     known_limitations: str = ""
 
     def to_dict(self) -> dict:
@@ -99,7 +96,7 @@ class ReportingProjection:
 
 
 def project_aggregation_results(
-    aggregation_results: List[AggregationResult],
+    aggregation_results: list[AggregationResult],
     include_unavailable: bool = True,
 ) -> ReportingProjection:
     """Project aggregation results into a reporting representation.
@@ -118,7 +115,7 @@ def project_aggregation_results(
         - Does not claim authoritative Provider consumption
         - Does not invent estimates for missing metrics
     """
-    metrics: List[MetricRecord] = []
+    metrics: list[MetricRecord] = []
 
     for agg in aggregation_results:
         record = MetricRecord(
@@ -138,7 +135,7 @@ def project_aggregation_results(
         )
         metrics.append(record)
 
-    unavailable_metrics: List[str] = []
+    unavailable_metrics: list[str] = []
     if include_unavailable:
         unavailable_metrics = [
             "HTTP Transport Send",
@@ -163,12 +160,12 @@ def project_aggregation_results(
 
 
 def project_from_counts(
-    tasks: Optional[int] = None,
-    invocations: Optional[int] = None,
-    trace_events: Optional[int] = None,
-    actual_usage: Optional[int] = None,
-    estimated_usage: Optional[int] = None,
-    unknown_usage_count: Optional[int] = None,
+    tasks: int | None = None,
+    invocations: int | None = None,
+    trace_events: int | None = None,
+    actual_usage: int | None = None,
+    estimated_usage: int | None = None,
+    unknown_usage_count: int | None = None,
     include_unavailable: bool = True,
 ) -> ReportingProjection:
     """Project raw counts into a reporting representation.
@@ -190,7 +187,7 @@ def project_from_counts(
         - Does not claim authoritative Provider consumption
         - Does not invent estimates for missing metrics
     """
-    metrics: List[MetricRecord] = []
+    metrics: list[MetricRecord] = []
 
     if tasks is not None:
         metrics.append(MetricRecord(
@@ -232,7 +229,7 @@ def project_from_counts(
             known_limitations="observed count only; complete total not established",
         ))
 
-    unavailable_metrics: List[str] = []
+    unavailable_metrics: list[str] = []
     if include_unavailable:
         unavailable_metrics = [
             "HTTP Transport Send",

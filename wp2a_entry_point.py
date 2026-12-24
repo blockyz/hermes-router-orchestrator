@@ -16,31 +16,14 @@ It genuinely uses:
 Classification: LOCAL/TEST ONLY — not proof of real Hermes Desktop integration.
 """
 import json
-import os
 import sys
 from pathlib import Path
-from typing import Dict, Any, Optional
+from typing import Any
 
 # Canonical workspace imports (repository root on sys.path).
 _REPO_ROOT = Path(__file__).resolve().parent
 if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
-
-from orchestrator.contracts import (
-    TaskContract, AcceptanceCriterion, VerificationType, VerificationOutcome,
-    CriterionResult, ExecutionMode,
-)
-from orchestrator.lifecycle import (
-    ExecutionAdapter, ReservationAPI, InvocationResult, InvocationOutcome,
-    DefinitivePreDispatchError, ConfirmationResult, ExecutionLifecycleCoordinator,
-    LifecycleState,
-)
-from orchestrator.integration import (
-    ExecutionIntegrationCoordinator, SchedulerAdapter, SchedulerReservationAPI,
-    IntegrationError,
-)
-from orchestrator.trace import ExecutionTraceStore
-from orchestrator.states import TaskState
 
 # Robust router imports: some test modules (e.g. router hook tests) put router/
 # on sys.path, which makes `router` resolve to router/router.py (a module) and
@@ -49,12 +32,43 @@ from orchestrator.states import TaskState
 import importlib.util as _importlib_util
 import os as _os
 
+from orchestrator.contracts import (
+    AcceptanceCriterion,
+    CriterionResult,
+    ExecutionMode,
+    TaskContract,
+    VerificationOutcome,
+    VerificationType,
+)
+from orchestrator.integration import (
+    ExecutionIntegrationCoordinator,
+    IntegrationError,
+    SchedulerAdapter,
+    SchedulerReservationAPI,
+)
+from orchestrator.lifecycle import (
+    ConfirmationResult,
+    DefinitivePreDispatchError,
+    ExecutionAdapter,
+    ExecutionLifecycleCoordinator,
+    InvocationOutcome,
+    InvocationResult,
+    LifecycleState,
+)
+from orchestrator.states import TaskState
+from orchestrator.trace import ExecutionTraceStore
+
+
 def _load_router_module(module_name: str, file_name: str):
     """Load a router module directly from its file path (robust to sys.path)."""
     module_path = _os.path.join(str(_REPO_ROOT), "router", file_name)
     spec = _importlib_util.spec_from_file_location(module_name, module_path)
+    if spec is None:
+        raise ImportError(f"Cannot create spec for {module_name} at {module_path}")
     module = _importlib_util.module_from_spec(spec)
     sys.modules[module_name] = module
+    if spec.loader is None:
+        raise ImportError(f"Cannot load {module_name} (no loader)")
     spec.loader.exec_module(module)
     return module
 
@@ -64,8 +78,12 @@ SchedulerTaskContract = _scheduler_mod.TaskContract
 _grants_mod = _load_router_module("wp2a_router_grants", "grants.py")
 consume_grant = _grants_mod.consume_grant
 get_grant = _grants_mod.get_grant
+from datetime import UTC
+
 from wp2a_fixture import (
-    create_isolated_test_db, WP2A_GRANT_ID, WP2A_RUN_ID, WP2A_MODEL_ID,
+    WP2A_GRANT_ID,
+    WP2A_RUN_ID,
+    create_isolated_test_db,
 )
 
 # Isolated test database path (runtime, git-ignored). Reproducible from a clean
@@ -146,8 +164,8 @@ class LocalExecutionAdapter(ExecutionAdapter):
 
     def invoke(self, task: TaskContract, reservation_id: str) -> InvocationResult:
         """Execute the task deterministically without network access."""
-        from datetime import datetime, timezone
-        ts = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        from datetime import datetime
+        ts = datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
         result = InvocationResult(
             outcome=InvocationOutcome.COMPLETED_SUCCESSFULLY,
             task_id=task.task_id,
@@ -174,7 +192,7 @@ class LocalExecutionAdapter(ExecutionAdapter):
         return ConfirmationResult.CONFIRMED
 
     @property
-    def last_result(self) -> Optional[InvocationResult]:
+    def last_result(self) -> InvocationResult | None:
         return self._last_result
 
     @property
@@ -206,8 +224,8 @@ class ProtectedDispatchBoundaryAdapter(ExecutionAdapter):
         self._grant_id = grant_id
         self._run_id = run_id
         self._task_class = task_class
-        self._route = None
-        self._last_result = None
+        self._route: dict[str, str] | None = None
+        self._last_result: InvocationResult | None = None
         self.grant_consumptions = 0
 
     def set_route_identity(self, selected_model: str, provider: str,
@@ -235,29 +253,34 @@ class ProtectedDispatchBoundaryAdapter(ExecutionAdapter):
             )
 
         route = self._route
+        if route is None:
+            raise DefinitivePreDispatchError(
+                reason="Route identity not established before dispatch",
+                evidence={"task_id": self._run_id},
+            )
         mismatches = []
         if grant.get("model_id") != route["selected_model"]:
-            mismatches.append("model_id: grant=%r route=%r" % (grant.get("model_id"), route["selected_model"]))
+            mismatches.append("model_id: grant={!r} route={!r}".format(grant.get("model_id"), route["selected_model"]))
         if grant.get("provider") != route["provider"]:
-            mismatches.append("provider: grant=%r route=%r" % (grant.get("provider"), route["provider"]))
+            mismatches.append("provider: grant={!r} route={!r}".format(grant.get("provider"), route["provider"]))
         if grant.get("quota_identity") != route["quota_identity"]:
-            mismatches.append("quota_identity: grant=%r route=%r" % (grant.get("quota_identity"), route["quota_identity"]))
+            mismatches.append("quota_identity: grant={!r} route={!r}".format(grant.get("quota_identity"), route["quota_identity"]))
         if grant.get("run_id") != self._run_id:
-            mismatches.append("run_id: grant=%r route=%r" % (grant.get("run_id"), self._run_id))
+            mismatches.append("run_id: grant={!r} route={!r}".format(grant.get("run_id"), self._run_id))
         if grant.get("status") != "active":
-            mismatches.append("grant status=%r (expected active)" % grant.get("status"))
+            mismatches.append("grant status={!r} (expected active)".format(grant.get("status")))
 
         exec_modes = grant.get("execution_modes")
         if exec_modes:
             allowed = [m.strip() for m in exec_modes.split(",") if m.strip()]
             if route["execution_mode"] not in allowed:
-                mismatches.append("execution_mode=%r not in allowed=%r" % (route["execution_mode"], allowed))
+                mismatches.append("execution_mode={!r} not in allowed={!r}".format(route["execution_mode"], allowed))
 
         task_classes = grant.get("allowed_task_classes")
         if task_classes:
             allowed = [c.strip() for c in task_classes.split(",") if c.strip()]
             if self._task_class not in allowed:
-                mismatches.append("task_class=%r not in allowed=%r" % (self._task_class, allowed))
+                mismatches.append(f"task_class={self._task_class!r} not in allowed={allowed!r}")
 
         if mismatches:
             raise DefinitivePreDispatchError(
@@ -289,13 +312,14 @@ class ProtectedDispatchBoundaryAdapter(ExecutionAdapter):
         except PermissionError as e:
             # Grant exhausted/expired/invalid: definitive pre-dispatch failure.
             raise DefinitivePreDispatchError(
-                reason="Grant authorization failed: %s" % e,
+                reason=f"Grant authorization failed: {e}",
                 evidence={"grant_id": self._grant_id},
             )
         self.grant_consumptions += 1
 
         # 3. Configure the underlying Adapter with the exact selected Route and invoke.
-        self._underlying.set_route_identity(self._route["selected_model"], self._route["provider"])
+        if hasattr(self._underlying, "set_route_identity"):
+            self._underlying.set_route_identity(self._route["selected_model"], self._route["provider"])
         result = self._underlying.invoke(task, reservation_id)
         self._last_result = result
         return result
@@ -305,7 +329,7 @@ class ProtectedDispatchBoundaryAdapter(ExecutionAdapter):
         return self._underlying.confirm_start(invocation_id)
 
     @property
-    def last_result(self) -> Optional[InvocationResult]:
+    def last_result(self) -> InvocationResult | None:
         return self._last_result
 
 
@@ -324,7 +348,7 @@ class WP2AVerticalSlice:
     def __init__(self, db_path: str, run_id: str,
                  grant_id: str = WP2A_GRANT_ID,
                  task_class: str = "coding",
-                 trace_store: Optional[ExecutionTraceStore] = None,
+                 trace_store: ExecutionTraceStore | None = None,
                  db_path_isolation: bool = False):
         # When db_path_isolation is True, create the isolated test DB (schema +
         # deterministic fixtures). Tests that need custom grants create the DB
@@ -351,13 +375,13 @@ class WP2AVerticalSlice:
             self.protected_adapter, sched_adapter, self.lifecycle
         )
         # Request-level result cache for delivery-failure idempotency.
-        self._result_cache: Dict[str, Any] = {}
+        self._result_cache: dict[str, Any] = {}
 
-    def execute(self, task_contract: TaskContract) -> Dict[str, Any]:
+    def execute(self, task_contract: TaskContract) -> dict[str, Any]:
         """Run the vertical slice. Returns a host-compatible response dict."""
         task_id = task_contract.task_id
         run_id = self.run_id
-        idempotency_key = "%s:%s" % (run_id, task_id)
+        idempotency_key = f"{run_id}:{task_id}"
 
         # Delivery-failure idempotency: if this exact request already completed
         # successfully, return the cached result without re-executing.
@@ -382,6 +406,13 @@ class WP2AVerticalSlice:
         provider = context.selected_provider
         quota_identity = context.quota_identity
         execution_mode = context.execution_mode
+        if (selected_model is None or provider is None
+                or quota_identity is None or execution_mode is None):
+            return {
+                "status": "failure",
+                "error": "Route identity not fully established by Scheduler",
+                "unknown_execution": False,
+            }
 
         # Step 2: Configure the protected dispatch boundary with the complete
         # selected Route identity (for independent verification).
@@ -425,8 +456,14 @@ class WP2AVerticalSlice:
 
             # The authoritative TaskResult must genuinely be SUCCEEDED with a
             # valid, task-matching acceptance evaluation.
-            if (task_result is None
-                    or task_result.state != TaskState.SUCCEEDED
+            if task_result is None:
+                actual_state = "MISSING"
+                return {
+                    "status": "failure",
+                    "error": f"TaskResult missing after acceptance (state={actual_state})",
+                    "unknown_execution": False,
+                }
+            if (task_result.state != TaskState.SUCCEEDED
                     or task_result.acceptance_evaluation is None
                     or not task_result.acceptance_evaluation.success
                     or not task_result.acceptance_evaluation.is_valid()):
@@ -519,7 +556,7 @@ class WP2AVerticalSlice:
             }
         return {
             "status": "failed",
-            "error_message": "Unexpected lifecycle state: %s" % state.value,
+            "error_message": f"Unexpected lifecycle state: {state.value}",
             "failure_category": "unexpected",
             "provenance": "local-deterministic-simulation",
             "actual_execution": False,
@@ -532,7 +569,7 @@ class WP2AVerticalSlice:
 # Entry point
 # ---------------------------------------------------------------------------
 
-def validate_host_request(raw_input: Dict[str, Any]) -> HostRequest:
+def validate_host_request(raw_input: dict[str, Any]) -> HostRequest:
     """Validate incoming host-compatible request structure."""
     if "tool_name" not in raw_input:
         raise ValueError("tool_name is required")
@@ -545,19 +582,19 @@ def validate_host_request(raw_input: Dict[str, Any]) -> HostRequest:
 
     tool_name = raw_input["tool_name"]
     if not isinstance(tool_name, str):
-        raise ValueError("tool_name must be a string")
+        raise TypeError("tool_name must be a string")
     tool_input = raw_input["tool_input"]
     if not isinstance(tool_input, dict):
-        raise ValueError("tool_input must be a dict")
+        raise TypeError("tool_input must be a dict")
     session_id = raw_input["session_id"]
     if not isinstance(session_id, str):
-        raise ValueError("session_id must be a string")
+        raise TypeError("session_id must be a string")
     objective = raw_input["objective"]
     if not isinstance(objective, str):
-        raise ValueError("objective must be a string")
+        raise TypeError("objective must be a string")
     constraints = raw_input.get("constraints")
     if constraints is not None and not isinstance(constraints, dict):
-        raise ValueError("constraints must be a dict or null")
+        raise TypeError("constraints must be a dict or null")
 
     return HostRequest(
         tool_name=tool_name,
@@ -581,8 +618,8 @@ def construct_task_contract(host_request: HostRequest) -> TaskContract:
         )
     ]
     constraints = host_request.constraints or {}
-    from datetime import datetime, timezone
-    task_id = f"wp2a-{datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%S')}"
+    from datetime import datetime
+    task_id = f"wp2a-{datetime.now(UTC).strftime('%Y%m%dT%H%M%S')}"
     return TaskContract(
         task_id=task_id,
         parent_request_id=host_request.session_id,
@@ -596,7 +633,7 @@ def construct_task_contract(host_request: HostRequest) -> TaskContract:
 
 
 def execute_vertical_slice(host_request: HostRequest,
-                           db_path: Optional[str] = None) -> Dict[str, Any]:
+                           db_path: str | None = None) -> dict[str, Any]:
     """Execute the first vertical slice from entry point to accepted result."""
     task_contract = construct_task_contract(host_request)
 
@@ -616,7 +653,7 @@ def execute_vertical_slice(host_request: HostRequest,
     return slice.execute(task_contract)
 
 
-def main(raw_input: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+def main(raw_input: dict[str, Any] | None = None) -> dict[str, Any]:
     """Main entry point for the first vertical slice."""
     if raw_input is None:
         raw_input = {

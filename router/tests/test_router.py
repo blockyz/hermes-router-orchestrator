@@ -3,20 +3,21 @@
 Phase 3 Failure-Path Test Expansion.
 Mission ID: P3-FAILURE-TESTS-01-R1
 """
-from pathlib import Path
 import os
 import sqlite3
 import sys
 import tempfile
+
 import pytest
-from datetime import datetime, timedelta, timezone
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from scheduler import (
-    Scheduler, TaskContract, classify_failure, get_fallback_policy,
-    FAILURE_CATEGORIES
+    FAILURE_CATEGORIES,
+    Scheduler,
+    TaskContract,
+    classify_failure,
+    get_fallback_policy,
 )
-
 
 # ---------------------------------------------------------------------------
 # Test Fixtures
@@ -180,7 +181,7 @@ class TestReservationResourceLifecycle:
 
     def test_reservation_created(self, test_db):
         """Reservation should be created successfully."""
-        db, conn = test_db
+        db, _conn = test_db
         scheduler = Scheduler(db)
         res = scheduler.create_reservation("quota-A", "run-1", "model-1")
         assert res["status"] == "RESERVED"
@@ -188,7 +189,7 @@ class TestReservationResourceLifecycle:
 
     def test_reservation_consumed(self, test_db):
         """Reservation should be consumable."""
-        db, conn = test_db
+        db, _conn = test_db
         scheduler = Scheduler(db)
         res = scheduler.create_reservation("quota-A", "run-1", "model-1")
         consumed = scheduler.consume_reservation(res["reservation_id"])
@@ -196,7 +197,7 @@ class TestReservationResourceLifecycle:
 
     def test_reservation_released(self, test_db):
         """Reservation should be releasable."""
-        db, conn = test_db
+        db, _conn = test_db
         scheduler = Scheduler(db)
         res = scheduler.create_reservation("quota-A", "run-1", "model-1")
         released = scheduler.release_reservation(res["reservation_id"])
@@ -204,7 +205,7 @@ class TestReservationResourceLifecycle:
 
     def test_reservation_unknown_outcome(self, test_db):
         """Reservation should support unknown outcome."""
-        db, conn = test_db
+        db, _conn = test_db
         scheduler = Scheduler(db)
         res = scheduler.create_reservation("quota-A", "run-1", "model-1")
         unknown = scheduler.mark_unknown_outcome(res["reservation_id"])
@@ -224,7 +225,7 @@ class TestReservationResourceLifecycle:
 
     def test_duplicate_transition_rejected(self, test_db):
         """Duplicate reservation attempts should be handled."""
-        db, conn = test_db
+        db, _conn = test_db
         scheduler = Scheduler(db)
         res1 = scheduler.create_reservation("quota-A", "run-1", "model-1")
         res2 = scheduler.create_reservation("quota-A", "run-1", "model-1")
@@ -233,7 +234,7 @@ class TestReservationResourceLifecycle:
 
     def test_invalid_state_transition_nonexistent(self, test_db):
         """Non-existent reservation ID should return None."""
-        db, conn = test_db
+        db, _conn = test_db
         scheduler = Scheduler(db)
         
         # Try to consume a non-existent reservation
@@ -244,7 +245,7 @@ class TestReservationResourceLifecycle:
 
     def test_invalid_state_transition_duplicate_consumption(self, test_db):
         """Duplicate consumption should raise ValueError."""
-        db, conn = test_db
+        db, _conn = test_db
         scheduler = Scheduler(db)
         res = scheduler.create_reservation("quota-A", "run-1", "model-1")
         
@@ -258,7 +259,7 @@ class TestReservationResourceLifecycle:
 
     def test_concurrent_reservation_attempts(self, test_db):
         """Concurrent reservation attempts should be serialized."""
-        db, conn = test_db
+        db, _conn = test_db
         scheduler = Scheduler(db)
         results = []
         for i in range(3):
@@ -276,7 +277,7 @@ class TestGrantEnforcementConcurrency:
 
     def test_missing_grant_blocks_reserved_dispatch(self, test_db):
         """Missing grant should block reserved dispatch."""
-        db, conn = test_db
+        db, _conn = test_db
         scheduler = Scheduler(db)
         res = scheduler.create_reservation("quota-A", "run-1", "model-1")
         assert res["status"] == "RESERVED"
@@ -284,7 +285,7 @@ class TestGrantEnforcementConcurrency:
 
     def test_expired_grant_rejected(self, test_db):
         """Expired grant should be rejected."""
-        db, conn = test_db
+        _db, conn = test_db
         conn.execute("CREATE TABLE IF NOT EXISTS grants (grant_id TEXT PRIMARY KEY, model_id TEXT, provider TEXT, quota_identity TEXT, run_id TEXT, granted_by TEXT, max_calls INTEGER, calls_used INTEGER DEFAULT 0, max_output_tokens INTEGER, granted_at TEXT, expires_at TEXT, status TEXT DEFAULT 'active')")
         conn.commit()
         conn.execute("INSERT INTO grants VALUES ('expired-grant', 'model-1', 'provider-A', 'quota-A', 'run-1', 'user', 10, 0, 1000, '2026-01-01T00:00:00Z', '2026-01-02T00:00:00Z', 'expired')")
@@ -294,7 +295,7 @@ class TestGrantEnforcementConcurrency:
 
     def test_invocation_limit_enforced(self, test_db):
         """Invocation limit should be enforced."""
-        db, conn = test_db
+        _db, conn = test_db
         conn.execute("CREATE TABLE IF NOT EXISTS grants (grant_id TEXT PRIMARY KEY, model_id TEXT, provider TEXT, quota_identity TEXT, run_id TEXT, granted_by TEXT, max_calls INTEGER, calls_used INTEGER DEFAULT 0, max_output_tokens INTEGER, granted_at TEXT, expires_at TEXT, status TEXT DEFAULT 'active')")
         conn.commit()
         conn.execute("INSERT INTO grants VALUES ('single-grant', 'model-1', 'provider-A', 'quota-A', 'run-1', 'user', 1, 0, 1000, '2026-12-21T00:00:00Z', '2026-12-22T00:00:00Z', 'active')")
@@ -304,7 +305,7 @@ class TestGrantEnforcementConcurrency:
 
     def test_concurrent_consumption_deterministic(self, test_db):
         """Concurrent consumption should be deterministic."""
-        db, conn = test_db
+        _db, conn = test_db
         conn.execute("CREATE TABLE IF NOT EXISTS grants (grant_id TEXT PRIMARY KEY, model_id TEXT, provider TEXT, quota_identity TEXT, run_id TEXT, granted_by TEXT, max_calls INTEGER, calls_used INTEGER DEFAULT 0, max_output_tokens INTEGER, granted_at TEXT, expires_at TEXT, status TEXT DEFAULT 'active')")
         conn.commit()
         conn.execute("INSERT INTO grants VALUES ('last-slot', 'model-1', 'provider-A', 'quota-A', 'run-1', 'user', 2, 1, 1000, '2026-12-21T00:00:00Z', '2026-12-22T00:00:00Z', 'active')")

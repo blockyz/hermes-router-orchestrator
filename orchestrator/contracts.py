@@ -4,7 +4,6 @@ Strongly validated, versioned data structures for orchestration.
 """
 
 from dataclasses import dataclass, field
-from typing import Optional, List, Any, Union
 from enum import Enum
 
 
@@ -44,7 +43,7 @@ class AcceptanceCriterion:
     criterion_id: str
     description: str
     verification_type: VerificationType
-    expected_result: Union[str, dict, list, None] = None
+    expected_result: str | dict | list | None = None
     mandatory: bool = True
 
 
@@ -53,9 +52,9 @@ class CriterionResult:
     """Execution result for an acceptance criterion."""
     criterion_id: str
     verification_outcome: VerificationOutcome
-    actual_result: Union[str, dict, list, None] = None
+    actual_result: str | dict | list | None = None
     verification_provenance: str = ""
-    verified_at: Optional[str] = None
+    verified_at: str | None = None
 
 
 @dataclass
@@ -76,18 +75,18 @@ class TaskContract:
     required_capability: str = ""
     task_class: str = ""
     execution_mode_requirement: ExecutionMode = ExecutionMode.ANY
-    acceptance_criteria: List[AcceptanceCriterion] = field(default_factory=list)
+    acceptance_criteria: list[AcceptanceCriterion] = field(default_factory=list)
     # Optional fields
-    dependencies: List[str] = field(default_factory=list)
-    tools: List[str] = field(default_factory=list)
-    constraints: Optional[dict] = None
-    expected_artifacts: List[Artifact] = field(default_factory=list)
+    dependencies: list[str] = field(default_factory=list)
+    tools: list[str] = field(default_factory=list)
+    constraints: dict | None = None
+    expected_artifacts: list[Artifact] = field(default_factory=list)
     verification: str = ""
-    fallback_policy: Optional[str] = None
+    fallback_policy: str | None = None
     priority: int = 5
     required: bool = True
 
-    def validate(self) -> List[str]:
+    def validate(self) -> list[str]:
         """Validate the task contract. Returns list of errors."""
         errors = []
         if not self.task_id:
@@ -108,9 +107,9 @@ class TaskContract:
 @dataclass
 class ResourceConstraints:
     """Parent-level resource constraints (metadata/observability only)."""
-    max_duration_s: Optional[float] = None
-    max_total_tokens: Optional[int] = None
-    max_concurrent_children: Optional[int] = None
+    max_duration_s: float | None = None
+    max_total_tokens: int | None = None
+    max_concurrent_children: int | None = None
 
 
 class CompletionPolicy(str, Enum):
@@ -125,10 +124,10 @@ class ParentRequest:
     parent_request_id: str = ""
     objective: str = ""
     execution_strategy: ExecutionStrategy = ExecutionStrategy.SINGLE
-    tasks: List[TaskContract] = field(default_factory=list)
+    tasks: list[TaskContract] = field(default_factory=list)
     parent_completion_policy: CompletionPolicy = CompletionPolicy.ALL_REQUIRED
     resource_constraints: ResourceConstraints = field(default_factory=ResourceConstraints)
-    created_at: Optional[str] = None
+    created_at: str | None = None
 
     def __post_init__(self):
         # Validate policy value
@@ -141,7 +140,7 @@ class ParentRequest:
                     f"Must be one of: {[p.value for p in CompletionPolicy]}"
                 )
 
-    def validate(self) -> List[str]:
+    def validate(self) -> list[str]:
         """Validate the parent request. Returns list of errors."""
         errors = []
         if not self.parent_request_id:

@@ -21,11 +21,8 @@ Tests cover:
 15. include_unavailable does not hide limitations
 """
 
-import pytest
-from typing import List
 
 from orchestrator.aggregation import AggregationResult, ObservedCount
-from orchestrator.accounting import AccountingStatus, TokenUsage
 from orchestrator.reporting import (
     MetricRecord,
     ReportingProjection,
@@ -234,7 +231,7 @@ class TestProjectionDoesNotMutateInputs:
             ),
         ]
         original_count = agg_results[0].observed_count.count
-        proj = project_aggregation_results(agg_results)
+        project_aggregation_results(agg_results)
         assert agg_results[0].observed_count.count == original_count
 
 
