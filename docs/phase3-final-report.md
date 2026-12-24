@@ -2,7 +2,7 @@
 
 **Date:** 2026-12-24
 **Starting SHA:** `7d015a3658add0c2a61a3d096e6ceb6b74fb46df`
-**Final SHA:** _(see git log after commit; this corrective pass)_
+**Final SHA:** `b5fec01ee0f424882e9e0f5beacad212d112b0be`
 **Branch:** `main`
 **Recommendation:** `READY FOR PHASE 3 OWNER ACCEPTANCE` (subject to owner
 review; the Hermes-host E2E gate remains BLOCKED by mission constraint;
