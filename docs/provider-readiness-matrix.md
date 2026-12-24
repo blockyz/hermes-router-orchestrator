@@ -1,0 +1,90 @@
+# Provider Readiness Matrix
+
+**Date:** 2026-12-24
+**Registry version:** 1 (updated 2026-12-18T05:36:15Z)
+**Provider endpoint:** `http://127.0.0.1:8317/v1` (CLIProxyAPI)
+**Hermes provider:** `cli-proxy`
+**Live model count:** 47
+**Total catalog entries:** 66
+
+## Active Models (13)
+
+| Provider | Model ID | Route Name | Usage Mode | RPM | Concurrency | Tool Calling | Agentic | Verification | Quota Group | Rate Limit Scope |
+|----------|----------|------------|------------|-----|-------------|--------------|---------|--------------|-------------|------------------|
+| sealion | sealion coding | sealion coding | agentic | 10 | 4 | verified | true | verified | sealion | model |
+| uno | kimi uno | kimi uno | oneshot | 1 | 1 | unverified | false | verified | uno-free | model |
+| uno | luna uno | luna uno | oneshot | 1 | 1 | unverified | false | verified | uno-free | model |
+| uno | gemini 3.6 uno | gemini 3.6 uno | oneshot | 1 | 1 | unverified | false | verified | uno-free | model |
+| uno | 3 gemini uno | 3 gemini uno | oneshot | 1 | 1 | unverified | false | verified | uno-free | model |
+| uno | 6 gpt uno | 6 gpt uno | oneshot | 1 | 1 | unverified | false | verified | uno-free | model |
+| uno | glm uno | glm uno | oneshot | 1 | 1 | unverified | false | verified | uno-free | model |
+| koskon | coder flash koskon | coder flash koskon | active | 12 | 1 | verified | false | unverified | koskon-credential | provider |
+| koskon | nemo 3 ulrta koskon | nemo 3 ulrta koskon | active | 12 | 1 | verified | false | unverified | koskon-credential | provider |
+| koskon | gemma 4 koskon | gemma 4 koskon | active | 12 | 1 | unverified | false | unverified | koskon-credential | provider |
+| koskon | semo super koskon | semo super koskon | active | 12 | 1 | unverified | false | unverified | koskon-credential | provider |
+| koskon | nemo light koskon | nemo light koskon | active | 12 | 1 | unverified | false | unverified | koskon-credential | provider |
+| wowrouter | nvidia/nemotron-3-ultra-550b-a55b:free | nvidia/nemotron-3-ultra-550b-a55b:free | active | 1000 | unknown | unknown | false | unknown | unknown | unknown |
+
+## Shared Quota Groups
+
+| Quota Group | Models | Rate Limit Scope | Notes |
+|-------------|--------|------------------|-------|
+| sealion | sealion coding | model | Dedicated sealion credential. RPM 10, max_concurrency 4. |
+| uno-free | kimi uno, luna uno, gemini 3.6 uno, 3 gemini uno, 6 gpt uno, glm uno | model | Shared free quota across all uno models. RPM 1 per model. |
+| koskon-credential | coder flash koskon, nemo 3 ulrta koskon, gemma 4 koskon, semo super koskon, nemo light koskon | provider | Shared credential. RPM 12 per model. Daily token limit 400000. |
+| unknown | nvidia/nemotron-3-ultra-550b-a55b:free | unknown | RPM 1000. Concurrency and quota group unknown. |
+
+## Provider Status Summary
+
+| Provider | Total Models | Active | Disabled | Status |
+|----------|-------------|--------|----------|--------|
+| sealion | 2 | 1 | 1 | ACTIVE |
+| uno | 6 | 6 | 0 | ACTIVE |
+| koskon | 5 | 5 | 0 | ACTIVE |
+| wowrouter | 5 | 1 | 4 | ACTIVE |
+| codex-oauth | 13 | 0 | 13 | DISABLED |
+| xai-oauth | 12 | 0 | 12 | DISABLED |
+| aether | 7 | 0 | 7 | DISABLED |
+| gemini-oauth | 4 | 0 | 4 | DISABLED |
+| orc | 3 | 0 | 3 | DISABLED |
+| pirouter | 2 | 0 | 2 | DISABLED |
+| agens | 2 | 0 | 2 | DISABLED |
+| merkium | 2 | 0 | 2 | DISABLED |
+| codex-xingchi | 1 | 0 | 1 | DISABLED |
+| copilot-oauth | 1 | 0 | 1 | DISABLED |
+| freeai | 1 | 0 | 1 | DISABLED |
+
+## Adapter Compatibility
+
+All active models are served through CLIProxyAPI at `http://127.0.0.1:8317/v1` using the OpenAI-compatible chat completions API. The `CLIProxyAPIAdapter` in `orchestrator/cliproxy_adapter.py` implements the `ExecutionAdapter` interface and handles:
+
+- **Endpoint and request construction:** OpenAI-compatible `/v1/chat/completions`.
+- **Model ID routing:** `model_id` from the registry is passed as the `model` field.
+- **Authentication:** API key from `HERMES_PROVIDER_CLI_PROXY_78966EC8_API_KEY` environment variable.
+- **Timeout and cancellation:** Configurable timeout; cancellation via HTTP session close.
+- **Streaming:** Supported via `stream: true` in the request.
+- **Tool calling:** Supported for models with `tool_calling: verified` (sealion coding, coder flash koskon, nemo 3 ulrta koskon).
+- **Usage extraction:** `usage` field from the response; ACTUAL accounting when present, ESTIMATED when not.
+- **Error classification:** HTTP 4xx → `PROVIDER` or `MODEL` failure; HTTP 429 → `QUOTA` failure; HTTP 5xx/timeout → `UNKNOWN` outcome.
+- **429 / Retry-After:** `Retry-After` header parsed; backoff applied before retry.
+- **Context overflow:** Detected via `context_length_exceeded` error code.
+
+## Evidence Status
+
+- **Verified:** Models with `verification_status: verified` have been confirmed to work through CLIProxyAPI.
+- **Unverified:** Models with `verification_status: unverified` are registered but have not been confirmed through live testing.
+- **Unknown:** Models with `verification_status: unknown` or `null` have no verification evidence.
+
+## Remaining Integration Blockers
+
+1. **Live provider validation:** Active models with `verification_status: unverified` (koskon models) require live provider calls to confirm tool calling and agentic capabilities. This requires separate user authorization and a defined test budget.
+2. **wowrouter nvidia/nemotron-3-ultra-550b-a55b:free:** Concurrency and quota group are unknown. Requires live validation to determine capacity limits.
+3. **uno models:** Tool calling is `unverified` for all uno models. If tool calling is required, these models need live validation.
+4. **Disabled providers:** 12 providers are disabled. Re-enabling requires user authorization and provider configuration.
+
+## Capacity Correctness
+
+- **Shared credentials:** `koskon-credential` is shared across all 5 koskon models. RPM is per-model (12), but the daily token limit (400000) is shared across the quota group.
+- **Model-specific limits:** `sealion coding` has model-specific limits (RPM 10, max_concurrency 4).
+- **Rate limit scope:** `model` scope means limits are per-model; `provider` scope means limits are per-provider (shared across models in the provider).
+- **Unknown limits:** `nvidia/nemotron-3-ultra-550b-a55b:free` has unknown concurrency and quota group. These remain UNKNOWN, not unlimited.
