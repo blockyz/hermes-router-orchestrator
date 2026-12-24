@@ -175,26 +175,33 @@ class TestHookEnforcement:
         assert result.get("action") != "block"
 
 
-class TestFullIntegrationPath:
-    """Test the full path from hook enforcement through operational execution."""
+class TestOperationalSliceE2E:
+    """Operational-slice E2E (E1 integrated local execution).
 
-    def test_hook_allow_then_operational_execution(self, isolated_db, mock_server):
-        """Hook allows → operational slice executes → actual content returned.
+    Classification of integration evidence:
 
-        Full path: hook (enforcement) → Scheduler → reservation → Grant →
-        adapter (mock) → lifecycle → acceptance → caller-visible result.
+    - E2 (subprocess boundary): ``TestHookEnforcement`` exercises the hook as
+      the real invocation entry point. The hook enforces policy and grant
+      consumption at the dispatch boundary.
+    - E1 (integrated local): This class exercises the operational slice
+      through the full Scheduler → reservation → Grant → adapter (mock) →
+      lifecycle → acceptance path. This is NOT the hook launching execution.
+    - E3-local / E3-live (Hermes-host integration): BLOCKED. The hook does
+      not launch the operational execution path; the genuine Hermes-host
+      integration cannot be exercised safely in this repository. Do not
+      label the operational-slice E2E as a real Hermes Desktop E2E.
+    """
+
+    def test_operational_slice_full_path(self, isolated_db, mock_server):
+        """Operational slice executes the full path with actual content.
+
+        Full path: Scheduler → reservation → Grant → adapter (mock) →
+        lifecycle → acceptance → caller-visible result.
+
+        Note: This test does NOT prove the hook launches execution. The hook
+        enforcement is tested separately in ``TestHookEnforcement`` (E2).
+        The genuine Hermes-host integration gate remains BLOCKED.
         """
-        # Step 1: Hook enforcement (real invocation entry point)
-        hook_result = _run_hook({
-            "tool_name": "delegate_task",
-            "tool_input": {"tasks": [{"option": "wp2a-local-deterministic",
-                                       "goal": "Implement a function"}]},
-            "session_id": WP2A_RUN_ID,
-        }, isolated_db)
-        assert hook_result.get("action") != "block", \
-            f"Hook should allow NORMAL model: {hook_result}"
-
-        # Step 2: Operational execution (full path)
         adapter = CliProxyApiAdapter(
             base_url=mock_server.base_url,
             api_key="synthetic-test-key",
@@ -312,9 +319,14 @@ class TestFullIntegrationPath:
         response = slice_obj.execute_task(task)
 
         # Execution succeeded but acceptance must be rejected (PENDING criterion).
+        # The actual model output is preserved; execution is not misrepresented
+        # as failed merely because acceptance failed.
         assert response["status"] == "failed"
         assert response["failure_category"] == "contract-incompatible"
-        assert response["actual_execution"] is False
+        assert response["actual_execution"] is True
+        assert response["execution_outcome"] == "succeeded"
+        assert response["acceptance_outcome"] == "rejected"
+        assert response["content"] == "mock-ok"
 
 
 class TestTaskContractFidelity:

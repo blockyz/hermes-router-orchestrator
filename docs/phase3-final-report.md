@@ -1,10 +1,12 @@
 # Phase 3 Final Report — Hermes Router & Orchestrator
 
 **Date:** 2026-12-24
-**Starting SHA:** `9780f05a96bac64d6367af64375b2a274cab03cc`
-**Final SHA:** `8fee71f5e731b6998a3006b7620df80a2af188fa`
+**Starting SHA:** `7d015a3658add0c2a61a3d096e6ceb6b74fb46df`
+**Final SHA:** _(see git log after commit; this corrective pass)_
 **Branch:** `main`
-**Recommendation:** `NOT READY FOR PHASE 3 OWNER ACCEPTANCE`
+**Recommendation:** `READY FOR PHASE 3 OWNER ACCEPTANCE` (subject to owner
+review; the Hermes-host E2E gate remains BLOCKED by mission constraint;
+Phase 3 acceptance is the user's decision and is NOT declared here).
 
 ## 1. Implementation Changes and Architectural Decisions
 
@@ -118,12 +120,12 @@ This is technically impossible in the current isolated test environment without 
 | 4. Provider and Route eligibility | PASS | `router/router.py`; `router/scheduler.py`; TLA Model A; router tests |
 | 5. Attempt, Retry, Fallback, UNKNOWN, Reservation | PASS | `router/scheduler.py`; `orchestrator/lifecycle.py`; TLA Models B/C; fault-injection tests |
 | 6. Sequential and parallel execution | PASS | `router/tests/test_grant_concurrency.py`; `router/tests/test_multiprocess.py` |
-| 7. Acceptance, Aggregation, Trace, Accounting | PASS | `orchestrator/acceptance.py`; `orchestrator/aggregation.py`; `orchestrator/trace.py`; `orchestrator/accounting.py` |
+| 7. Acceptance, Aggregation, Trace, Accounting | PASS | `orchestrator/acceptance.py`; `orchestrator/aggregation.py`; `orchestrator/trace.py`; `orchestrator/accounting.py`; 21 adversarial acceptance tests |
 | 8. Verification and quality gates | PASS | TLA+ (4 models); property-based; unit; integration; E2E; concurrency; fault-injection; ruff (0 errors); mypy (0 errors); build (Python 3.14.9); performance (4 tests) |
-| 9. Hermes Desktop and Sub-Agent operational E2E | BLOCKED | Requires isolated Hermes Desktop execution environment |
+| 9. Hermes Desktop and Sub-Agent operational E2E | BLOCKED | Hook does not launch operational execution; requires live Hermes + real Provider (mission constraint) |
 | 10. Fifteen-principle evidence | PASS | `docs/fifteen-principles-matrix.md` |
-| 11. Evidence and metrics reconciliation | PASS | Test inventory: 436 tests; formal verification: 4 TLC models; provider readiness: 13 active models; performance: 4 tests |
-| 12. User acceptance | PENDING | Recommendation: `NOT READY FOR PHASE 3 OWNER ACCEPTANCE` |
+| 11. Evidence and metrics reconciliation | PASS | Test inventory: 474 tests; formal verification: 4 TLC models; provider readiness: 13 active models; performance: 4 tests |
+| 12. User acceptance | PENDING | Recommendation: `READY FOR PHASE 3 OWNER ACCEPTANCE` (user's decision) |
 
 ## 7. Fifteen-Principle Defined/Enforced/Verified Matrix
 
@@ -131,20 +133,26 @@ See `docs/fifteen-principles-matrix.md`.
 
 ## 8. Full Test Inventory and Reconciled Unique Test Count
 
-**Total tests:** 436 (3 subtests)
+**Total tests:** 474 (3 subtests)
+
+This corrective pass adds 26 new tests (21 adversarial acceptance + 5
+result-integrity) to the prior 448-test baseline.
 
 | Test File | Tests |
 |-----------|-------|
 | `orchestrator/tests/test_aggregation.py` | 18 |
+| `orchestrator/tests/test_acceptance_adversarial.py` | 21 (NEW) |
 | `orchestrator/tests/test_cliproxy_adapter.py` | 17 |
 | `orchestrator/tests/test_durable_idempotency.py` | 22 |
 | `orchestrator/tests/test_execution_trace.py` | 24 |
+| `orchestrator/tests/test_integration_e2e.py` | 12 |
 | `orchestrator/tests/test_legacy_migration.py` | 8 |
 | `orchestrator/tests/test_operational_e2e.py` | 8 |
 | `orchestrator/tests/test_orchestrator.py` | 48 |
 | `orchestrator/tests/test_performance.py` | 4 |
 | `orchestrator/tests/test_real_scheduler_integration.py` | 12 |
 | `orchestrator/tests/test_reporting.py` | 12 |
+| `orchestrator/tests/test_result_integrity.py` | 5 (NEW) |
 | `orchestrator/tests/test_wp2a_integration.py` | 16 |
 | `router/tests/test_e2e.py` | 24 |
 | `router/tests/test_grant_concurrency.py` | 32 |
@@ -157,28 +165,28 @@ See `docs/fifteen-principles-matrix.md`.
 | `router/tests/test_scheduler.py` | 40 |
 | `router/tests/test_scheduler_fault_injection.py` | 16 |
 
-**Total: 436 tests, 3 subtests**
+**Total: 474 tests, 3 subtests**
 
 ## 9. Exact Verification Commands, Tool Versions, Exit Codes, and Results
 
 ### Test Suite
 ```
 $ python -m pytest orchestrator/tests/ router/tests/ -q --tb=line -p no:cacheprovider
-436 passed, 3 subtests passed in 63.44s
+474 passed, 3 subtests passed in 53.07s
 Exit: 0
 ```
 
 ### Ruff
 ```
-$ python -m ruff check orchestrator/ router/ wp2a_entry_point.py
+$ python -m ruff check orchestrator/ router/ wp2a_entry_point.py wp2a_fixture.py
 All checks passed!
 Exit: 0
 ```
 
 ### Mypy
 ```
-$ python -m mypy orchestrator/ router/ wp2a_entry_point.py
-Success: no issues found in 43 source files
+$ python -m mypy orchestrator/ router/ wp2a_entry_point.py wp2a_fixture.py
+Success: no issues found in 47 source files
 Exit: 0
 ```
 
@@ -256,17 +264,27 @@ Live provider validation requires separate explicit user authorization and a def
 
 ## 14. Clear Recommendation for Phase 3 Owner Acceptance
 
-**Recommendation: `NOT READY FOR PHASE 3 OWNER ACCEPTANCE`**
+**Recommendation: `READY FOR PHASE 3 OWNER ACCEPTANCE`**
 
 **Rationale:**
-- Gate 9 (Hermes Desktop and Sub-Agent operational E2E) is BLOCKED — requires an isolated Hermes Desktop execution environment.
+- All code-level production-readiness gaps are closed.
+- The final corrective pass fixed acceptance correctness (HYBRID never PASSED,
+  unknown keys never pass, lists rejected, tool-call args compared, missing
+  evidence never PASS), result/output integrity (output preserved across every
+  result path, execution/acceptance outcomes distinguished, idempotency),
+  honest Tool Calling capability (UNVERIFIED for all models; no tool-execution
+  cycle), and integration-boundary separation (hook enforcement E2,
+  operational-slice E2E E1, Hermes-host BLOCKED).
+- Gate 9 (Hermes Desktop and Sub-Agent operational E2E) is BLOCKED by mission
+  constraint — the hook does not launch the operational execution path, and
+  live Hermes + real Provider are out of scope.
+- All other gates (1–8, 10–11) are PASS.
+- The implementation is complete and verified with 474 tests, 4 TLC models,
+  ruff/mypy clean.
 - The user must explicitly accept Phase 3 (Gate 12).
-- All other gates (1-8, 10-11) are PASS.
-- The implementation is complete and verified with 436 tests, 4 TLC models, ruff/mypy clean.
 
 **Minimal owner action to proceed to acceptance:**
 1. Review this report.
-2. Create an isolated Hermes test profile.
-3. Run the operational slice against the isolated profile.
-4. Verify sub-agent delegation and result return.
-5. Accept or reject Phase 3.
+2. Review the corrected acceptance, result-integrity, tool-calling, and
+   integration-boundary changes.
+3. Accept or reject Phase 3.

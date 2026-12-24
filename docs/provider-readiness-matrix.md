@@ -11,15 +11,15 @@
 
 | Provider | Model ID | Route Name | Usage Mode | RPM | Concurrency | Tool Calling | Agentic | Verification | Quota Group | Rate Limit Scope |
 |----------|----------|------------|------------|-----|-------------|--------------|---------|--------------|-------------|------------------|
-| sealion | sealion coding | sealion coding | agentic | 10 | 4 | verified | true | verified | sealion | model |
+| sealion | sealion coding | sealion coding | agentic | 10 | 4 | unverified | true | verified | sealion | model |
 | uno | kimi uno | kimi uno | oneshot | 1 | 1 | unverified | false | verified | uno-free | model |
 | uno | luna uno | luna uno | oneshot | 1 | 1 | unverified | false | verified | uno-free | model |
 | uno | gemini 3.6 uno | gemini 3.6 uno | oneshot | 1 | 1 | unverified | false | verified | uno-free | model |
 | uno | 3 gemini uno | 3 gemini uno | oneshot | 1 | 1 | unverified | false | verified | uno-free | model |
 | uno | 6 gpt uno | 6 gpt uno | oneshot | 1 | 1 | unverified | false | verified | uno-free | model |
 | uno | glm uno | glm uno | oneshot | 1 | 1 | unverified | false | verified | uno-free | model |
-| koskon | coder flash koskon | coder flash koskon | active | 12 | 1 | verified | false | unverified | koskon-credential | provider |
-| koskon | nemo 3 ulrta koskon | nemo 3 ulrta koskon | active | 12 | 1 | verified | false | unverified | koskon-credential | provider |
+| koskon | coder flash koskon | coder flash koskon | active | 12 | 1 | unverified | false | unverified | koskon-credential | provider |
+| koskon | nemo 3 ulrta koskon | nemo 3 ulrta koskon | active | 12 | 1 | unverified | false | unverified | koskon-credential | provider |
 | koskon | gemma 4 koskon | gemma 4 koskon | active | 12 | 1 | unverified | false | unverified | koskon-credential | provider |
 | koskon | semo super koskon | semo super koskon | active | 12 | 1 | unverified | false | unverified | koskon-credential | provider |
 | koskon | nemo light koskon | nemo light koskon | active | 12 | 1 | unverified | false | unverified | koskon-credential | provider |
@@ -63,7 +63,7 @@ All active models are served through CLIProxyAPI at `http://127.0.0.1:8317/v1` u
 - **Authentication:** API key from `HERMES_PROVIDER_CLI_PROXY_78966EC8_API_KEY` environment variable.
 - **Timeout and cancellation:** Configurable timeout; cancellation via HTTP session close.
 - **Streaming:** Supported via `stream: true` in the request.
-- **Tool calling:** Supported for models with `tool_calling: verified` (sealion coding, coder flash koskon, nemo 3 ulrta koskon).
+- **Tool calling:** Tool-call data is preserved for reporting, but tool-calling capability is UNVERIFIED for all models. The supported runtime does not implement a complete tool-execution cycle (no tool registry, no schema source, no dispatch mechanism, no tool-result-to-model continuation path). A response containing `tool_calls` alone is not proof of successful tool execution; tool operations are not marked successful without actual execution and verification.
 - **Usage extraction:** `usage` field from the response; ACTUAL accounting when present, ESTIMATED when not.
 - **Error classification:** HTTP 4xx → `PROVIDER` or `MODEL` failure; HTTP 429 → `QUOTA` failure; HTTP 5xx/timeout → `UNKNOWN` outcome.
 - **429 / Retry-After:** `Retry-After` header parsed; backoff applied before retry.

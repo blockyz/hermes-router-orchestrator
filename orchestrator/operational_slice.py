@@ -139,19 +139,34 @@ class OperationalMultiProviderSlice:
         it is represented as PENDING (unverified), not PASSED.
         """
         results = []
-        actual_content = getattr(invocation_result, "content", None) or ""
+
+        # Missing evidence must never produce PASS. If there is no
+        # invocation result at all, every criterion is PENDING.
+        if invocation_result is None:
+            for criterion in task_contract.acceptance_criteria:
+                results.append(CriterionResult(
+                    criterion_id=criterion.criterion_id,
+                    verification_outcome=VerificationOutcome.PENDING,
+                    actual_result=None,
+                    verification_provenance="no-evidence",
+                ))
+            return results
+
+        actual_content = getattr(invocation_result, "content", None)
         actual_finish = getattr(invocation_result, "finish_reason", None)
         actual_tool_calls = getattr(invocation_result, "tool_calls", None)
 
         for criterion in task_contract.acceptance_criteria:
             if criterion.verification_type == VerificationType.AUTO:
                 if criterion.expected_result is not None:
-                    # Deterministic comparison against expected result.
                     if isinstance(criterion.expected_result, str):
-                        passed = actual_content.strip() == criterion.expected_result.strip()
-                    elif isinstance(criterion.expected_result, (dict, list)):
-                        # For structured expectations, compare against the
-                        # actual response data (content + tool_calls).
+                        # Missing actual content is not a pass.
+                        if actual_content is None:
+                            passed = False
+                        else:
+                            passed = (actual_content.strip()
+                                      == criterion.expected_result.strip())
+                    elif isinstance(criterion.expected_result, dict):
                         actual_data = {
                             "content": actual_content,
                             "finish_reason": actual_finish,
@@ -159,33 +174,51 @@ class OperationalMultiProviderSlice:
                         }
                         passed = self._compare_structured(
                             criterion.expected_result, actual_data)
-                    else:
+                    elif isinstance(criterion.expected_result, list):
+                        # Lists are not supported for structured comparison.
                         passed = False
-                    outcome = VerificationOutcome.PASSED if passed else VerificationOutcome.FAILED
+                    else:
+                        # Unsupported expected_result type.
+                        passed = False
+                    outcome = (VerificationOutcome.PASSED if passed
+                               else VerificationOutcome.FAILED)
                 else:
-                    # No expected_result: cannot be verified deterministically.
                     outcome = VerificationOutcome.PENDING
             elif criterion.verification_type == VerificationType.MANUAL:
                 # Manual verification cannot be automated.
                 outcome = VerificationOutcome.PENDING
             elif criterion.verification_type == VerificationType.HYBRID:
-                # Hybrid: auto-verify the deterministic portion; mark PENDING
-                # if the auto portion cannot be fully verified.
+                # HYBRID criteria have a non-automated verification component.
+                # That component cannot be verified deterministically, so the
+                # criterion must never become PASSED. The auto portion is
+                # still evaluated to detect failures; if it passes, the
+                # criterion remains PENDING (non-automated portion unverified).
                 if criterion.expected_result is not None:
                     if isinstance(criterion.expected_result, str):
-                        passed = actual_content.strip() == criterion.expected_result.strip()
-                    else:
+                        if actual_content is None:
+                            auto_passed = False
+                        else:
+                            auto_passed = (actual_content.strip()
+                                           == criterion.expected_result.strip())
+                    elif isinstance(criterion.expected_result, dict):
                         actual_data = {
                             "content": actual_content,
                             "finish_reason": actual_finish,
                             "tool_calls": actual_tool_calls,
                         }
-                        passed = self._compare_structured(
+                        auto_passed = self._compare_structured(
                             criterion.expected_result, actual_data)
-                    outcome = VerificationOutcome.PASSED if passed else VerificationOutcome.FAILED
+                    else:
+                        auto_passed = False
+                    # If the auto portion fails, the criterion fails.
+                    # If it passes, the criterion is still PENDING because
+                    # the non-automated component is unverified.
+                    outcome = (VerificationOutcome.FAILED if not auto_passed
+                               else VerificationOutcome.PENDING)
                 else:
                     outcome = VerificationOutcome.PENDING
             else:
+                # Unknown verification type: PENDING.
                 outcome = VerificationOutcome.PENDING
 
             results.append(CriterionResult(
@@ -203,16 +236,30 @@ class OperationalMultiProviderSlice:
         Supports a subset of structured comparisons:
         - If expected has a 'content' key, compare against actual content.
         - If expected has a 'finish_reason' key, compare against actual finish_reason.
-        - If expected has a 'tool_calls' key, compare tool-call names.
+        - If expected has a 'tool_calls' key, compare tool-call names and arguments.
+
+        Unknown or unsupported keys are rejected (return False) to prevent
+        silent passes.
         """
         if not isinstance(expected, dict):
             return False
+        supported_keys = {"content", "finish_reason", "tool_calls"}
         for key, expected_val in expected.items():
+            if key not in supported_keys:
+                # Unknown or unsupported key: reject, do not silently pass.
+                return False
             actual_val = actual.get(key)
-            if key == "content" and isinstance(expected_val, str):
-                if (actual_val or "").strip() != expected_val.strip():
+            if key == "content":
+                if not isinstance(expected_val, str):
                     return False
-            elif key == "finish_reason" and isinstance(expected_val, str):
+                # Missing actual content is not a pass.
+                if actual_val is None:
+                    return False
+                if actual_val.strip() != expected_val.strip():
+                    return False
+            elif key == "finish_reason":
+                if not isinstance(expected_val, str):
+                    return False
                 if (actual_val or "") != expected_val:
                     return False
             elif key == "tool_calls":
@@ -222,15 +269,56 @@ class OperationalMultiProviderSlice:
                 if len(expected_val) != len(actual_tcs):
                     return False
                 for exp_tc, act_tc in zip(expected_val, actual_tcs):
-                    if isinstance(exp_tc, str):
-                        # Compare by name
-                        act_name = (act_tc.get("function") or {}).get("name", "")
-                        if exp_tc != act_name:
+                    if not OperationalMultiProviderSlice._compare_tool_call(
+                            exp_tc, act_tc):
+                        return False
+        return True
+
+    @staticmethod
+    def _compare_tool_call(expected_tc: Any, actual_tc: dict) -> bool:
+        """Compare a single expected tool call against an actual tool call.
+
+        Compares both the function name and the required arguments.
+        A response containing tool_calls alone is not proof of successful
+        tool execution; this only verifies the requested call was emitted
+        with the required arguments.
+        """
+        if isinstance(expected_tc, str):
+            # Compare by name only (no arguments specified).
+            act_name = (actual_tc.get("function") or {}).get("name", "")
+            return expected_tc == act_name
+        if isinstance(expected_tc, dict):
+            if "name" not in expected_tc:
+                return False
+            act_name = (actual_tc.get("function") or {}).get("name", "")
+            if expected_tc["name"] != act_name:
+                return False
+            # Compare arguments if specified.
+            if "arguments" in expected_tc:
+                expected_args = expected_tc["arguments"]
+                actual_args = (actual_tc.get("function") or {}).get("arguments")
+                if isinstance(expected_args, dict):
+                    # Compare each expected argument value.
+                    if not isinstance(actual_args, dict):
+                        return False
+                    for k, v in expected_args.items():
+                        if k not in actual_args:
                             return False
-                    elif isinstance(exp_tc, dict) and "name" in exp_tc:
-                        act_name = (act_tc.get("function") or {}).get("name", "")
-                        if exp_tc["name"] != act_name:
+                        if actual_args[k] != v:
                             return False
+                elif isinstance(expected_args, list):
+                    # List of argument names that must be present.
+                    if not isinstance(actual_args, dict):
+                        return False
+                    for k in expected_args:
+                        if k not in actual_args:
+                            return False
+                else:
+                    # Unknown argument format: reject.
+                    return False
+        else:
+            # Unknown tool-call expectation format: reject.
+            return False
         return True
 
     def execute_task(self, task_contract: TaskContract) -> dict[str, Any]:
@@ -325,6 +413,8 @@ class OperationalMultiProviderSlice:
                         "errors": list(acceptance.errors),
                     },
                     "actual_execution": True,
+                    "execution_outcome": "succeeded",
+                    "acceptance_outcome": "passed",
                     "provenance": "operational-slice",
                 }
                 self._result_cache[idempotency_key] = response
@@ -338,30 +428,71 @@ class OperationalMultiProviderSlice:
                 "error_message": "Execution failed",
                 "failure_category": "execution-failed",
                 "actual_execution": False,
+                "execution_outcome": "failed",
+                "acceptance_outcome": "not-evaluated",
             }
         if state == LifecycleState.UNKNOWN_OUTCOME:
-            return {
+            # The Provider side effect may or may not have completed. To
+            # avoid repeating a possibly-completed dispatch, the outcome is
+            # cached; a repeated delivery returns this without re-dispatching.
+            response = {
                 "status": "failed",
                 "task_id": task_id,
                 "error_message": "Unknown execution outcome",
                 "failure_category": "unknown-outcome",
                 "unknown_execution": True,
                 "actual_execution": False,
+                "execution_outcome": "unknown",
+                "acceptance_outcome": "not-evaluated",
             }
+            self._result_cache[idempotency_key] = response
+            return response
         if state == LifecycleState.ACCEPTANCE_REJECTED:
-            return {
+            # Execution succeeded but acceptance failed. The actual model
+            # output is preserved and the execution is reported as having
+            # occurred; acceptance failure is not execution failure.
+            response = {
                 "status": "failed",
                 "task_id": task_id,
                 "error_message": "Acceptance rejected",
                 "failure_category": "contract-incompatible",
-                "actual_execution": False,
+                "actual_execution": True,
+                "execution_outcome": "succeeded",
+                "acceptance_outcome": "rejected",
+                "content": content,
+                "finish_reason": finish_reason,
+                "tool_calls": tool_calls,
+                "invocation_result": {
+                    "outcome": self.protected_adapter.last_result.outcome.value
+                    if self.protected_adapter.last_result else None,
+                    "resolved_model": self.protected_adapter.last_result.resolved_model
+                    if self.protected_adapter.last_result else None,
+                    "provider": self.protected_adapter.last_result.provider
+                    if self.protected_adapter.last_result else None,
+                    "token_usage": token_usage,
+                    "content": content,
+                    "finish_reason": finish_reason,
+                    "tool_calls": tool_calls,
+                },
+                "acceptance": {
+                    "success": acceptance.success if acceptance else False,
+                    "errors": list(acceptance.errors)
+                    if acceptance else ["acceptance not evaluated"],
+                },
+                "provenance": "operational-slice",
             }
+            # The Provider side effect completed; cache so a repeated
+            # delivery/reporting does not repeat it.
+            self._result_cache[idempotency_key] = response
+            return response
         return {
             "status": "failed",
             "task_id": task_id,
             "error_message": f"Unexpected lifecycle state: {state.value}",
             "failure_category": "unexpected",
             "actual_execution": False,
+            "execution_outcome": "unknown",
+            "acceptance_outcome": "not-evaluated",
         }
 
     # -- parent request (root/child delegation) ----------------------------
@@ -371,8 +502,14 @@ class OperationalMultiProviderSlice:
         Each task is executed through the full operational path. The parent
         state is determined by the ALL_REQUIRED policy via
         :func:`aggregate_parent_result`.
+
+        Each task's actual output (content, finish reason, tool calls) is
+        captured from the return value of :meth:`execute_task` and included in
+        the parent response, associated with its task ID.
         """
         task_results = []
+        task_outputs: dict[str, Any] = {}
+        any_executed = False
         for task in parent_request.tasks:
             if self._cancelled:
                 from .results import TaskResult
@@ -380,7 +517,19 @@ class OperationalMultiProviderSlice:
                     task_id=task.task_id, state=TaskState.CANCELLED,
                     result_summary=self._cancel_reason or "cancelled"))
                 continue
-            self.execute_task(task)
+            task_response = self.execute_task(task)
+            # Preserve the actual task output, associated with its task ID.
+            task_outputs[task.task_id] = {
+                "status": task_response.get("status"),
+                "content": task_response.get("content"),
+                "finish_reason": task_response.get("finish_reason"),
+                "tool_calls": task_response.get("tool_calls"),
+                "actual_execution": task_response.get("actual_execution"),
+                "execution_outcome": task_response.get("execution_outcome"),
+                "acceptance_outcome": task_response.get("acceptance_outcome"),
+            }
+            if task_response.get("actual_execution"):
+                any_executed = True
             # Use the authoritative TaskResult owned by the Lifecycle (it has
             # the valid acceptance evaluation when SUCCEEDED).
             tr = self.lifecycle.get_task_result(task.task_id)
@@ -408,8 +557,7 @@ class OperationalMultiProviderSlice:
             "objective": parent_request.objective,
             "task_count": len(parent_request.tasks),
             "task_results": parent_result.to_dict(),
-            "actual_execution": any(
-                tr.state == TaskState.SUCCEEDED for tr in task_results
-            ),
+            "task_outputs": task_outputs,
+            "actual_execution": any_executed,
             "provenance": "operational-slice",
         }

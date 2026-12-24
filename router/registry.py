@@ -137,25 +137,33 @@ def build_catalog() -> list[CatalogEntry]:
 
 
 def build_capability_evidence() -> list[CapabilityEvidence]:
-    """Build capability evidence from Phase 1/2/2.1 artifacts."""
+    """Build capability evidence from Phase 1/2/2.1 artifacts.
+
+    Tool-calling capability is UNVERIFIED for every model because the
+    supported runtime does not implement a complete tool-execution cycle:
+    there is no tool registry, no schema source, no dispatch mechanism, and
+    no tool-result-to-model continuation path. The adapter preserves
+    tool-call data for reporting, but a response containing ``tool_calls``
+    alone is not proof of successful tool execution.
+    """
     evidence = []
 
     # Koskon models (Phase 1)
     evidence.append(CapabilityEvidence(
         model_id="coder flash koskon", capability_group=CAP_ROUTINE_CODING,
-        task_class="coding", adapter=ADAPTER_AGENTIC, tool_calling=VERIFIED,
+        task_class="coding", adapter=ADAPTER_AGENTIC, tool_calling=UNVERIFIED,
         coding_score="7/7", debugging_score="2/2", review_score="4/4",
         latency_s=2.7, token_accounting_confidence="partial",
         evidence_source="phase1_benchmark", sample_count=7, evidence_state=VERIFIED))
     evidence.append(CapabilityEvidence(
         model_id="nemo 3 ulrta koskon", capability_group=CAP_DEEP_DEBUGGING,
-        task_class="debugging", adapter=ADAPTER_AGENTIC, tool_calling=VERIFIED,
+        task_class="debugging", adapter=ADAPTER_AGENTIC, tool_calling=UNVERIFIED,
         coding_score="7/7", debugging_score="2/2", review_score="4/4",
         latency_s=14.3, token_accounting_confidence="partial",
         evidence_source="phase1_benchmark", sample_count=7, evidence_state=VERIFIED))
     evidence.append(CapabilityEvidence(
         model_id="nemo 3 ulrta koskon", capability_group=CAP_ARCHITECTURE,
-        task_class="architecture", adapter=ADAPTER_AGENTIC, tool_calling=VERIFIED,
+        task_class="architecture", adapter=ADAPTER_AGENTIC, tool_calling=UNVERIFIED,
         latency_s=14.3, token_accounting_confidence="partial",
         evidence_source="phase1_benchmark", sample_count=7, evidence_state=VERIFIED))
 
