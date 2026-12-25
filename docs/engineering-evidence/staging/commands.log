@@ -1,0 +1,139 @@
+## stage
+export TMPDIR=X:/hermes-staging/tmp TEMP=X:/hermes-staging/tmp TMP=X:/hermes-staging/tmp HERMES_HOME=X:/hermes-staging/tests PYTHONDONTWRITEBYTECODE=1; export HERMES_ROUTER_DB=X:/hermes-staging/tests/router.db NO_PROXY="*"; python staging/launch.py "C:/Program Files/WindowsApps/NousResearch.HermesBundled_2026.8587.2368.0_x64__e60prshbsznhj/app/resources/agent-payload"
+X:\hermes-staging\run-kjzuylii
+E:\hermes\tools\python-3.14.9+20261021-win32-x64\python.exe [ShellHookSpec(event='pre_tool_call', command='E:\\hermes\\tools\\python-3.14.9+20261021-win32-x64\\python.exe X:\\hermes-staging\\workspace\\router\\hooks\\pre_tool_call_enforce.py', matcher='delegate_task', timeout=60, fail_closed=True, async_rewake=False, max_consecutive_wakes=20), ShellHookSpec(event='pre_tool_call', command='E:\\hermes\\tools\\python-3.14.9+20261021-win32-x64\\python.exe X:\\hermes-staging\\workspace\\router\\hooks\\pre_tool_call_enforce.py', matcher='ask_model_once', timeout=60, fail_closed=True, async_rewake=False, max_consecutive_wakes=20)] (<function shell_hook[pre_tool_call:E:\hermes\tools\python-3.14.9+20261021-win32-x64\python.exe X:\hermes-staging\workspace\router\hooks\pre_tool_call_enforce.py] at 0x0000023B1FD75F30>, <function shell_hook[pre_tool_call:E:\hermes\tools\python-3.14.9+20261021-win32-x64\python.exe X:\hermes-staging\workspace\router\hooks\pre_tool_call_enforce.py] at 0x0000023B1FD76090>)
+C:\Program Files\WindowsApps\NousResearch.HermesBundled_2026.8587.2368.0_x64__e60prshbsznhj\app\resources\agent-payload\venv\Lib\site-packages\requests\__init__.py:92: RequestsDependencyWarning: Unable to find acceptable character detection dependency (chardet or charset_normalizer).
+  warnings.warn(
+Plugin 'platforms/a2a': client-tool pre-registration failed before registering any of its 5 declared tool(s) (DLL load failed while importing _pydantic_core: Access is denied.). The remainder will be missing from CLI/TUI sessions.
+success {'count': 1, 'grant': 1, 'reservation': [('CONSUMED', '2026-12-25T20:48:35Z', 'success:success', None, 'UNKNOWN')], 'approval': [(1,)], 'status': 'SUCCEEDED', 'execution': 'succeeded', 'acceptance': 'passed', 'usage': {'accounting': 'ACTUAL', 'known_tokens': 15, 'total_tokens': 15}, 'hook': None}
+unapproved {'count': 0, 'grant': 0, 'reservation': [], 'approval': [], 'status': 'Not authorized', 'execution': None, 'acceptance': None, 'usage': None, 'hook': None}
+expired {'count': 0, 'grant': 0, 'reservation': [], 'approval': [(0,)], 'status': 'Not authorized', 'execution': None, 'acceptance': None, 'usage': None, 'hook': None}
+session {'count': 0, 'grant': 0, 'reservation': [], 'approval': [(0,)], 'status': 'Not authorized', 'execution': None, 'acceptance': None, 'usage': None, 'hook': None}
+principal {'count': 0, 'grant': 0, 'reservation': [], 'approval': [(0,)], 'status': 'Not authorized', 'execution': None, 'acceptance': None, 'usage': None, 'hook': None}
+concurrent {'count': 1, 'grant': 1, 'reservation': [('CONSUMED', '2026-12-25T20:48:43Z', 'concurrent:concurrent', None, 'UNKNOWN')], 'approval': [(1,)], 'status': 'SUCCEEDED', 'execution': 'succeeded', 'acceptance': 'passed', 'usage': {'accounting': 'ACTUAL', 'known_tokens': 15, 'total_tokens': 15}, 'hook': None}
+exception {'count': 0, 'grant': 0, 'reservation': [], 'approval': [(1,)], 'status': 'Request not completed; check run state before resubmitting', 'execution': None, 'acceptance': None, 'usage': None, 'hook': None}
+route {'count': 0, 'grant': 0, 'reservation': [], 'approval': [(0,)], 'status': 'Unresolved model option other', 'execution': None, 'acceptance': None, 'usage': None, 'hook': 'Unresolved model option other'}
+ambiguous {'count': 0, 'grant': 0, 'reservation': [], 'approval': [(0,)], 'status': 'Missing or ambiguous route local', 'execution': None, 'acceptance': None, 'usage': None, 'hook': 'Missing or ambiguous route local'}
+missing-state {'count': 0, 'grant': 0, 'reservation': [], 'approval': [(0,)], 'status': 'Unresolved model option local', 'execution': None, 'acceptance': None, 'usage': None, 'hook': 'Unresolved model option local'}
+malformed {'count': 0, 'grant': 0, 'reservation': [], 'approval': [(0,)], 'status': 'Unresolved model option local', 'execution': None, 'acceptance': None, 'usage': None, 'hook': 'Unresolved model option local'}
+missing-model {'count': 0, 'grant': 0, 'reservation': [], 'approval': [(0,)], 'status': 'Route local retired or unavailable', 'execution': None, 'acceptance': None, 'usage': None, 'hook': 'Route local retired or unavailable'}
+stale {'count': 0, 'grant': 0, 'reservation': [], 'approval': [(0,)], 'status': 'Unresolved model option local', 'execution': None, 'acceptance': None, 'usage': None, 'hook': 'Unresolved model option local'}
+digest {'count': 0, 'grant': 0, 'reservation': [], 'approval': [(0,)], 'status': 'Unresolved model option local', 'execution': None, 'acceptance': None, 'usage': None, 'hook': 'Unresolved model option local'}
+disabled {'count': 0, 'grant': 0, 'reservation': [], 'approval': [(0,)], 'status': 'Route local retired or unavailable', 'execution': None, 'acceptance': None, 'usage': None, 'hook': 'Route local retired or unavailable'}
+grant {'count': 0, 'grant': 0, 'reservation': [('RELEASED', None, 'grant:grant', None, 'UNKNOWN')], 'approval': [(1,)], 'status': 'FAILED', 'execution': 'failed', 'acceptance': 'not-evaluated', 'usage': {'accounting': 'UNKNOWN', 'known_tokens': 0, 'total_tokens': None}, 'hook': None}
+limit {'count': 0, 'grant': 0, 'reservation': [('RELEASED', None, 'limit:limit', None, 'UNKNOWN')], 'approval': [(1,)], 'status': 'FAILED', 'execution': 'failed', 'acceptance': 'not-evaluated', 'usage': {'accounting': 'UNKNOWN', 'known_tokens': 0, 'total_tokens': None}, 'hook': None}
+claim {'count': 0, 'grant': 0, 'reservation': [('RELEASED', None, 'claim:claim', None, 'UNKNOWN')], 'approval': [(1,)], 'status': 'FAILED', 'execution': 'not-started', 'acceptance': 'not-evaluated', 'usage': {'accounting': 'UNKNOWN', 'known_tokens': 0, 'total_tokens': None}, 'hook': None}
+pre {'count': 0, 'grant': 0, 'reservation': [], 'approval': [(1,)], 'status': 'FAILED', 'execution': None, 'acceptance': None, 'usage': {'accounting': 'UNKNOWN', 'known_tokens': 0, 'total_tokens': None}, 'hook': None}
+stream {'count': 1, 'grant': 1, 'reservation': [('CONSUMED', '2026-12-25T20:48:56Z', 'stream:stream', None, 'UNKNOWN')], 'approval': [(1,)], 'status': 'SUCCEEDED', 'execution': 'succeeded', 'acceptance': 'passed', 'usage': {'accounting': 'ACTUAL', 'known_tokens': 15, 'total_tokens': 15}, 'hook': None}
+invalid {'count': 1, 'grant': 1, 'reservation': [('CONSUMED', '2026-12-25T20:48:57Z', 'invalid:invalid', None, 'UNKNOWN')], 'approval': [(1,)], 'status': 'FAILED', 'execution': 'succeeded', 'acceptance': 'rejected', 'usage': {'accounting': 'UNKNOWN', 'known_tokens': 0, 'total_tokens': None}, 'hook': None}
+reject {'count': 1, 'grant': 1, 'reservation': [('CONSUMED', '2026-12-25T20:48:58Z', 'reject:reject', None, 'UNKNOWN')], 'approval': [(1,)], 'status': 'FAILED', 'execution': 'succeeded', 'acceptance': 'rejected', 'usage': {'accounting': 'ACTUAL', 'known_tokens': 15, 'total_tokens': 15}, 'hook': None}
+cancel {'count': 1, 'grant': 1, 'reservation': [('CONSUMED', '2026-12-25T20:48:59Z', 'cancel:cancel', None, 'UNKNOWN')], 'approval': [(1,)], 'status': 'CANCELLED', 'execution': 'succeeded', 'acceptance': 'passed', 'usage': {'accounting': 'ACTUAL', 'known_tokens': 15, 'total_tokens': 15}, 'hook': None}
+incomplete {'count': 1, 'grant': 1, 'reservation': [('UNKNOWN_OUTCOME', '2026-12-25T20:49:00Z', 'incomplete:incomplete', None, 'UNKNOWN')], 'approval': [(1,)], 'status': 'FAILED', 'execution': 'unknown', 'acceptance': 'not-evaluated', 'usage': {'accounting': 'UNKNOWN', 'known_tokens': 0, 'total_tokens': None}, 'hook': None}
+timeout {'count': 1, 'grant': 1, 'reservation': [('UNKNOWN_OUTCOME', '2026-12-25T20:49:01Z', 'timeout:timeout', None, 'UNKNOWN')], 'approval': [(1,)], 'status': 'FAILED', 'execution': 'unknown', 'acceptance': 'not-evaluated', 'usage': {'accounting': 'UNKNOWN', 'known_tokens': 0, 'total_tokens': None}, 'hook': None}
+----------------------------------------
+Exception occurred during processing of request from ('127.0.0.1', 63559)
+Traceback (most recent call last):
+  File "E:\hermes\tools\python-3.14.9+20261021-win32-x64\Lib\socketserver.py", line 318, in _handle_request_noblock
+    self.process_request(request, client_address)
+    ~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "E:\hermes\tools\python-3.14.9+20261021-win32-x64\Lib\socketserver.py", line 349, in process_request
+    self.finish_request(request, client_address)
+    ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "E:\hermes\tools\python-3.14.9+20261021-win32-x64\Lib\socketserver.py", line 362, in finish_request
+    self.RequestHandlerClass(request, client_address, self)
+    ~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "E:\hermes\tools\python-3.14.9+20261021-win32-x64\Lib\socketserver.py", line 766, in __init__
+    self.handle()
+    ~~~~~~~~~~~^^
+  File "E:\hermes\tools\python-3.14.9+20261021-win32-x64\Lib\http\server.py", line 500, in handle
+    self.handle_one_request()
+    ~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "E:\hermes\tools\python-3.14.9+20261021-win32-x64\Lib\http\server.py", line 488, in handle_one_request
+    method()
+    ~~~~~~^^
+  File "X:\hermes-staging\workspace\orchestrator\tests\mock_provider.py", line 82, in do_POST
+    self.wfile.write(resp_body)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^
+  File "E:\hermes\tools\python-3.14.9+20261021-win32-x64\Lib\socketserver.py", line 845, in write
+    self._sock.sendall(b)
+    ~~~~~~~~~~~~~~~~~~^^^
+ConnectionAbortedError: [WinError 10053] An established connection was aborted by the software in your host machine
+----------------------------------------
+missing script: E:\hermes\tools\python-3.14.9+20261021-win32-x64\python.exe: can't open file 'X:\\hermes-staging\\run-kjzuylii\\absent.py': [Errno 2] No such file or directory
+Verified host pid 9132 requests 8 cases 27
+exit=0
+
+## focused
+export TMPDIR=X:/hermes-staging/tmp TEMP=X:/hermes-staging/tmp TMP=X:/hermes-staging/tmp HERMES_HOME=X:/hermes-staging/tests PYTHONDONTWRITEBYTECODE=1; export HERMES_ROUTER_DB=X:/hermes-staging/tests/router.db NO_PROXY="*"; python -m pytest -q --tb=short staging orchestrator/tests/test_staging_protocol.py test_mission.py orchestrator/tests/test_system_boundary.py orchestrator/tests/test_acceptance_properties.py router/tests/test_property_based.py router/tests/test_hook_subprocess.py router/tests/test_grant_concurrency.py orchestrator/tests/test_durable_idempotency.py
+........................................................................ [ 47%]
+........................................................................ [ 95%]
+.......                                                                  [100%]
+151 passed in 57.63s
+exit=0
+
+## types
+export TMPDIR=X:/hermes-staging/tmp TEMP=X:/hermes-staging/tmp TMP=X:/hermes-staging/tmp HERMES_HOME=X:/hermes-staging/tests PYTHONDONTWRITEBYTECODE=1; export HERMES_ROUTER_DB=X:/hermes-staging/tests/router.db NO_PROXY="*"; python -m mypy orchestrator router wp2a_entry_point.py wp2a_fixture.py test_mission.py conftest.py staging
+orchestrator\tests\mock_provider.py:31: note: By default the bodies of untyped functions are not checked, consider using --check-untyped-defs  [annotation-unchecked]
+orchestrator\tests\mock_provider.py:32: note: By default the bodies of untyped functions are not checked, consider using --check-untyped-defs  [annotation-unchecked]
+orchestrator\tests\mock_provider.py:33: note: By default the bodies of untyped functions are not checked, consider using --check-untyped-defs  [annotation-unchecked]
+orchestrator\tests\test_aggregation.py:75: note: By default the bodies of untyped functions are not checked, consider using --check-untyped-defs  [annotation-unchecked]
+orchestrator\tests\test_orchestrator.py:1211: note: By default the bodies of untyped functions are not checked, consider using --check-untyped-defs  [annotation-unchecked]
+orchestrator\tests\test_orchestrator.py:1592: note: By default the bodies of untyped functions are not checked, consider using --check-untyped-defs  [annotation-unchecked]
+Success: no issues found in 69 source files
+exit=0
+
+## lint
+export TMPDIR=X:/hermes-staging/tmp TEMP=X:/hermes-staging/tmp TMP=X:/hermes-staging/tmp HERMES_HOME=X:/hermes-staging/tests PYTHONDONTWRITEBYTECODE=1; export HERMES_ROUTER_DB=X:/hermes-staging/tests/router.db NO_PROXY="*"; python -m ruff check orchestrator router wp2a_entry_point.py wp2a_fixture.py test_mission.py conftest.py staging acceptance/installed_registry.py
+All checks passed!
+exit=0
+
+## compile
+export TMPDIR=X:/hermes-staging/tmp TEMP=X:/hermes-staging/tmp TMP=X:/hermes-staging/tmp HERMES_HOME=X:/hermes-staging/tests PYTHONDONTWRITEBYTECODE=1; export HERMES_ROUTER_DB=X:/hermes-staging/tests/router.db NO_PROXY="*"; python -m compileall -q orchestrator router wp2a_entry_point.py wp2a_fixture.py test_mission.py conftest.py staging acceptance
+
+exit=0
+
+## full
+export TMPDIR=X:/hermes-staging/tmp TEMP=X:/hermes-staging/tmp TMP=X:/hermes-staging/tmp HERMES_HOME=X:/hermes-staging/tests PYTHONDONTWRITEBYTECODE=1; export HERMES_ROUTER_DB=X:/hermes-staging/tests/router.db NO_PROXY="*"; python -m pytest -q --tb=short --junitxml=X:/hermes-staging/tests/final.xml
+........................................................................ [  9%]
+........................................................................ [ 19%]
+..................................................................... [ 29%]
+........................................................................ [ 39%]
+........................................................................ [ 49%]
+........................................................................ [ 59%]
+........................................................................ [ 69%]
+........................................................................ [ 79%]
+........................................................................ [ 88%]
+........................................................................ [ 98%]
+........                                                                 [100%]
+725 passed, 3 subtests passed in 167.43s (0:02:47)
+exit=0
+
+## external
+export TMPDIR=X:/hermes-staging/tmp TEMP=X:/hermes-staging/tmp TMP=X:/hermes-staging/tmp HERMES_HOME=X:/hermes-staging/tests PYTHONDONTWRITEBYTECODE=1; export HERMES_ROUTER_DB=X:/hermes-staging/tests/router.db NO_PROXY="*"; python -c 'import ast,json,os,tempfile,subprocess
+from pathlib import Path
+from unittest.mock import patch
+from staging.projection import bind,publish
+source=Path('"'"'X:/hermes-staging/external/scripts/sync_models.py'"'"').read_text(encoding='"'"'utf8'"'"')
+tree=ast.parse(source)
+tree.body=[f for f in tree.body if isinstance(f,ast.FunctionDef) and f.name in ('"'"'eligible_routes'"'"','"'"'set_model_map'"'"')]
+assert len(tree.body)==2
+exec(compile(tree,'"'"'patched-copy'"'"','"'"'exec'"'"'))
+row={'"'"'route_name'"'"':'"'"'local'"'"','"'"'provider'"'"':'"'"'loopback'"'"','"'"'model_id'"'"':'"'"'fixture'"'"','"'"'usage_mode'"'"':'"'"'agentic'"'"'}
+with tempfile.TemporaryDirectory() as tmp:
+    d=Path(tmp).resolve();os.environ.update(bind(d))
+    for file in ('"'"'config.yaml'"'"','"'"'provider.json'"'"'):(d/file).write_bytes((Path('"'"'X:/hermes-staging/run-kjzuylii/success'"'"')/file).read_bytes())
+    publish(d)
+    with patch.object(subprocess,'"'"'run'"'"',side_effect=subprocess.CalledProcessError(1,'"'"'writer'"'"')) as writer:
+        for models in ([],[row,row],[dict(row,removed=True)]):
+            try:set_model_map(eligible_routes({'"'"'models'"'"':models}),False)
+            except ValueError:pass
+            else:raise AssertionError
+        writer.assert_not_called()
+        routes=eligible_routes({'"'"'models'"'"':[row]});assert routes==[{'"'"'name'"'"':'"'"'local'"'"','"'"'provider'"'"':'"'"'loopback'"'"','"'"'model'"'"':'"'"'fixture'"'"'}]
+        try:set_model_map(routes,False)
+        except subprocess.CalledProcessError:assert writer.call_args.kwargs['"'"'check'"'"']
+        else:raise AssertionError
+        print('"'"'patched copy: exact route, invalid/empty no write, writer failure propagated'"'"')
+'
+patched copy: exact route, invalid/empty no write, writer failure propagated
+exit=0

@@ -1,0 +1,554 @@
+{
+  "success": {
+    "count": 1,
+    "grant": 1,
+    "reservation": [
+      [
+        "CONSUMED",
+        "2026-12-25T20:48:35Z",
+        "success:success",
+        null,
+        "UNKNOWN"
+      ]
+    ],
+    "approval": [
+      [
+        1
+      ]
+    ],
+    "status": "SUCCEEDED",
+    "execution": "succeeded",
+    "acceptance": "passed",
+    "usage": {
+      "accounting": "ACTUAL",
+      "known_tokens": 15,
+      "total_tokens": 15
+    },
+    "hook": null,
+    "replay": "Approval already redeemed"
+  },
+  "reserved-ask": {
+    "count": 0,
+    "grant": 1,
+    "reservation": [],
+    "approval": [
+      [
+        0
+      ]
+    ],
+    "status": "hook-only: allowed once, replay denied",
+    "execution": null,
+    "acceptance": null,
+    "usage": null
+  },
+  "reserved-delegate": {
+    "count": 0,
+    "grant": 1,
+    "reservation": [],
+    "approval": [
+      [
+        0
+      ]
+    ],
+    "status": "hook-only: allowed once, replay denied",
+    "execution": null,
+    "acceptance": null,
+    "usage": null
+  },
+  "unapproved": {
+    "count": 0,
+    "grant": 0,
+    "reservation": [],
+    "approval": [],
+    "status": "Not authorized",
+    "execution": null,
+    "acceptance": null,
+    "usage": null,
+    "hook": null,
+    "replay": "Not authorized"
+  },
+  "expired": {
+    "count": 0,
+    "grant": 0,
+    "reservation": [],
+    "approval": [
+      [
+        0
+      ]
+    ],
+    "status": "Not authorized",
+    "execution": null,
+    "acceptance": null,
+    "usage": null,
+    "hook": null,
+    "replay": "Not authorized"
+  },
+  "session": {
+    "count": 0,
+    "grant": 0,
+    "reservation": [],
+    "approval": [
+      [
+        0
+      ]
+    ],
+    "status": "Not authorized",
+    "execution": null,
+    "acceptance": null,
+    "usage": null,
+    "hook": null,
+    "replay": "Not authorized"
+  },
+  "principal": {
+    "count": 0,
+    "grant": 0,
+    "reservation": [],
+    "approval": [
+      [
+        0
+      ]
+    ],
+    "status": "Not authorized",
+    "execution": null,
+    "acceptance": null,
+    "usage": null,
+    "hook": null,
+    "replay": "Not authorized"
+  },
+  "concurrent": {
+    "count": 1,
+    "grant": 1,
+    "reservation": [
+      [
+        "CONSUMED",
+        "2026-12-25T20:48:43Z",
+        "concurrent:concurrent",
+        null,
+        "UNKNOWN"
+      ]
+    ],
+    "approval": [
+      [
+        1
+      ]
+    ],
+    "status": "SUCCEEDED",
+    "execution": "succeeded",
+    "acceptance": "passed",
+    "usage": {
+      "accounting": "ACTUAL",
+      "known_tokens": 15,
+      "total_tokens": 15
+    },
+    "hook": null,
+    "replay": "Approval already redeemed"
+  },
+  "exception": {
+    "count": 0,
+    "grant": 0,
+    "reservation": [],
+    "approval": [
+      [
+        1
+      ]
+    ],
+    "status": "Request not completed; check run state before resubmitting",
+    "execution": null,
+    "acceptance": null,
+    "usage": null,
+    "hook": null,
+    "replay": "Approval already redeemed"
+  },
+  "route": {
+    "count": 0,
+    "grant": 0,
+    "reservation": [],
+    "approval": [
+      [
+        0
+      ]
+    ],
+    "status": "Unresolved model option other",
+    "execution": null,
+    "acceptance": null,
+    "usage": null,
+    "hook": "Unresolved model option other"
+  },
+  "ambiguous": {
+    "count": 0,
+    "grant": 0,
+    "reservation": [],
+    "approval": [
+      [
+        0
+      ]
+    ],
+    "status": "Missing or ambiguous route local",
+    "execution": null,
+    "acceptance": null,
+    "usage": null,
+    "hook": "Missing or ambiguous route local"
+  },
+  "missing-state": {
+    "count": 0,
+    "grant": 0,
+    "reservation": [],
+    "approval": [
+      [
+        0
+      ]
+    ],
+    "status": "Unresolved model option local",
+    "execution": null,
+    "acceptance": null,
+    "usage": null,
+    "hook": "Unresolved model option local"
+  },
+  "malformed": {
+    "count": 0,
+    "grant": 0,
+    "reservation": [],
+    "approval": [
+      [
+        0
+      ]
+    ],
+    "status": "Unresolved model option local",
+    "execution": null,
+    "acceptance": null,
+    "usage": null,
+    "hook": "Unresolved model option local"
+  },
+  "missing-model": {
+    "count": 0,
+    "grant": 0,
+    "reservation": [],
+    "approval": [
+      [
+        0
+      ]
+    ],
+    "status": "Route local retired or unavailable",
+    "execution": null,
+    "acceptance": null,
+    "usage": null,
+    "hook": "Route local retired or unavailable"
+  },
+  "stale": {
+    "count": 0,
+    "grant": 0,
+    "reservation": [],
+    "approval": [
+      [
+        0
+      ]
+    ],
+    "status": "Unresolved model option local",
+    "execution": null,
+    "acceptance": null,
+    "usage": null,
+    "hook": "Unresolved model option local"
+  },
+  "digest": {
+    "count": 0,
+    "grant": 0,
+    "reservation": [],
+    "approval": [
+      [
+        0
+      ]
+    ],
+    "status": "Unresolved model option local",
+    "execution": null,
+    "acceptance": null,
+    "usage": null,
+    "hook": "Unresolved model option local"
+  },
+  "disabled": {
+    "count": 0,
+    "grant": 0,
+    "reservation": [],
+    "approval": [
+      [
+        0
+      ]
+    ],
+    "status": "Route local retired or unavailable",
+    "execution": null,
+    "acceptance": null,
+    "usage": null,
+    "hook": "Route local retired or unavailable"
+  },
+  "grant": {
+    "count": 0,
+    "grant": 0,
+    "reservation": [
+      [
+        "RELEASED",
+        null,
+        "grant:grant",
+        null,
+        "UNKNOWN"
+      ]
+    ],
+    "approval": [
+      [
+        1
+      ]
+    ],
+    "status": "FAILED",
+    "execution": "failed",
+    "acceptance": "not-evaluated",
+    "usage": {
+      "accounting": "UNKNOWN",
+      "known_tokens": 0,
+      "total_tokens": null
+    },
+    "hook": null,
+    "replay": "Approval already redeemed"
+  },
+  "limit": {
+    "count": 0,
+    "grant": 0,
+    "reservation": [
+      [
+        "RELEASED",
+        null,
+        "limit:limit",
+        null,
+        "UNKNOWN"
+      ]
+    ],
+    "approval": [
+      [
+        1
+      ]
+    ],
+    "status": "FAILED",
+    "execution": "failed",
+    "acceptance": "not-evaluated",
+    "usage": {
+      "accounting": "UNKNOWN",
+      "known_tokens": 0,
+      "total_tokens": null
+    },
+    "hook": null,
+    "replay": "Approval already redeemed"
+  },
+  "claim": {
+    "count": 0,
+    "grant": 0,
+    "reservation": [
+      [
+        "RELEASED",
+        null,
+        "claim:claim",
+        null,
+        "UNKNOWN"
+      ]
+    ],
+    "approval": [
+      [
+        1
+      ]
+    ],
+    "status": "FAILED",
+    "execution": "not-started",
+    "acceptance": "not-evaluated",
+    "usage": {
+      "accounting": "UNKNOWN",
+      "known_tokens": 0,
+      "total_tokens": null
+    },
+    "hook": null,
+    "replay": "Approval already redeemed"
+  },
+  "pre": {
+    "count": 0,
+    "grant": 0,
+    "reservation": [],
+    "approval": [
+      [
+        1
+      ]
+    ],
+    "status": "FAILED",
+    "execution": null,
+    "acceptance": null,
+    "usage": {
+      "accounting": "UNKNOWN",
+      "known_tokens": 0,
+      "total_tokens": null
+    },
+    "hook": null,
+    "replay": "Approval already redeemed"
+  },
+  "stream": {
+    "count": 1,
+    "grant": 1,
+    "reservation": [
+      [
+        "CONSUMED",
+        "2026-12-25T20:48:56Z",
+        "stream:stream",
+        null,
+        "UNKNOWN"
+      ]
+    ],
+    "approval": [
+      [
+        1
+      ]
+    ],
+    "status": "SUCCEEDED",
+    "execution": "succeeded",
+    "acceptance": "passed",
+    "usage": {
+      "accounting": "ACTUAL",
+      "known_tokens": 15,
+      "total_tokens": 15
+    },
+    "hook": null,
+    "replay": "Approval already redeemed"
+  },
+  "invalid": {
+    "count": 1,
+    "grant": 1,
+    "reservation": [
+      [
+        "CONSUMED",
+        "2026-12-25T20:48:57Z",
+        "invalid:invalid",
+        null,
+        "UNKNOWN"
+      ]
+    ],
+    "approval": [
+      [
+        1
+      ]
+    ],
+    "status": "FAILED",
+    "execution": "succeeded",
+    "acceptance": "rejected",
+    "usage": {
+      "accounting": "UNKNOWN",
+      "known_tokens": 0,
+      "total_tokens": null
+    },
+    "hook": null,
+    "replay": "Approval already redeemed"
+  },
+  "reject": {
+    "count": 1,
+    "grant": 1,
+    "reservation": [
+      [
+        "CONSUMED",
+        "2026-12-25T20:48:58Z",
+        "reject:reject",
+        null,
+        "UNKNOWN"
+      ]
+    ],
+    "approval": [
+      [
+        1
+      ]
+    ],
+    "status": "FAILED",
+    "execution": "succeeded",
+    "acceptance": "rejected",
+    "usage": {
+      "accounting": "ACTUAL",
+      "known_tokens": 15,
+      "total_tokens": 15
+    },
+    "hook": null,
+    "replay": "Approval already redeemed"
+  },
+  "cancel": {
+    "count": 1,
+    "grant": 1,
+    "reservation": [
+      [
+        "CONSUMED",
+        "2026-12-25T20:48:59Z",
+        "cancel:cancel",
+        null,
+        "UNKNOWN"
+      ]
+    ],
+    "approval": [
+      [
+        1
+      ]
+    ],
+    "status": "CANCELLED",
+    "execution": "succeeded",
+    "acceptance": "passed",
+    "usage": {
+      "accounting": "ACTUAL",
+      "known_tokens": 15,
+      "total_tokens": 15
+    },
+    "hook": null,
+    "replay": "Approval already redeemed"
+  },
+  "incomplete": {
+    "count": 1,
+    "grant": 1,
+    "reservation": [
+      [
+        "UNKNOWN_OUTCOME",
+        "2026-12-25T20:49:00Z",
+        "incomplete:incomplete",
+        null,
+        "UNKNOWN"
+      ]
+    ],
+    "approval": [
+      [
+        1
+      ]
+    ],
+    "status": "FAILED",
+    "execution": "unknown",
+    "acceptance": "not-evaluated",
+    "usage": {
+      "accounting": "UNKNOWN",
+      "known_tokens": 0,
+      "total_tokens": null
+    },
+    "hook": null,
+    "replay": "Approval already redeemed"
+  },
+  "timeout": {
+    "count": 1,
+    "grant": 1,
+    "reservation": [
+      [
+        "UNKNOWN_OUTCOME",
+        "2026-12-25T20:49:01Z",
+        "timeout:timeout",
+        null,
+        "UNKNOWN"
+      ]
+    ],
+    "approval": [
+      [
+        1
+      ]
+    ],
+    "status": "FAILED",
+    "execution": "unknown",
+    "acceptance": "not-evaluated",
+    "usage": {
+      "accounting": "UNKNOWN",
+      "known_tokens": 0,
+      "total_tokens": null
+    },
+    "hook": null,
+    "replay": "Approval already redeemed"
+  }
+}

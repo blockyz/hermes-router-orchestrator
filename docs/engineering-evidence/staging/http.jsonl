@@ -1,0 +1,8 @@
+["success", "/v1/chat/completions", {"model": "fixture", "messages": [{"role": "user", "content": "build"}], "stream": false, "max_tokens": 1000}]
+["concurrent", "/v1/chat/completions", {"model": "fixture", "messages": [{"role": "user", "content": "build"}], "stream": false, "max_tokens": 1000}]
+["stream", "/v1/chat/completions", {"model": "fixture", "messages": [{"role": "user", "content": "build"}], "stream": true, "max_tokens": 1000}]
+["invalid", "/v1/chat/completions", {"model": "fixture", "messages": [{"role": "user", "content": "build"}], "stream": false, "max_tokens": 1000}]
+["reject", "/v1/chat/completions", {"model": "fixture", "messages": [{"role": "user", "content": "build"}], "stream": false, "max_tokens": 1000}]
+["cancel", "/v1/chat/completions", {"model": "fixture", "messages": [{"role": "user", "content": "build"}], "stream": false, "max_tokens": 1000}]
+["incomplete", "/v1/chat/completions", {"model": "fixture", "messages": [{"role": "user", "content": "build"}], "stream": true, "max_tokens": 1000}]
+["timeout", "/v1/chat/completions", {"model": "fixture", "messages": [{"role": "user", "content": "build"}], "stream": false, "max_tokens": 1000}]
