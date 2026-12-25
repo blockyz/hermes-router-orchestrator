@@ -1,0 +1,12 @@
+{
+  "before": {
+    "config_sha256": "dcea2a5fac4bcbcdb67a045ca2d9c9ed29d6b9dedb642d12cc4428626962fb45",
+    "plugin_inventory_sha256": "f5a06c2c9cdd51c07ab4b2bf5d3d93da3d42457d2d3d2732e37ba61412b387b2",
+    "ui": false,
+    "profile": false
+  },
+  "ui": "nodes=342\n",
+  "desktop": 2968,
+  "backend": 15608,
+  "restore": "Dispose new handles, remove only new m3proof UI and profile trees; no existing files targeted."
+}
