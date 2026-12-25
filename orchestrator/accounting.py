@@ -36,7 +36,14 @@ class TokenUsage:
     provenance: str = "unavailable"
 
     def __post_init__(self):
-        # Enforce invariants
+        try:
+            self.accounting_status = AccountingStatus(self.accounting_status)
+        except ValueError as exc:
+            raise AccountingValidationError(["Invalid accounting status"]) from exc
+        if self.value is not None and type(self.value) is not int and (
+            self.accounting_status != AccountingStatus.UNKNOWN
+        ):
+            raise AccountingValidationError(["Token count must be an integer"])
         if self.accounting_status == AccountingStatus.UNKNOWN:
             self.value = None
         elif self.accounting_status in (AccountingStatus.ACTUAL, AccountingStatus.ESTIMATED):

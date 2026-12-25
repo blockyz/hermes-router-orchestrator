@@ -1,0 +1,2046 @@
+diff --git a/docs/README.md b/docs/README.md
+index 9936e71..f6cdae9 100644
+--- a/docs/README.md
++++ b/docs/README.md
+@@ -1,5 +1,7 @@
+ # Hermes Router & Orchestrator — Canonical Project Reference
+ 
++[Request runtime and host integration (local branch)](request-runtime.md)
++
+ **Documentation baseline:** 2026-12-22  
+ **Reference set:** Replacement candidate v2  
+ **Project status:** Phase 3 — `IN PROGRESS — NOT ACCEPTED`  
+diff --git a/docs/request-runtime.md b/docs/request-runtime.md
+new file mode 100644
+index 0000000..a44fffa
+--- /dev/null
++++ b/docs/request-runtime.md
+@@ -0,0 +1,21 @@
++# Request runtime — integration branch
++
++This is the local execution interface, not an activation of Desktop or a change to the phase acceptance record. Earlier phase reports describe their own revisions.
++
++## Host ownership
++
++Call `orchestrator.host.register(registry, resolve)` once per trusted host context. The returned callable cancels an active request by ID; bind it to the host's cancellation signal. The registered `run_approved_request` handler accepts only `request_id` and returns JSON. The host must bind `resolve(id)` to the caller's authorization context, atomically redeem an approval once and return `(runtime, parent)` or `None`. An ID alone is not authorization. Do not accept database paths, grants, tool handlers or adapters from model arguments.
++
++Construct one `orchestrator.runtime.RequestRuntime(db_path=..., run_id=..., grant_id=..., adapter=..., route_grants=..., tools=..., artifact_root=...)` per approval with a fresh, unshared CliProxyApiAdapter, provisioned Router database (including durable dispatch fields), existing active grants and optional model-to-grant mapping. Use a unique run identity. Submit `execute(ParentRequest)` once. Never auto-resubmit on a transport or handler error. Desktop registration, host approval storage and live credential provisioning are external and were not enabled.
++
++## Execution contract
++
++- The operational slice validates the graph and executes ready tasks serially. Supply mandatory verifiable criteria for each task. Only accepted prerequisites unblock dependents. Inspect `task_outputs`, `attempts`, `artifacts`, `usage` and parent `status`; a completed HTTP request is not acceptance.
++- Declare unique artifact IDs and paths. One output uses the accepted text; multiple outputs require a JSON object of strings keyed by ID (path if no ID). Direct dependents receive provenance and content in a user message. Optional file output requires a fresh directory under an existing trusted parent. The runtime cannot prove what a remote model internally read.
++- `fallback_policy="on_rejection"` permits at most one Router-approved alternative after a definitive rejection, excluding the model and pool. No speculative same-route retry. Reconcile ambiguous dispatch from authoritative evidence; expiry alone cannot free a claimed slot.
++- Map approved names to `orchestrator.agentic.Tool(description, parameters, handler)`. Parameters are required scalar integer, number, string or boolean fields. Declare task tools and a positive `constraints["max_iterations"]` including the final model turn. Verified agentic capability and grant budget are required. Continuations pin the route. Tool errors stop the task without replay. Handlers must be bounded, trusted and return JSON values.
++- Cancellation and time limits are cooperative, not process termination. The token limit caps requested output by remaining budget and stops subsequent work on exhaustion or missing usage. Input consumption cannot be predicted or hard-capped by this interface. Missing usage keeps the aggregate total unknown. Internal reservations are not a provider quota meter.
++
++## Local reproduction
++
++Run `python -m pytest -q orchestrator/tests router/tests` from the repository with a disposable temporary directory and isolated HERMES_ROUTER_DB. `test_runtime.py` and `test_product.py` exercise real SQLite and loopback HTTP. The host registry is a test boundary, not live Desktop. No scoring, provider probing or main model changes.
+diff --git a/orchestrator/acceptance.py b/orchestrator/acceptance.py
+index da9057c..a2f3967 100644
+--- a/orchestrator/acceptance.py
++++ b/orchestrator/acceptance.py
+@@ -5,10 +5,13 @@ Uses a module-level registry to prevent fabrication of successful evaluations.
+ Registry has bounded retention with explicit lifecycle management.
+ """
+ 
++from contextvars import ContextVar
+ from dataclasses import dataclass
+ 
+ from .contracts import AcceptanceCriterion, CriterionResult, VerificationOutcome
+ 
++_request_scope = ContextVar("acceptance_scope", default="")
++
+ # Maximum number of registry entries before eviction
+ _MAX_REGISTRY_ENTRIES = 1000
+ 
+@@ -50,13 +53,13 @@ class AcceptanceEvaluationResult:
+         """Check if this evaluation was produced by the authoritative evaluator."""
+         if self._registry_key is None:
+             return False
+-        return self._registry_key in _valid_evaluations
++        return _valid_evaluations.get(self._registry_key) is self
+ 
+ 
+ def _make_registry_key(task_id: str, criterion_ids: frozenset[str]) -> str:
+     """Create a deterministic registry key."""
+     sorted_ids = sorted(criterion_ids)
+-    return f"{task_id}::{','.join(sorted_ids)}"
++    return repr((_request_scope.get(), task_id, sorted_ids))
+ 
+ 
+ def evaluate_acceptance(
+diff --git a/orchestrator/agentic.py b/orchestrator/agentic.py
+new file mode 100644
+index 0000000..97f25ec
+--- /dev/null
++++ b/orchestrator/agentic.py
+@@ -0,0 +1,82 @@
++"""Request-scoped, explicitly authorized synchronous tools and conversation state."""
++import json
++import math
++from collections.abc import Callable
++from dataclasses import dataclass
++from typing import Any
++
++from .contracts import TaskContract
++
++_TYPES = {"integer": (int,), "number": (int, float), "string": (str,), "boolean": (bool,)}
++
++
++def unique(pairs):
++    obj = dict(pairs)
++    if len(obj) != len(pairs):
++        raise ValueError("Duplicate argument")
++    return obj
++
++
++@dataclass(frozen=True)
++class Tool:
++    description: str
++    parameters: dict[str, str]
++    handler: Callable[..., Any]
++
++    def schema(self, name: str) -> dict:
++        if not name or not callable(self.handler) or not self.description or any(
++                not k or v not in _TYPES for k, v in self.parameters.items()):
++            raise ValueError("Invalid host definition")
++        return {"type": "function", "function": {"name": name, "description": self.description,
++                "parameters": {"type": "object", "additionalProperties": False,
++                               "properties": {k: {"type": v} for k, v in self.parameters.items()},
++                               "required": list(self.parameters)}}}
++
++    def parse(self, raw: str) -> dict:
++        args = json.loads(raw, object_pairs_hook=unique)
++        if not isinstance(args, dict) or args.keys() != self.parameters.keys():
++            raise ValueError("Missing or unexpected argument")
++        for k, v in args.items():
++            if type(v) not in _TYPES[self.parameters[k]] or isinstance(v, float) and not math.isfinite(v):
++                raise ValueError("Invalid argument type")
++        return args
++
++
++class Conversation:
++    def __init__(self, task: TaskContract, registry: dict[str, Tool], inputs: list[dict]):
++        self.tools = {name: registry[name] for name in task.tools}
++        self.schemas = [tool.schema(name) for name, tool in self.tools.items()]
++        self.limit: Any = (task.constraints or {}).get("max_iterations", None if task.tools else 1)
++        if type(self.limit) is not int or self.limit <= 0:
++            raise ValueError("Explicit positive max_iterations required for tools")
++        self.history: list[dict] = []
++        if inputs:
++            self.history.append({"role": "user", "content": json.dumps({"inputs": inputs})})
++        self.remaining: int | None = None
++        self.seen: set[str] = set()
++
++    def execute(self, result, boundary, stopped, events):
++        calls = result.tool_calls
++        if not isinstance(calls, list) or not calls or result.finish_reason != "tool_calls":
++            raise ValueError("Invalid tool response")
++        batch = []
++        for call in calls:
++            ident, fn = call["id"], call["function"]
++            if (call["type"] != "function" or not isinstance(ident, str) or not ident.strip()
++                    or ident in self.seen or not isinstance(fn["arguments"], str)):
++                raise ValueError("Invalid tool call")
++            self.seen.add(ident)
++            name = fn["name"]
++            tool = self.tools[name]
++            batch.append((ident, name, tool, tool.parse(fn["arguments"])))
++        self.history.append({"role": "assistant", "content": result.content, "tool_calls": calls})
++        for ident, name, tool, args in batch:
++            event = {"id": ident, "name": name, "status": "blocked"}
++            events.append(event)
++            if stopped():
++                raise ValueError("Cancelled")
++            boundary.authorize_tool()
++            event["status"] = "failed"
++            content = json.dumps(tool.handler(**args), allow_nan=False)
++            event["status"] = "completed"
++            self.history.append({"role": "tool", "tool_call_id": ident, "content": content})
+diff --git a/orchestrator/artifacts.py b/orchestrator/artifacts.py
+new file mode 100644
+index 0000000..13de8e3
+--- /dev/null
++++ b/orchestrator/artifacts.py
+@@ -0,0 +1,48 @@
++"""Materialize accepted UTF-8 outputs in memory, optionally in a fresh host directory."""
++import json
++import ntpath
++from dataclasses import asdict
++from pathlib import Path, PureWindowsPath
++
++from .agentic import unique
++from .contracts import TaskContract
++
++
++def relative(name: str) -> Path:
++    path = PureWindowsPath(name)
++    if (path.anchor or not path.parts or any(
++            p == ".." or ":" in p or p.endswith((".", " ")) or ntpath.isreserved(p)
++            for p in path.parts)):
++        raise ValueError("Unsafe artifact path")
++    return Path(*path.parts)
++
++
++def materialize(task: TaskContract, response: dict, root: Path | None) -> dict:
++    payload = response["content"]
++    multi = len(task.expected_artifacts) > 1
++    outputs = json.loads(payload, object_pairs_hook=unique) if multi else {}
++    staged = {}
++    for item in task.expected_artifacts:
++        key = item.artifact_id or item.path
++        text = outputs[key] if multi else payload
++        if not isinstance(text, str):
++            raise TypeError("Text artifact required")
++        text.encode("utf-8")
++        staged[key] = {**asdict(item), "producer": task.task_id, "content": text,
++                       "reservation_id": response["reservation_id"]}
++    if root is not None:
++        created = []
++        try:
++            for key, output in staged.items():
++                target = root / relative(output["path"] or key)
++                if not target.resolve().is_relative_to(root):
++                    raise ValueError("Artifact outside request root")
++                target.parent.mkdir(parents=True, exist_ok=True)
++                with target.open("xb") as stream:
++                    created.append(target)
++                    stream.write(output["content"].encode("utf-8"))
++        except (OSError, ValueError):
++            for target in created:
++                target.unlink(missing_ok=True)
++            raise
++    return staged
+diff --git a/orchestrator/cliproxy_adapter.py b/orchestrator/cliproxy_adapter.py
+index e27fb5d..535d0c0 100644
+--- a/orchestrator/cliproxy_adapter.py
++++ b/orchestrator/cliproxy_adapter.py
+@@ -230,6 +230,8 @@ class CliProxyApiAdapter(ExecutionAdapter):
+         self.http_client = http_client or UrllibHttpClient()
+         self.default_max_tokens = default_max_tokens
+         self._last_results: dict[str, InvocationResult] = {}
++        self.conversation: Any = None
++        self.output_limit: int | None = None
+         self._started: dict[str, bool] = {}
+         self._lock = threading.Lock()
+ 
+@@ -250,6 +252,8 @@ class CliProxyApiAdapter(ExecutionAdapter):
+         return headers
+ 
+     def _resolve_model(self, task: Any) -> str:
++        if self.conversation is not None and self.model_id:
++            return self.model_id
+         # Allow a task to override the model (duck typing) for operational use.
+         model = getattr(task, "selected_model", None) or getattr(task, "model_id", None)
+         if model:
+@@ -284,9 +288,13 @@ class CliProxyApiAdapter(ExecutionAdapter):
+                 reason="Task has no objective; nothing to send",
+                 evidence={"task_id": getattr(task, "task_id", None)},
+             )
++        if self.conversation is not None:
++            messages.extend(self.conversation.history)
+         return messages
+ 
+     def _build_tools(self, task: Any) -> list[dict[str, Any]]:
++        if self.conversation is not None:
++            return self.conversation.schemas
+         tools = getattr(task, "tools", None)
+         if not tools:
+             return []
+@@ -308,11 +316,13 @@ class CliProxyApiAdapter(ExecutionAdapter):
+         if isinstance(constraints, dict):
+             max_tokens = int(constraints.get("max_output_tokens", self.default_max_tokens))
+ 
++        if self.conversation is not None and self.conversation.remaining is not None:
++            max_tokens = min(max_tokens, self.conversation.remaining)
+         request: dict[str, Any] = {
+             "model": model_id,
+             "messages": self._build_messages(task),
+             "stream": self.stream,
+-            "max_tokens": max_tokens,
++            "max_tokens": min(max_tokens, self.output_limit) if self.output_limit else max_tokens,
+         }
+         tools = self._build_tools(task)
+         if tools:
+@@ -322,12 +332,13 @@ class CliProxyApiAdapter(ExecutionAdapter):
+     # -- usage extraction --------------------------------------------------
+     @staticmethod
+     def _extract_usage(usage: dict[str, Any] | None) -> UsageEvidence:
+-        if not usage:
++        if not isinstance(usage, dict) or not usage:
+             return UsageEvidence(accounting=UsageAccounting.UNKNOWN.value, source="none")
+         prompt = usage.get("prompt_tokens")
+         completion = usage.get("completion_tokens")
+         total = usage.get("total_tokens")
+-        if any(v is None for v in (prompt, completion, total)):
++        if (prompt is None or completion is None or any(type(v) is not int or v < 0 for v in (prompt, completion, total))
++                or total != prompt + completion):
+             # Incomplete usage block: treat as unknown, do not guess.
+             return UsageEvidence(accounting=UsageAccounting.UNKNOWN.value,
+                                  source="provider-usage-incomplete")
+@@ -379,6 +390,8 @@ class CliProxyApiAdapter(ExecutionAdapter):
+                         tool_calls = []
+                     for tc in tc_delta:
+                         idx = tc.get("index", len(tool_calls))
++                        if type(idx) is not int or not 0 <= idx <= len(tool_calls):
++                            raise MalformedResponseError("Invalid tool index")
+                         # Extend the tool_calls list as needed
+                         while len(tool_calls) <= idx:
+                             tool_calls.append({})
+@@ -548,7 +561,7 @@ class CliProxyApiAdapter(ExecutionAdapter):
+                 finish_reason = choice.get("finish_reason")
+                 tool_calls = message.get("tool_calls") or None
+                 usage = self._extract_usage(data.get("usage"))
+-        except (json.JSONDecodeError, KeyError, TypeError, IndexError,
++        except (ValueError, KeyError, TypeError, IndexError, AttributeError,
+                 MalformedResponseError) as e:
+             return self._result(task, model_id, InvocationOutcome.FAILED,
+                                 failure_category=FailureCategory.PROVIDER,
+diff --git a/orchestrator/contracts.py b/orchestrator/contracts.py
+index 9173a3a..10c0941 100644
+--- a/orchestrator/contracts.py
++++ b/orchestrator/contracts.py
+@@ -106,7 +106,7 @@ class TaskContract:
+ 
+ @dataclass
+ class ResourceConstraints:
+-    """Parent-level resource constraints (metadata/observability only)."""
++    """Parent-level resource constraints (cooperative limits between calls)."""
+     max_duration_s: float | None = None
+     max_total_tokens: int | None = None
+     max_concurrent_children: int | None = None
+diff --git a/orchestrator/host.py b/orchestrator/host.py
+new file mode 100644
+index 0000000..eb2bf8b
+--- /dev/null
++++ b/orchestrator/host.py
+@@ -0,0 +1,45 @@
++"""Hermes tool-registry bridge. Only trusted host code resolves an approved request."""
++import json
++from threading import Lock
++
++
++def register(registry, resolve):
++    active = {}
++    lock = Lock()
++
++    def cancel(key):
++        with lock:
++            runtime = active.get(key)
++        if runtime is not None:
++            runtime.cancel()
++            return True
++        return False
++
++    def handle(args, **kwargs):
++        if not isinstance(args, dict) or set(args) != {"request_id"} or not isinstance(args["request_id"], str):
++            return json.dumps({"error": "Invalid request"})
++        try:
++            approved = resolve(args["request_id"])
++            if approved is None:
++                return json.dumps({"error": "Not authorized"})
++            runtime, request = approved
++            key = args["request_id"]
++            with lock:
++                if key in active:
++                    return json.dumps({"error": "Already running"})
++                active[key] = runtime
++            try:
++                return json.dumps(runtime.execute(request), allow_nan=False)
++            finally:
++                with lock:
++                    del active[key]
++        except Exception:  # noqa: BLE001 - no exception details across host boundary
++            return json.dumps({"error": "Request not completed; check run state before resubmitting"})
++
++    name = "run_approved_request"
++    registry.register(name=name, toolset="orchestration", handler=handle, check_fn=lambda: True,
++                      schema={"name": name, "description": "Execute a preauthorized request once",
++                              "parameters": {"type": "object", "required": ["request_id"],
++                                             "additionalProperties": False,
++                                             "properties": {"request_id": {"type": "string"}}}})
++    return cancel
+diff --git a/orchestrator/integration.py b/orchestrator/integration.py
+index f168d6a..fc1ca69 100644
+--- a/orchestrator/integration.py
++++ b/orchestrator/integration.py
+@@ -217,7 +217,10 @@ class SchedulerReservationAPI(ReservationAPI):
+         return self.adapter.mark_unknown_outcome(reservation_id)
+     
+     def claim_dispatch(self, reservation_id: str) -> dict[str, Any]:
+-        return self.adapter.scheduler.claim_dispatch(reservation_id)
++        claim = self.adapter.scheduler.claim_dispatch(reservation_id)
++        if not claim:
++            raise ValueError("Missing reservation")
++        return claim
+     
+     def clear_dispatch(self, reservation_id: str) -> None:
+         self.adapter.scheduler.clear_dispatch(reservation_id)
+@@ -255,7 +258,7 @@ class ExecutionIntegrationCoordinator:
+         self._reservation_lock = threading.Lock()
+     
+     def execute_task(self, contract: OrchestratorTaskContract, 
+-                     run_id: str) -> IntegrationContext:
++                     run_id: str, *, previous_reservation: str | None = None) -> IntegrationContext:
+         """Execute a task through the full integration flow.
+         
+         Returns IntegrationContext with reservation and scheduling info.
+@@ -263,6 +266,10 @@ class ExecutionIntegrationCoordinator:
+         task_id = contract.task_id
+         idempotency_key = _idempotency_key(run_id, task_id)
+         
++        if previous_reservation:
++            # A separate claim, tied to the durable first reservation, never a new run.
++            idempotency_key = f"recovery/{previous_reservation}"
++
+         # Step 1: Get schedule decision
+         decision = self.scheduler_adapter.get_schedule_decision(contract, run_id, task_id)
+         
+diff --git a/orchestrator/lifecycle.py b/orchestrator/lifecycle.py
+index 65a4349..8e5e6d9 100644
+--- a/orchestrator/lifecycle.py
++++ b/orchestrator/lifecycle.py
+@@ -3,6 +3,7 @@
+ Coordinates Task execution with reservation and acceptance.
+ """
+ 
++import sqlite3
+ import threading
+ import uuid
+ from dataclasses import dataclass, field
+@@ -713,9 +714,16 @@ class ExecutionLifecycleCoordinator:
+         reservation_id = self._reservation_ids.get(task.task_id)
+         
+         if result.outcome == InvocationOutcome.COMPLETED_SUCCESSFULLY:
+-            self._check_and_set_state(task.task_id, LifecycleState.EXECUTION_STARTED, LifecycleState.EXECUTION_SUCCEEDED)
+             if reservation_id:
+-                self.reservation_api.consume_reservation(reservation_id)
++                try:
++                    self.reservation_api.consume_reservation(reservation_id)
++                except (sqlite3.Error, ValueError):
++                    self._check_and_set_state(task.task_id, LifecycleState.EXECUTION_STARTED,
++                                              LifecycleState.UNKNOWN_OUTCOME)
++                    self._clear_invocation_id(task.task_id)
++                    self.reservation_api.mark_unknown_outcome(reservation_id)
++                    return
++            self._check_and_set_state(task.task_id, LifecycleState.EXECUTION_STARTED, LifecycleState.EXECUTION_SUCCEEDED)
+             # Record trace for successful completion
+             self._record_trace(
+                 task.task_id,
+diff --git a/orchestrator/operational_slice.py b/orchestrator/operational_slice.py
+index 41b027b..083dfd2 100644
+--- a/orchestrator/operational_slice.py
++++ b/orchestrator/operational_slice.py
+@@ -25,7 +25,11 @@ import importlib.util as _importlib_util
+ import json
+ import math
+ import os
++import sqlite3
+ import sys
++import time
++from dataclasses import asdict
++from pathlib import Path
+ from typing import Any
+ 
+ _REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+@@ -52,6 +56,11 @@ _grants_mod = _load_router_module("operational_router_grants", "grants.py")
+ consume_grant = _grants_mod.consume_grant
+ get_grant = _grants_mod.get_grant
+ 
++from router.recovery import recovery_scheduler
++from router.scheduler import IdempotencyConflictError
++
++from .agentic import Conversation, Tool
++from .artifacts import materialize, relative
+ from .contracts import (
+     CriterionResult,
+     ParentRequest,
+@@ -59,6 +68,7 @@ from .contracts import (
+     VerificationOutcome,
+     VerificationType,
+ )
++from .dag import normalize_artifact_path, topological_order, validate_dag
+ from .integration import (
+     ExecutionIntegrationCoordinator,
+     IntegrationError,
+@@ -68,9 +78,10 @@ from .integration import (
+ from .lifecycle import (
+     ExecutionAdapter,
+     ExecutionLifecycleCoordinator,
++    LifecycleError,
+     LifecycleState,
+ )
+-from .results import ParentResult, aggregate_parent_result
++from .results import ParentResult, TaskResult, aggregate_parent_result
+ from .states import ParentState, TaskState
+ from .trace import ExecutionTraceStore
+ 
+@@ -94,14 +105,15 @@ class OperationalMultiProviderSlice:
+     def __init__(self, db_path: str, run_id: str,
+                  grant_id: str, task_class: str = "coding",
+                  execution_adapter: ExecutionAdapter | None = None,
+-                 trace_store: ExecutionTraceStore | None = None):
++                 trace_store: ExecutionTraceStore | None = None,
++                 route_grants: dict[str, str] | None = None):
+         self.db_path = db_path
+         self.run_id = run_id
+         self.grant_id = grant_id
+         self.task_class = task_class
+         self.underlying_adapter = execution_adapter
+         self.protected_adapter = ProtectedDispatchBoundaryAdapter(
+-            execution_adapter, db_path, grant_id, run_id, task_class
++            execution_adapter, db_path, grant_id, run_id, task_class, route_grants
+         )
+         self.scheduler = Scheduler(db_path=db_path)
+         sched_adapter = SchedulerAdapter(self.scheduler)
+@@ -115,6 +127,14 @@ class OperationalMultiProviderSlice:
+             self.protected_adapter, sched_adapter, self.lifecycle
+         )
+         self._result_cache: dict[str, Any] = {}
++        self._final_results: dict[str, TaskResult] = {}
++        self.tools: dict[str, Tool] = {}
++        self.artifact_root: Path | None = None
++        self.inputs: list[dict] = []
++        self.deadline: float | None = None
++        self.token_limit: int | None = None
++        self.known_tokens = 0
++        self.unknown_usage = False
+         self._cancelled = False
+         self._cancel_reason: str | None = None
+ 
+@@ -127,6 +147,10 @@ class OperationalMultiProviderSlice:
+         self._cancel_reason = reason
+ 
+     def is_cancelled(self) -> bool:
++        if self.deadline is not None and time.monotonic() >= self.deadline:
++            self.cancel("deadline exceeded")
++        if self.token_limit is not None and (self.unknown_usage or self.known_tokens >= self.token_limit):
++            self.cancel("token limit reached or usage unknown")
+         return self._cancelled
+ 
+     # -- single task -------------------------------------------------------
+@@ -593,9 +617,90 @@ class OperationalMultiProviderSlice:
+         if idempotency_key in self._result_cache:
+             return self._result_cache[idempotency_key]
+ 
++        if not any(c.mandatory for c in task_contract.acceptance_criteria):
++            return {"status": "failed", "attempts": [], "actual_execution": False,
++                    "error_message": "Mandatory acceptance evidence required"}
++        try:
++            conversation = Conversation(task_contract, self.tools, self.inputs)
++            if self.underlying_adapter is not None and hasattr(self.underlying_adapter, "conversation"):
++                self.underlying_adapter.conversation = conversation
++            elif self.inputs or task_contract.tools:
++                raise ValueError("Adapter cannot carry context")
++        except (ValueError, KeyError, TypeError):
++            return {"status": "failed", "attempts": [], "actual_execution": False,
++                    "error_message": "Unsupported tool, budget or context"}
++        coordinator = self.coordinator
++        prior = None
++        previous = None
++        attempts: list[dict[str, Any]] = []
++        while True:
++            if self.token_limit is not None:
++                conversation.remaining = self.token_limit - self.known_tokens
++            response = self._execute_attempt(task_contract, coordinator, previous)
++            if not response.get("reservation_id"):
++                if prior is not None:
++                    prior["recovery_error"] = response["error_message"]
++                    response = prior
++                break
++            result = coordinator.lifecycle.get_task_result(task_id)
++            if result is not None:
++                self._final_results[task_id] = result
++            invocation = self.protected_adapter.last_result
++            attempt = {key: response.get(key) for key in (
++                "reservation_id", "selected_model", "provider", "quota_identity",
++                "execution_mode", "execution_outcome", "acceptance_outcome", "failure_category")}
++            attempt.update(task_id=task_id, run_id=run_id, number=len(attempts) + 1,
++                           http_status=invocation.evidence.get("http_status") if invocation else None,
++                           invocation_outcome=invocation.outcome.value if invocation else None,
++                           token_usage=invocation.token_usage if invocation else None)
++            attempts.append(attempt)
++            usage = attempt["token_usage"] or {}
++            if usage.get("accounting") == "ACTUAL" and type(usage.get("total_tokens")) is int:
++                self.known_tokens += usage["total_tokens"]
++            else:
++                self.unknown_usage = True
++            if response["status"] == "continuation":
++                events: list[dict] = []
++                attempt["tools"] = events
++                response.update(status="failed", error_message="Tool execution blocked or failed")
++                if len(attempts) >= conversation.limit or self.is_cancelled():
++                    response["error_message"] = "Iteration limit or cancellation"
++                    break
++                try:
++                    conversation.execute(invocation, self.protected_adapter, self.is_cancelled, events)
++                except Exception:  # noqa: BLE001 - A failed tool may have had effects; never replay it.
++                    break
++                scheduler = Scheduler(db_path=self.db_path)
++                scheduler.pinned_route = (attempt["selected_model"], attempt["provider"],
++                                          attempt["quota_identity"], attempt["execution_mode"])
++            else:
++                scheduler = recovery_scheduler(self.db_path, task_contract.fallback_policy, attempt)
++            if scheduler is None or self.is_cancelled():
++                break
++            # Terminal lifecycle records stay immutable. A fresh attempt shares the
++            # original task, run, trace store, protected boundary and reservation DB.
++            prior = response
++            previous = response["reservation_id"]
++            adapter = SchedulerAdapter(scheduler)
++            lifecycle = ExecutionLifecycleCoordinator(
++                self.protected_adapter, SchedulerReservationAPI(adapter), self.trace_store, run_id)
++            coordinator = ExecutionIntegrationCoordinator(self.protected_adapter, adapter, lifecycle)
++
++        if any(item["execution_outcome"] == "succeeded" for item in attempts):
++            response["actual_execution"] = True
++        response["attempts"] = attempts
++        if attempts:
++            self._result_cache[idempotency_key] = response
++        return response
++
++    def _execute_attempt(self, task_contract: TaskContract,
++                         coordinator: ExecutionIntegrationCoordinator,
++                         previous: str | None) -> dict[str, Any]:
++        task_id = task_contract.task_id
++        run_id = self.run_id
+         try:
+-            context = self.coordinator.execute_task(task_contract, run_id)
+-        except IntegrationError as e:
++            context = coordinator.execute_task(task_contract, run_id, previous_reservation=previous)
++        except (IntegrationError, PermissionError, sqlite3.Error, IdempotencyConflictError, _scheduler_mod.IdempotencyConflictError) as e:
+             return {
+                 "status": "failed",
+                 "error_message": str(e),
+@@ -610,23 +715,34 @@ class OperationalMultiProviderSlice:
+             context.quota_identity, context.execution_mode
+         )
+ 
+-        self.coordinator.start_execution(task_contract)
+-        state = self.lifecycle.get_task_state(task_id)
++        try:
++            coordinator.start_execution(task_contract)
++        except (LifecycleError, sqlite3.Error) as exc:
++            return {"status": "failed", "actual_execution": False,
++                    "error_message": str(exc), "failure_category": "dispatch-claim"}
++        state = coordinator.lifecycle.get_task_state(task_id)
+ 
+         invocation_result = None
+         if state == LifecycleState.EXECUTION_STARTED:
+             invocation_result = self.protected_adapter.last_result
+             if invocation_result is not None:
+-                self.coordinator.complete_execution(task_contract, invocation_result)
+-            state = self.lifecycle.get_task_state(task_id)
++                coordinator.complete_execution(task_contract, invocation_result)
++            state = coordinator.lifecycle.get_task_state(task_id)
+ 
+         acceptance = None
+-        if state == LifecycleState.EXECUTION_SUCCEEDED:
++        if state == LifecycleState.EXECUTION_SUCCEEDED and invocation_result is not None:
++            if invocation_result.tool_calls or invocation_result.finish_reason == "tool_calls":
++                return {"status": "continuation", "actual_execution": True,
++                        "execution_outcome": "succeeded", "acceptance_outcome": "not-evaluated",
++                        "selected_model": context.selected_model, "provider": context.selected_provider,
++                        "execution_mode": context.execution_mode, "quota_identity": context.quota_identity,
++                        "reservation_id": context.reservation_id}
+             # Genuine acceptance: evaluate criteria against actual evidence.
+-            criterion_results = self._evaluate_criteria(task_contract, invocation_result)
+-            acceptance = self.coordinator.evaluate_acceptance(task_contract, criterion_results)
++            evidence = None if invocation_result.finish_reason != "stop" else invocation_result
++            criterion_results = self._evaluate_criteria(task_contract, evidence)
++            acceptance = coordinator.evaluate_acceptance(task_contract, criterion_results)
+ 
+-        state = self.lifecycle.get_task_state(task_id)
++        state = coordinator.lifecycle.get_task_state(task_id)
+ 
+         # Build the response. The actual model content is preserved from the
+         # invocation result and included in every response that has it.
+@@ -636,7 +752,7 @@ class OperationalMultiProviderSlice:
+         token_usage = getattr(invocation_result, "token_usage", None) if invocation_result else None
+ 
+         if state == LifecycleState.FINALIZED and acceptance is not None and acceptance.success:
+-            task_result = self.lifecycle.get_task_result(task_id)
++            task_result = coordinator.lifecycle.get_task_result(task_id)
+             if (task_result is not None
+                     and task_result.state == TaskState.SUCCEEDED
+                     and task_result.acceptance_evaluation is not None
+@@ -675,7 +791,6 @@ class OperationalMultiProviderSlice:
+                     "acceptance_outcome": "passed",
+                     "provenance": "operational-slice",
+                 }
+-                self._result_cache[idempotency_key] = response
+                 return response
+ 
+         # Failure paths.
+@@ -719,7 +834,6 @@ class OperationalMultiProviderSlice:
+                 "execution_mode": context.execution_mode,
+                 "reservation_id": context.reservation_id,
+             }
+-            self._result_cache[idempotency_key] = response
+             return response
+         if state == LifecycleState.ACCEPTANCE_REJECTED:
+             # Execution succeeded but acceptance failed. The actual model
+@@ -765,7 +879,6 @@ class OperationalMultiProviderSlice:
+             }
+             # The Provider side effect completed; cache so a repeated
+             # delivery/reporting does not repeat it.
+-            self._result_cache[idempotency_key] = response
+             return response
+         return {
+             "status": "failed",
+@@ -794,22 +907,68 @@ class OperationalMultiProviderSlice:
+         captured from the return value of :meth:`execute_task` and included in
+         the parent response, associated with its task ID.
+         """
++        errors = parent_request.validate() + validate_dag(parent_request)
++        if errors:
++            raise ValueError("; ".join(errors))
++        limits = parent_request.resource_constraints
++        for count in (limits.max_concurrent_children, limits.max_total_tokens):
++            if count is not None and (type(count) is not int or count < 0):
++                raise ValueError("Invalid resource budget")
++        duration = limits.max_duration_s
++        if duration is not None and (type(duration) not in (float, int) or not math.isfinite(duration) or duration < 0):
++            raise ValueError("Invalid duration")
++        if limits.max_concurrent_children is not None and limits.max_concurrent_children < 1:
++            self.cancel("no available child capacity")
++        if limits.max_duration_s is not None:
++            self.deadline = time.monotonic() + limits.max_duration_s
++        self.token_limit = limits.max_total_tokens
++        artifacts: dict[str, dict] = {}
++        owners = set()
++        for child in parent_request.tasks:
++            for artifact in child.expected_artifacts:
++                key = artifact.artifact_id or artifact.path
++                if not key or key in owners or not normalize_artifact_path(artifact.path or key):
++                    raise ValueError("Invalid or conflicting artifact")
++                if self.artifact_root is not None:
++                    relative(artifact.path or key)
++                owners.add(key)
++        if owners and self.artifact_root is not None and not self.is_cancelled():
++            self.artifact_root = self.artifact_root.absolute()
++            self.artifact_root.mkdir(exist_ok=False)
++            self.artifact_root = self.artifact_root.resolve()
++        tasks = {t.task_id: t for t in parent_request.tasks}
++        succeeded: set[str] = set()
+         task_results = []
+         task_outputs: dict[str, Any] = {}
+         any_executed = False
+-        for task in parent_request.tasks:
+-            if self._cancelled:
+-                from .results import TaskResult
+-                task_results.append(TaskResult(
+-                    task_id=task.task_id, state=TaskState.CANCELLED,
+-                    result_summary=self._cancel_reason or "cancelled"))
++        for task_id in topological_order(parent_request):
++            task = tasks[task_id]
++            metadata = {"dependencies": list(task.dependencies),
++                        "expected_artifacts": [asdict(a) for a in task.expected_artifacts]}
++            if self.is_cancelled() or not succeeded.issuperset(task.dependencies):
++                state = TaskState.CANCELLED if self._cancelled else TaskState.BLOCKED
++                reason = self._cancel_reason if self._cancelled else "prerequisite not accepted"
++                task_results.append(TaskResult(task_id=task_id, state=state, result_summary=reason or "cancelled"))
++                task_outputs[task_id] = {**metadata, "status": state.value.lower(),
++                                         "actual_execution": False, "error_message": reason,
++                                         "attempts": []}
+                 continue
++            self.inputs = [a for a in artifacts.values() if a["producer"] in task.dependencies]
+             task_response = self.execute_task(task)
++            if task_response["status"] == "success" and task.expected_artifacts:
++                try:
++                    artifacts.update(materialize(task, task_response, self.artifact_root))
++                except (KeyError, ValueError, TypeError, OSError):
++                    task_response.update(status="failed", error_message="Missing artifact content")
+             # Preserve the actual task output, associated with its task ID.
+             # Includes execution metadata: token usage, invocation provenance,
+             # execution outcome, acceptance outcome, content, tool calls.
+             invocation_result = task_response.get("invocation_result") or {}
+             task_outputs[task.task_id] = {
++                **metadata,
++                "attempts": task_response["attempts"],
++                "recovery_error": task_response.get("recovery_error"),
++                "error_message": task_response.get("error_message"),
+                 "status": task_response.get("status"),
+                 "content": task_response.get("content"),
+                 "finish_reason": task_response.get("finish_reason"),
+@@ -830,16 +989,19 @@ class OperationalMultiProviderSlice:
+                 any_executed = True
+             # Use the authoritative TaskResult owned by the Lifecycle (it has
+             # the valid acceptance evaluation when SUCCEEDED).
+-            tr = self.lifecycle.get_task_result(task.task_id)
+-            if tr is not None:
+-                task_results.append(tr)
++            tr = self._final_results.get(task_id)
++            if tr is None:
++                tr = TaskResult(task_id=task_id, state=TaskState.FAILED,
++                                result_summary=task_response.get("error_message") or "failed")
++            elif tr.state == TaskState.SUCCEEDED and task_response["status"] == "success":
++                succeeded.add(task_id)
+             else:
+-                from .results import TaskResult
+-                task_results.append(TaskResult(
+-                    task_id=task.task_id, state=TaskState.FAILED,
+-                    result_summary="no task result"))
++                tr.state = TaskState.FAILED
++            task_results.append(tr)
+ 
+-        if self._cancelled:
++        # Exhaustion blocks the next dispatch, not an already completed final task.
++        if self._cancelled or (self.deadline is not None and time.monotonic() >= self.deadline) or (
++                self.token_limit is not None and (self.unknown_usage or self.known_tokens > self.token_limit)):
+             parent_state = ParentState.CANCELLED
+         else:
+             parent_state = aggregate_parent_result(parent_request, task_results)
+@@ -856,6 +1018,10 @@ class OperationalMultiProviderSlice:
+             "task_count": len(parent_request.tasks),
+             "task_results": parent_result.to_dict(),
+             "task_outputs": task_outputs,
++            "artifacts": artifacts,
++            "usage": {"accounting": "UNKNOWN" if self.unknown_usage or not any_executed else "ACTUAL",
++                      "known_tokens": self.known_tokens,
++                      "total_tokens": None if self.unknown_usage or not any_executed else self.known_tokens},
+             "actual_execution": any_executed,
+             "provenance": "operational-slice",
+         }
+diff --git a/orchestrator/runtime.py b/orchestrator/runtime.py
+new file mode 100644
+index 0000000..a55628c
+--- /dev/null
++++ b/orchestrator/runtime.py
+@@ -0,0 +1,48 @@
++"""Host API: construct one RequestRuntime per request with a trusted adapter,
++provisioned router database and run-scoped grants. The external Hermes host
++must register a handler that calls execute and returns its result; the pre-tool
++policy hook alone does not dispatch. Set TaskContract.fallback_policy to
++"on_rejection" to allow one Router-approved alternative after definitive
++rejection. Supply route_grants keyed by selected model, never from task input. Cancellation is cooperative between calls.
++"""
++from copy import deepcopy
++from pathlib import Path
++from threading import Lock
++from typing import Any
++from uuid import uuid4
++
++from .acceptance import _request_scope
++from .agentic import Tool
++from .contracts import ParentRequest
++from .lifecycle import ExecutionAdapter
++from .operational_slice import OperationalMultiProviderSlice
++
++
++class RequestRuntime:
++    def __init__(self, *, db_path: str, run_id: str, grant_id: str,
++                 adapter: ExecutionAdapter, route_grants: dict[str, str] | None = None,
++                 tools: dict[str, Tool] | None = None, artifact_root: Path | None = None):
++        if not db_path or not run_id or not grant_id or adapter is None:
++            raise ValueError("Database, run, grant and adapter are required")
++        self._engine = OperationalMultiProviderSlice(db_path, run_id, grant_id,
++                                                     execution_adapter=adapter, route_grants=route_grants)
++        self._engine.tools = deepcopy(tools or {})
++        self._engine.artifact_root = artifact_root
++        self._started = Lock()
++
++    def cancel(self, reason: str = "user-cancelled") -> None:
++        self._engine.cancel(reason)
++
++    def execute(self, request: ParentRequest) -> dict[str, Any]:
++        """Submit once. A run/task identity must not be reused for new work."""
++        if not self._started.acquire(blocking=False):
++            raise RuntimeError("Request already submitted")
++        snapshot = deepcopy(request)
++        if any(t.parent_request_id != snapshot.parent_request_id for t in snapshot.tasks):
++            raise ValueError("Task belongs to a different parent")
++        token = _request_scope.set(uuid4().hex)
++        try:
++            result = self._engine.execute_parent_request(snapshot)
++        finally:
++            _request_scope.reset(token)
++        return {"run_id": self._engine.run_id, **result}
+diff --git a/orchestrator/tests/test_acceptance_adversarial.py b/orchestrator/tests/test_acceptance_adversarial.py
+index fac27ce..5157f99 100644
+--- a/orchestrator/tests/test_acceptance_adversarial.py
++++ b/orchestrator/tests/test_acceptance_adversarial.py
+@@ -9,10 +9,12 @@ cannot catch these; adversarial tests can.
+ No live provider is touched. No LLM judge is introduced.
+ """
+ import sys
++from pathlib import Path as _ProjectPath
+ 
+ import pytest
+ 
+-sys.path.insert(0, "X:/hermes-router-orchestrator")
++_PROJECT = _ProjectPath(__file__).resolve().parents[2].as_posix()
++sys.path.insert(0, _PROJECT)
+ 
+ from orchestrator.contracts import (
+     AcceptanceCriterion,
+diff --git a/orchestrator/tests/test_acceptance_properties.py b/orchestrator/tests/test_acceptance_properties.py
+index f632d79..62ed7bf 100644
+--- a/orchestrator/tests/test_acceptance_properties.py
++++ b/orchestrator/tests/test_acceptance_properties.py
+@@ -11,11 +11,13 @@ not maximizing example count.
+ """
+ import json
+ import sys
++from pathlib import Path as _ProjectPath
+ 
+ from hypothesis import HealthCheck, given, settings
+ from hypothesis import strategies as st
+ 
+-sys.path.insert(0, "X:/hermes-router-orchestrator")
++_PROJECT = _ProjectPath(__file__).resolve().parents[2].as_posix()
++sys.path.insert(0, _PROJECT)
+ 
+ from orchestrator.contracts import (
+     AcceptanceCriterion,
+diff --git a/orchestrator/tests/test_cliproxy_adapter.py b/orchestrator/tests/test_cliproxy_adapter.py
+index 3f38342..26ae553 100644
+--- a/orchestrator/tests/test_cliproxy_adapter.py
++++ b/orchestrator/tests/test_cliproxy_adapter.py
+@@ -5,10 +5,12 @@ is touched. Each test asserts the outcome, failure category, and (where
+ relevant) retry-after and usage accounting.
+ """
+ import sys
++from pathlib import Path as _ProjectPath
+ 
+ import pytest
+ 
+-sys.path.insert(0, "X:/hermes-router-orchestrator")
++_PROJECT = _ProjectPath(__file__).resolve().parents[2].as_posix()
++sys.path.insert(0, _PROJECT)
+ 
+ from orchestrator.cliproxy_adapter import (
+     CliProxyApiAdapter,
+diff --git a/orchestrator/tests/test_durable_idempotency.py b/orchestrator/tests/test_durable_idempotency.py
+index 2852995..6abc029 100644
+--- a/orchestrator/tests/test_durable_idempotency.py
++++ b/orchestrator/tests/test_durable_idempotency.py
+@@ -228,7 +228,15 @@ class TestDurableReservationIdempotency(unittest.TestCase):
+         with self.assertRaises(ValueError) as ctx:
+             scheduler.release_reservation(result["reservation_id"])
+         self.assertIn("Cannot release reservation in state", str(ctx.exception))
+-        self.assertEqual(scheduler.mark_unknown_outcome(result["reservation_id"])["status"], "UNKNOWN_OUTCOME")
++        # A settled claim cannot be resurrected. A separate pending legacy
++        # reservation still supports transition to ambiguous and reconciliation.
++        with self.assertRaises(ValueError):
++            scheduler.mark_unknown_outcome(result["reservation_id"])
++        pending = scheduler.create_reservation("pool", "run-1", "test-model")
++        held = scheduler.mark_unknown_outcome(pending["reservation_id"])
++        self.assertEqual(held["status"], "UNKNOWN_OUTCOME")
++        settled = scheduler.reconcile_unknown_outcome(pending["reservation_id"], "CONSUMED")
++        self.assertEqual(settled["status"], "CONSUMED")
+     
+     def test_get_by_idempotency_key(self):
+         """Retrieve a reservation by its idempotency key."""
+@@ -617,4 +625,4 @@ class TestMigrationSafety(unittest.TestCase):
+ 
+ 
+ if __name__ == "__main__":
+-    unittest.main()
+\ No newline at end of file
++    unittest.main()
+diff --git a/orchestrator/tests/test_execution_trace.py b/orchestrator/tests/test_execution_trace.py
+index c216c88..e6efece 100644
+--- a/orchestrator/tests/test_execution_trace.py
++++ b/orchestrator/tests/test_execution_trace.py
+@@ -8,8 +8,10 @@ import os
+ import sys
+ import tempfile
+ import unittest
++from pathlib import Path as _ProjectPath
+ 
+-sys.path.insert(0, "X:/hermes-router-orchestrator")
++_PROJECT = _ProjectPath(__file__).resolve().parents[2].as_posix()
++sys.path.insert(0, _PROJECT)
+ 
+ 
+ class FakeExecutionAdapter:
+diff --git a/orchestrator/tests/test_integration_e2e.py b/orchestrator/tests/test_integration_e2e.py
+index d07d79a..2e1ae20 100644
+--- a/orchestrator/tests/test_integration_e2e.py
++++ b/orchestrator/tests/test_integration_e2e.py
+@@ -26,10 +26,12 @@ import os
+ import sqlite3
+ import subprocess
+ import sys
++from pathlib import Path as _ProjectPath
+ 
+ import pytest
+ 
+-sys.path.insert(0, "X:/hermes-router-orchestrator")
++_PROJECT = _ProjectPath(__file__).resolve().parents[2].as_posix()
++sys.path.insert(0, _PROJECT)
+ 
+ from orchestrator.cliproxy_adapter import CliProxyApiAdapter
+ from orchestrator.contracts import (
+@@ -42,7 +44,7 @@ from orchestrator.operational_slice import OperationalMultiProviderSlice
+ from orchestrator.tests.mock_provider import MockProviderServer
+ from wp2a_fixture import WP2A_GRANT_ID, WP2A_RUN_ID, create_isolated_test_db
+ 
+-REPO_ROOT = "X:/hermes-router-orchestrator"
++REPO_ROOT = _PROJECT
+ HOOK_PATH = os.path.join(REPO_ROOT, "router", "hooks", "pre_tool_call_enforce.py")
+ 
+ 
+diff --git a/orchestrator/tests/test_operational_e2e.py b/orchestrator/tests/test_operational_e2e.py
+index c2eb5dd..da1c268 100644
+--- a/orchestrator/tests/test_operational_e2e.py
++++ b/orchestrator/tests/test_operational_e2e.py
+@@ -11,10 +11,12 @@ No live provider is touched. Uses an isolated temporary SQLite DB and synthetic
+ credentials.
+ """
+ import sys
++from pathlib import Path as _ProjectPath
+ 
+ import pytest
+ 
+-sys.path.insert(0, "X:/hermes-router-orchestrator")
++_PROJECT = _ProjectPath(__file__).resolve().parents[2].as_posix()
++sys.path.insert(0, _PROJECT)
+ 
+ from orchestrator.cliproxy_adapter import CliProxyApiAdapter
+ from orchestrator.contracts import (
+diff --git a/orchestrator/tests/test_orchestrator.py b/orchestrator/tests/test_orchestrator.py
+index 9326289..e8928a2 100644
+--- a/orchestrator/tests/test_orchestrator.py
++++ b/orchestrator/tests/test_orchestrator.py
+@@ -6,9 +6,11 @@ No provider calls or live Hermes delegation.
+ 
+ import sys
+ import unittest
++from pathlib import Path as _ProjectPath
+ from typing import Any
+ 
+-sys.path.insert(0, "X:/hermes-router-orchestrator")
++_PROJECT = _ProjectPath(__file__).resolve().parents[2].as_posix()
++sys.path.insert(0, _PROJECT)
+ 
+ from orchestrator.acceptance import AcceptanceEvaluationResult, evaluate_acceptance
+ from orchestrator.accounting import (
+@@ -927,7 +929,7 @@ class TestArtifactPathContainment(unittest.TestCase):
+         """Equivalent absolute path should resolve to same canonical identity."""
+         from orchestrator.dag import normalize_artifact_path
+         rel = normalize_artifact_path("output/result.txt")
+-        abs_path = normalize_artifact_path("X:/hermes-router-orchestrator/orchestrator/output/result.txt")
++        abs_path = normalize_artifact_path(_PROJECT + "/orchestrator/output/result.txt")
+         self.assertIsNotNone(rel)
+         self.assertIsNotNone(abs_path)
+         self.assertEqual(rel, abs_path)
+@@ -962,7 +964,7 @@ class TestArtifactPathContainment(unittest.TestCase):
+     def test_sibling_prefix_rejected(self):
+         """Sibling-prefix path like orchestrator2 should be rejected."""
+         from orchestrator.dag import normalize_artifact_path
+-        result = normalize_artifact_path("X:/hermes-router-orchestrator/orchestrator2/file.txt")
++        result = normalize_artifact_path(_PROJECT + "/orchestrator2/file.txt")
+         self.assertIsNone(result)
+ 
+     def test_different_drive_rejected(self):
+diff --git a/orchestrator/tests/test_product.py b/orchestrator/tests/test_product.py
+new file mode 100644
+index 0000000..cd03c70
+--- /dev/null
++++ b/orchestrator/tests/test_product.py
+@@ -0,0 +1,280 @@
++import json
++import sqlite3
++from concurrent.futures import ThreadPoolExecutor
++
++import pytest
++
++from orchestrator.cliproxy_adapter import CliProxyApiAdapter
++from orchestrator.contracts import Artifact
++from orchestrator.runtime import RequestRuntime
++from orchestrator.tests.test_runtime import _task, request, reservations
++from wp2a_fixture import WP2A_GRANT_ID, WP2A_MODEL_ID, WP2A_RUN_ID, insert_model
++
++pytest_plugins = ["orchestrator.tests.test_runtime"]
++
++
++def make(db, server, **kwargs):
++    adapter = CliProxyApiAdapter(base_url=server.base_url, api_key="synthetic",
++                                 model_id=WP2A_MODEL_ID, timeout_s=2)
++    return RequestRuntime(db_path=db, run_id=WP2A_RUN_ID, grant_id=WP2A_GRANT_ID,
++                          adapter=adapter, **kwargs)
++
++
++def sql(db, statement):
++    with sqlite3.connect(db) as con:
++        return con.execute(statement).fetchall()
++
++
++@pytest.mark.parametrize("violation", ["calls", "available", "tools", "criteria", "capacity"])
++def test_denied(isolated_db, mock_server, violation):
++    task = _task(violation)
++    if violation == "calls":
++        sql(isolated_db, "UPDATE grants SET max_calls=0")
++    if violation == "available":
++        sql(isolated_db, "UPDATE catalog SET availability='UNAVAILABLE'")
++    if violation == "tools":
++        task.tools = ["missing"]
++    if violation == "criteria":
++        task.acceptance_criteria = []
++    if violation == "capacity":
++        sql(isolated_db, """CREATE TRIGGER no_capacity BEFORE INSERT ON quota_reservations
++                         BEGIN SELECT RAISE(ABORT, 'capacity unavailable'); END""")
++    result = make(isolated_db, mock_server).execute(request(task))
++    assert result["status"] == "FAILED"
++    assert not mock_server.request_log
++    assert all(state == "RELEASED" for _, state in reservations(isolated_db))
++
++
++def test_duplicate(isolated_db, mock_server):
++    def run(_):
++        return make(isolated_db, mock_server).execute(request(_task("duplicate")))["status"]
++    with ThreadPoolExecutor(2) as pool:
++        assert sorted(pool.map(run, range(2))) == ["FAILED", "SUCCEEDED"]
++    assert len(mock_server.request_log) == 1
++    assert reservations(isolated_db) == [(WP2A_MODEL_ID, "CONSUMED")]
++
++@pytest.mark.parametrize("case", ["ok", "bad-arg", "unknown", "limit", "revoked", "cancel", "error", "repeat", "no-evidence"])
++def test_tools(case, isolated_db, mock_server):
++    from orchestrator.agentic import Tool
++    from orchestrator.tests.mock_provider import _json_response
++
++    events = []
++    if case != "no-evidence":
++        sql(isolated_db, "UPDATE capability_evidence SET tool_calling='VERIFIED'")
++    task = _task("tool-" + case)
++    task.tools = ["double"]
++    task.constraints = {"max_iterations": 1 if case == "limit" else 3}
++
++    def double(n):
++        events.append(n)
++        if case == "cancel":
++            rt.cancel()
++        if case == "error":
++            raise ValueError("internal")
++        return n * 2
++
++    def respond(body):
++        i = len(mock_server.request_log)
++        if i == 3:
++            return mock_server.scenario_success(body)
++        if case == "revoked":
++            sql(isolated_db, "UPDATE grants SET status='revoked'")
++        call = {"id": "same" if case == "repeat" else str(i), "type": "function",
++                "function": {"name": "other" if case == "unknown" else "double",
++                             "arguments": json.dumps({"n": True if case == "bad-arg" else i})}}
++        return _json_response({"choices": [{"message": {"tool_calls": [call]}, "finish_reason": "tool_calls"}],
++                               "usage": {"prompt_tokens": 2, "completion_tokens": 1, "total_tokens": 3}})
++
++    mock_server.scenario = respond
++    rt = make(isolated_db, mock_server, tools={"double": Tool("Double", {"n": "integer"}, double)})
++    result = rt.execute(request(task))
++    output = result["task_outputs"][task.task_id]
++    assert len(reservations(isolated_db)) == len(mock_server.request_log)
++    assert all(s == "CONSUMED" for _, s in reservations(isolated_db))
++    if case == "ok":
++        assert result["status"] == "SUCCEEDED" and events == [1, 2]
++        assert len(output["attempts"]) == 3
++        last = mock_server.request_log[-1]["body"]
++        assert last["tools"][0]["function"]["parameters"]["properties"]["n"] == {"type": "integer"}
++        assert [(m["tool_call_id"], m["content"]) for m in last["messages"] if m["role"] == "tool"] == [("1", "2"), ("2", "4")]
++        assert result["usage"]["total_tokens"] == 21
++        assert sql(isolated_db, "SELECT calls_used FROM grants") == [(5,)]
++    else:
++        assert result["status"] == ("CANCELLED" if case == "cancel" else "FAILED")
++        assert events == ([1] if case in ("cancel", "error", "repeat") else [])
++        assert len(mock_server.request_log) == (0 if case == "no-evidence" else 2 if case == "repeat" else 1)
++
++
++def test_artifact_flow(isolated_db, mock_server):
++    a, b, c = _task("producer"), _task("consumer"), _task("independent")
++    b.dependencies = [a.task_id]
++    a.expected_artifacts = [Artifact("source", "file.txt")]
++    c.acceptance_criteria[0].expected_result = "no"
++    result = make(isolated_db, mock_server).execute(request(b, a, c))
++    assert result["status"] == "PARTIALLY_SUCCEEDED"
++    artifact = result["artifacts"]["source"]
++    assert artifact["producer"] == "producer" and artifact["content"] == "mock-ok"
++    assert artifact["reservation_id"] == result["task_outputs"]["producer"]["reservation_id"]
++    bodies = [r["body"] for r in mock_server.request_log]
++    assert json.loads(bodies[-1]["messages"][1]["content"])["inputs"] == [artifact]
++    assert len(bodies[0]["messages"]) == 1
++
++
++def test_host(isolated_db, mock_server):
++    from orchestrator.host import register
++    tools = {}
++
++    class Registry:
++        def register(self, **entry):
++            tools[entry["name"]] = entry["handler"]
++
++    rt = make(isolated_db, mock_server)
++    register(Registry(), lambda key: (rt, request(_task("host"))) if key == "approved" else None)
++    handler = tools["run_approved_request"]
++    assert "error" in json.loads(handler({"request_id": "other"}))
++    assert not mock_server.request_log
++    assert json.loads(handler({"request_id": "approved"}))["status"] == "SUCCEEDED"
++    assert "error" in json.loads(handler({"request_id": "approved"}))
++    assert len(mock_server.request_log) == 1
++
++
++@pytest.mark.parametrize("case", ["truncated", "no_budget", "malformed_usage", "file", "grant_change"])
++def test_boundaries(case, isolated_db, mock_server, tmp_path):
++    from orchestrator.tests.mock_provider import _json_response
++    task = _task(case)
++    parent = request(task)
++    if case == "no_budget":
++        parent.resource_constraints.max_concurrent_children = 0
++    if case == "file":
++        task.expected_artifacts = [Artifact("file", "sub/out.txt")]
++    if case == "grant_change":
++        sql(isolated_db, "UPDATE grants SET max_output_tokens=0")
++
++    def respond(body):
++        return _json_response({"choices": [{"message": {"content": "mock-ok"},
++                                             "finish_reason": "length" if case == "truncated" else "stop"}],
++                               "usage": {"prompt_tokens": 1, "completion_tokens": 1, "total_tokens": True}})
++    mock_server.scenario = respond
++    options = {"artifact_root": tmp_path / "out"} if case == "file" else {}
++    result = make(isolated_db, mock_server, **options).execute(parent)
++    if case == "file":
++        assert (tmp_path / "out/sub/out.txt").read_text() == "mock-ok"
++    elif case == "malformed_usage":
++        assert result["usage"]["total_tokens"] is None
++    else:
++        assert result["status"] != "SUCCEEDED"
++        if case != "truncated":
++            assert not mock_server.request_log
++
++
++def test_shared_quota_and_incompatible_candidate(isolated_db, mock_server):
++    insert_model(isolated_db, "z", "other", "local-test-only")
++    insert_model(isolated_db, "b", "other", "b", capability_group="OTHER")
++    mock_server.set_quota_exhausted()
++    task = _task("shared")
++    task.fallback_policy = "on_rejection"
++    assert make(isolated_db, mock_server).execute(request(task))["status"] == "FAILED"
++    assert reservations(isolated_db) == [(WP2A_MODEL_ID, "RELEASED")]
++
++
++@pytest.mark.parametrize("code", [401, 402, 429, 500])
++def test_failure_classification(code, isolated_db, mock_server):
++    from orchestrator.tests.mock_provider import _json_response
++    mock_server.scenario = lambda body: _json_response({}, status=code)
++    task = _task("classification")
++    result = make(isolated_db, mock_server).execute(request(task))
++    attempt = result["task_outputs"][task.task_id]["attempts"][0]
++    assert attempt["failure_category"] == {401: "auth_credential_failure", 402: "quota_exhausted",
++                                           429: "rpm_rate_limit", 500: "provider_server_error"}[code]
++    assert len(mock_server.request_log) == 1
++
++
++def test_failed_settlement(isolated_db, mock_server):
++    sql(isolated_db, """CREATE TRIGGER no_settle BEFORE UPDATE ON quota_reservations
++                     WHEN NEW.status='CONSUMED' BEGIN SELECT RAISE(ABORT, 'fail'); END""")
++    result = make(isolated_db, mock_server).execute(request(_task("settle")))
++    assert result["status"] == "FAILED"
++    assert reservations(isolated_db) == [(WP2A_MODEL_ID, "UNKNOWN_OUTCOME")]
++    assert len(mock_server.request_log) == 1
++
++
++def test_replay_under_changed_route(isolated_db, mock_server):
++    parent = request(_task("replay"))
++    assert make(isolated_db, mock_server).execute(parent)["status"] == "SUCCEEDED"
++    insert_model(isolated_db, "a", "alternate", "alternate")
++    assert make(isolated_db, mock_server).execute(parent)["status"] == "FAILED"
++    assert len(mock_server.request_log) == 1
++
++
++def test_tool_arguments_property():
++    from hypothesis import given
++    from hypothesis import strategies as st
++
++    from orchestrator.agentic import Tool
++    tool = Tool("integer", {"x": "integer"}, int)
++
++    @given(st.one_of(st.integers(), st.booleans(), st.none(), st.text(), st.floats()))
++    def check(value):
++        raw = json.dumps({"x": value})
++        if type(value) is int:
++            assert tool.parse(raw) == {"x": value}
++        else:
++            with pytest.raises(ValueError):
++                tool.parse(raw)
++    check()
++
++
++@pytest.mark.parametrize("case", ["missing-stop", "invalid-choice", "exact", "invalid-limit", "host-cancel"])
++def test_terminal_boundaries(case, isolated_db, mock_server):
++    from orchestrator.host import register
++    from orchestrator.tests.mock_provider import _json_response
++
++    runtime = make(isolated_db, mock_server)
++    parent = request(_task(case))
++    if case == "host-cancel":
++        class Registry:
++            def register(self, **entry):
++                self.handle = entry["handler"]
++
++        registry = Registry()
++        cancel = register(registry, lambda key: (runtime, parent))
++
++        def respond(body):
++            cancel("approved")
++            return mock_server.scenario_success(body)
++
++        mock_server.scenario = respond
++        result = json.loads(registry.handle({"request_id": "approved"}))
++        assert result["status"] == "CANCELLED"
++        assert reservations(isolated_db) == [(WP2A_MODEL_ID, "CONSUMED")]
++    elif case == "invalid-limit":
++        parent.resource_constraints.max_duration_s = float("nan")
++        with pytest.raises(ValueError):
++            runtime.execute(parent)
++        assert not mock_server.request_log
++    elif case == "exact":
++        parent.resource_constraints.max_total_tokens = 15
++        mock_server.set_success()
++        assert runtime.execute(parent)["status"] == "SUCCEEDED"
++        assert mock_server.request_log[0]["body"]["max_tokens"] <= 15
++    else:
++        choice = [] if case == "invalid-choice" else {"message": {"content": "mock-ok"}}
++        mock_server.scenario = lambda body: _json_response({"choices": [choice]})
++        result = runtime.execute(parent)
++        assert result["status"] == "FAILED"
++        assert len(mock_server.request_log) == 1
++
++
++def test_claim_survives_expiry(isolated_db, mock_server):
++    from router.scheduler import Scheduler
++
++    scheduler = Scheduler(db_path=isolated_db)
++    pool = sql(isolated_db, "SELECT quota_identity FROM grants")[0][0]
++    for i in range(10):
++        reservation = scheduler.create_reservation(pool, str(i), WP2A_MODEL_ID)
++        scheduler.claim_dispatch(reservation["reservation_id"])
++    sql(isolated_db, "UPDATE quota_reservations SET expires_at='2000-01-01T00:00:00Z'")
++    result = make(isolated_db, mock_server).execute(request(_task("capacity-held")))
++    assert not mock_server.request_log and result["status"] == "FAILED"
++    with pytest.raises(PermissionError):
++        scheduler.create_reservation(pool, "extra", WP2A_MODEL_ID)
+diff --git a/orchestrator/tests/test_result_integrity.py b/orchestrator/tests/test_result_integrity.py
+index 5e82243..00393fd 100644
+--- a/orchestrator/tests/test_result_integrity.py
++++ b/orchestrator/tests/test_result_integrity.py
+@@ -5,10 +5,12 @@ path: successful execution, acceptance rejection, unknown outcome, and
+ repeated delivery. No live provider is touched.
+ """
+ import sys
++from pathlib import Path as _ProjectPath
+ 
+ import pytest
+ 
+-sys.path.insert(0, "X:/hermes-router-orchestrator")
++_PROJECT = _ProjectPath(__file__).resolve().parents[2].as_posix()
++sys.path.insert(0, _PROJECT)
+ 
+ from orchestrator.cliproxy_adapter import CliProxyApiAdapter
+ from orchestrator.contracts import (
+diff --git a/orchestrator/tests/test_runtime.py b/orchestrator/tests/test_runtime.py
+new file mode 100644
+index 0000000..6625a4a
+--- /dev/null
++++ b/orchestrator/tests/test_runtime.py
+@@ -0,0 +1,169 @@
++"""Runtime through real admission, grants and local HTTP, never live providers."""
++import sqlite3
++from copy import deepcopy
++
++import pytest
++
++from orchestrator.cliproxy_adapter import CliProxyApiAdapter
++from orchestrator.contracts import (
++    AcceptanceCriterion,
++    Artifact,
++    ParentRequest,
++    TaskContract,
++    VerificationType,
++)
++from orchestrator.runtime import RequestRuntime
++from orchestrator.tests.mock_provider import MockProviderServer
++from wp2a_fixture import (
++    WP2A_GRANT_ID,
++    WP2A_MODEL_ID,
++    WP2A_RUN_ID,
++    create_isolated_test_db,
++    insert_grant,
++    insert_model,
++)
++
++
++def _task(task_id, objective="build"):
++    return TaskContract(task_id=task_id, objective=objective, parent_request_id="req-1",
++                        required_capability="ROUTINE_CODING", task_class="coding",
++                        acceptance_criteria=[AcceptanceCriterion(
++                            "check", "expected content", VerificationType.AUTO, "mock-ok")])
++
++
++@pytest.fixture
++def isolated_db(tmp_path):
++    return create_isolated_test_db(str(tmp_path / "runtime.db"))
++
++
++@pytest.fixture
++def mock_server():
++    server = MockProviderServer()
++    server.start()
++    try:
++        yield server
++    finally:
++        server.stop()
++
++
++@pytest.fixture
++def runtime(isolated_db, mock_server):
++    mock_server.set_success()
++    adapter = CliProxyApiAdapter(base_url=mock_server.base_url, api_key="synthetic-test-key",
++                                 model_id=WP2A_MODEL_ID, timeout_s=1)
++    return RequestRuntime(db_path=isolated_db, run_id=WP2A_RUN_ID,
++                          grant_id=WP2A_GRANT_ID, adapter=adapter,
++                          route_grants={"z-backup": "backup-grant"})
++
++
++def request(*tasks):
++    return ParentRequest(parent_request_id="req-1", objective="Build", tasks=list(tasks))
++
++
++def reservations(db):
++    with sqlite3.connect(db) as conn:
++        return conn.execute("SELECT model_id, status FROM quota_reservations ORDER BY rowid").fetchall()
++
++
++def test_one(runtime, isolated_db, mock_server):
++    result = runtime.execute(request(_task("runtime-one")))
++    assert result["status"] == "SUCCEEDED"
++    assert result["run_id"] == WP2A_RUN_ID
++    output = result["task_outputs"]["runtime-one"]
++    assert output["content"] == "mock-ok"
++    assert output["acceptance_outcome"] == "passed"
++    assert output["selected_model"] == mock_server.request_log[0]["body"]["model"] == WP2A_MODEL_ID
++    assert reservations(isolated_db) == [(WP2A_MODEL_ID, "CONSUMED")]
++
++
++@pytest.mark.parametrize("reject", [False, True])
++def test_dependencies(runtime, mock_server, reject):
++    a, b = _task(f"build-{reject}", "build"), _task(f"check-{reject}", "check")
++    b.dependencies = [a.task_id]
++    a.expected_artifacts = [Artifact("code", "src/code.py")]
++    if reject:
++        a.acceptance_criteria[0].expected_result = "different"
++    parent = request(b, a)
++    before = deepcopy(parent)
++    result = runtime.execute(parent)
++    assert parent == before
++    calls = [r["body"]["messages"][0]["content"] for r in mock_server.request_log]
++    assert calls == (["build"] if reject else ["build", "check"])
++    outputs = result["task_outputs"]
++    assert outputs[b.task_id]["dependencies"] == [a.task_id]
++    assert outputs[a.task_id]["expected_artifacts"][0]["path"] == "src/code.py"
++    if reject:
++        assert result["status"] == "FAILED"
++        assert outputs[a.task_id]["acceptance_outcome"] == "rejected"
++        assert outputs[b.task_id]["status"] == "blocked"
++
++
++@pytest.mark.parametrize("conflict", [True, False])
++def test_invalid_graph(runtime, isolated_db, mock_server, conflict):
++    a, b = _task("a"), _task("b")
++    if conflict:
++        a.expected_artifacts = b.expected_artifacts = [Artifact("file", "out/result.txt")]
++    else:
++        a.dependencies, b.dependencies = ["b"], ["a"]
++    with pytest.raises(ValueError):
++        runtime.execute(request(a, b))
++    assert not reservations(isolated_db) and not mock_server.request_log
++
++
++def test_cancel(runtime, mock_server):
++    runtime.cancel()
++    assert runtime.execute(request(_task("cancel")))["status"] == "CANCELLED"
++    assert not mock_server.request_log
++
++
++@pytest.mark.parametrize("scenario", ["recover", "twice", "timeout", "auth", "disabled",
++                                      "cancel", "missing", "server", "no-grant", "reject"])
++def test_recovery(runtime, mock_server, isolated_db, scenario):
++    if scenario != "missing":
++        insert_model(isolated_db, "z-backup", "backup", "backup-pool")
++        if scenario != "no-grant":
++            insert_grant(isolated_db, "backup-grant", "z-backup", "backup", "backup-pool",
++                         run_id=WP2A_RUN_ID)
++    task = _task("recovery-" + scenario, "keep this objective")
++    task.fallback_policy = None if scenario == "disabled" else "on_rejection"
++    if scenario == "reject":
++        task.acceptance_criteria[0].expected_result = "not mock-ok"
++    before = deepcopy(task)
++
++    def respond(body):
++        if scenario == "cancel":
++            runtime.cancel()
++        if scenario == "timeout":
++            return mock_server.scenario_timeout(body)
++        if scenario == "auth":
++            return mock_server.scenario_auth_error(body)
++        if scenario == "server":
++            return mock_server.scenario_server_error(body)
++        if body["model"] == WP2A_MODEL_ID or scenario == "twice":
++            return mock_server.scenario_quota_exhausted(body)
++        return mock_server.scenario_success(body)
++
++    mock_server.scenario = respond
++    result = runtime.execute(request(task))
++    assert task == before
++    out = result["task_outputs"][task.task_id]
++    second = scenario in ("recover", "twice", "reject")
++    assert [r["body"]["model"] for r in mock_server.request_log] == (
++        [WP2A_MODEL_ID, "z-backup"] if second else [WP2A_MODEL_ID])
++    assert all(r["body"]["messages"][0]["content"] == task.objective for r in mock_server.request_log)
++    attempts = out["attempts"]
++    rows = reservations(isolated_db)
++    assert len(attempts) == len(rows) == 1 + int(second or scenario == "no-grant")
++    assert len({a["reservation_id"] for a in attempts}) == len(rows)
++    assert rows[0] == (WP2A_MODEL_ID, "UNKNOWN_OUTCOME" if scenario in ("timeout", "server")
++                       else "RELEASED")
++    if second:
++        assert rows[1] == ("z-backup", "RELEASED" if scenario == "twice" else "CONSUMED")
++        assert attempts[0]["http_status"] == 402
++        assert attempts[0]["failure_category"] == "quota_exhausted"
++        assert attempts[1]["provider"] == "backup"
++    if scenario == "timeout":
++        assert out["execution_outcome"] == "unknown"
++    if scenario == "reject":
++        assert out["acceptance_outcome"] == "rejected"
++    assert result["status"] == {"recover": "SUCCEEDED", "cancel": "CANCELLED"}.get(scenario, "FAILED")
+diff --git a/router/grants.py b/router/grants.py
+index fb89f2d..52dcb3f 100644
+--- a/router/grants.py
++++ b/router/grants.py
+@@ -57,7 +57,7 @@ def issue_grant(model_id: str, provider: str, quota_identity: str, run_id: str,
+ 
+ def consume_grant(grant_id: str, run_id: str, model_id: str,
+                   execution_mode: str = "ONE_SHOT", task_class: str | None = None,
+-                  db_path: str | None = None) -> dict:
++                  db_path: str | None = None, *, route: tuple[str, str] | None = None) -> dict:
+     """Consume one tool invocation from a grant.
+ 
+     Atomic: uses BEGIN IMMEDIATE to lock the database, then checks status,
+@@ -100,7 +100,9 @@ def consume_grant(grant_id: str, run_id: str, model_id: str,
+         tool_invocations_used = grant[15] if len(grant) > 15 else calls_used
+ 
+         # Check expiration
+-        if now > expires_at:
++        if route is not None and route != (_provider, _quota_identity):
++            raise PermissionError("Grant route changed")
++        if not expires_at or now >= expires_at:
+             conn.execute("UPDATE grants SET status='expired' WHERE grant_id=?", (grant_id,))
+             conn.execute("COMMIT")
+             transaction_active = False
+@@ -125,7 +127,10 @@ def consume_grant(grant_id: str, run_id: str, model_id: str,
+                 raise PermissionError(f"Task class '{task_class}' not allowed by grant (allowed: {allowed_task_classes})")
+ 
+         # Check tool invocation count
+-        if tool_invocations_used >= max_tool_invocations:
++        if any(type(n) is not int or n < 0 for n in (
++                max_calls, calls_used, max_tool_invocations, tool_invocations_used)):
++            raise PermissionError("Unknown grant capacity")
++        if calls_used >= max_calls or tool_invocations_used >= max_tool_invocations:
+             conn.execute("UPDATE grants SET status='exhausted' WHERE grant_id=?", (grant_id,))
+             conn.execute("COMMIT")
+             transaction_active = False  # Commit completed the transaction; do not rollback in finally
+@@ -138,7 +143,7 @@ def consume_grant(grant_id: str, run_id: str, model_id: str,
+ 
+         return {"grant_id": grant_id, "tool_invocations_used": tool_invocations_used + 1,
+                 "max_tool_invocations": max_tool_invocations, "execution_mode": execution_mode,
+-                "selected_model": model_id_db}
++                "selected_model": model_id_db, "max_output_tokens": _max_output_tokens}
+ 
+     except Exception as e:
+         primary_exception = e
+diff --git a/router/recovery.py b/router/recovery.py
+new file mode 100644
+index 0000000..eb74136
+--- /dev/null
++++ b/router/recovery.py
+@@ -0,0 +1,23 @@
++"""Router-owned, opt-in single fallback after a definitive rejection only."""
++from .scheduler import Scheduler, classify_failure, get_fallback_policy
++
++
++def recovery_scheduler(db_path, policy, attempt):
++    status = attempt["http_status"]
++    if type(status) is not int:
++        return None
++    category = classify_failure("", status)
++    attempt["failure_category"] = category
++    # No same-route retries, implicit opt-in, or guessing from error text.
++    if (policy != "on_rejection" or attempt["number"] != 1
++            or attempt["execution_outcome"] != "failed"
++            or attempt["invocation_outcome"] != "REJECTED_BEFORE_START"
++            or not attempt["quota_identity"] or not attempt["selected_model"]):
++        return None
++    if status not in (401, 402, 403, 429):
++        return None
++    if not get_fallback_policy(category)["fallback"]:
++        return None
++    scheduler = Scheduler(db_path=db_path)
++    scheduler.excluded = (attempt["selected_model"], attempt["quota_identity"])
++    return scheduler
+diff --git a/router/scheduler.py b/router/scheduler.py
+index e009097..5703767 100644
+--- a/router/scheduler.py
++++ b/router/scheduler.py
+@@ -136,6 +136,7 @@ class Candidate:
+     latency_p50_s: float | None = None
+     token_efficiency: float | None = None
+     rpm_limit: int | None = None
++    tool_calling: str | None = None
+     available: bool = True
+     reserved: bool = False
+     disabled: bool = False
+@@ -181,6 +182,8 @@ class Scheduler:
+     def __init__(self, db_path: str = ROUTER_DB, shadow_mode: bool = False):
+         self.db_path = db_path
+         self.shadow_mode = shadow_mode
++        self.excluded: tuple[str, str] | None = None
++        self.pinned_route: tuple[str, str, str, str] | None = None
+ 
+     @contextmanager
+     def _transaction(self):
+@@ -264,7 +267,7 @@ class Scheduler:
+             task_id=task_id,
+             run_id=run_id,
+             task_class=contract.task_class,
+-            execution_mode=contract.allowed_execution_adapters[0] if contract.allowed_execution_adapters else "AGENTIC",
++            execution_mode=selected.execution_mode if selected else "AGENTIC",
+             candidates=[self._candidate_to_dict(c) for c in candidates],
+             rejected=[{"model_id": c.model_id, "reasons": c.rejection_reasons}
+                       for c in candidates if c not in eligible],
+@@ -273,7 +276,11 @@ class Scheduler:
+             quota_identity=selected.quota_identity if selected else None,
+             capability_evidence=selected.evidence_state if selected else None,
+             capability_group=selected.capability_group if selected else None,
+-            selection_reason=self._selection_reason(selected, contract, ranked),
++            selection_reason=(f"Capability mismatch: required={contract.capability}, "
++                              f"available={[c.capability_group for c in candidates]}"
++                              if candidates and getattr(contract, "capability", None) and
++                              all(c.capability_group != contract.capability for c in candidates)
++                              else self._selection_reason(selected, contract, ranked)),
+             quota_state="INTERNAL_CAPACITY_OK" if selected else "NO_ELIGIBLE_MODEL",
+             budget_reservations={},
+             usage_state="UNKNOWN",
+@@ -293,25 +300,29 @@ class Scheduler:
+     def _discover_candidates(self, contract: TaskContract) -> list:
+         """Discover candidate models from the registry."""
+         conn = sqlite3.connect(self.db_path)
+-        rows = conn.execute(
+-            "SELECT c.model_id, c.provider, c.credential_identity, "
+-            "ce.capability_group, ce.task_class, ce.adapter, "
+-            "ce.evidence_state, c.availability, c.live, c.retired, "
+-            "ap.policy, ce.coding_score, ce.debugging_score, "
+-            "ce.architecture_score, ce.review_score, ce.evidence_source "
+-            "FROM catalog c "
+-            "LEFT JOIN capability_evidence ce ON c.model_id = ce.model_id "
+-            "LEFT JOIN access_policy ap ON c.model_id = ap.model_id "
+-            "WHERE ce.task_class = ? OR ce.task_class IS NULL",
+-            (contract.task_class,)).fetchall()
+-        conn.close()
++        try:
++            columns = {r[1] for r in conn.execute("PRAGMA table_info(capability_evidence)")}
++            tool_column = "ce.tool_calling" if "tool_calling" in columns else "NULL"
++            rows = conn.execute(
++                "SELECT c.model_id, c.provider, c.credential_identity, "
++                "ce.capability_group, ce.task_class, ce.adapter, "
++                "ce.evidence_state, c.availability, c.live, c.retired, "
++                "ap.policy, ce.coding_score, ce.debugging_score, "
++                f"ce.architecture_score, ce.review_score, ce.evidence_source, {tool_column} "
++                "FROM catalog c "
++                "LEFT JOIN capability_evidence ce ON c.model_id = ce.model_id "
++                "LEFT JOIN access_policy ap ON c.model_id = ap.model_id "
++                "WHERE ce.task_class = ? OR ce.task_class IS NULL",
++                (contract.task_class,)).fetchall()
++        finally:
++            conn.close()
+ 
+         candidates = []
+         for row in rows:
+             model_id, provider, credential_identity, cap_group, task_class, \
+                 adapter, evidence_state, _availability, live, retired, policy, \
+                 coding_score, debugging_score, arch_score, review_score, \
+-                _evidence_source = row
++                _evidence_source, tool_calling = row
+ 
+             # Compute quality score from evidence
+             q_score, q_prov, q_comparable = _compute_quality_score(
+@@ -319,6 +330,8 @@ class Scheduler:
+ 
+             candidate = Candidate(
+                 model_id=model_id,
++                tool_calling=tool_calling,
++                available=_availability == "AVAILABLE",
+                 provider=provider,
+                 quota_identity=credential_identity or provider,
+                 capability_group=cap_group or "UNKNOWN",
+@@ -377,6 +390,20 @@ class Scheduler:
+             if c.evidence_state != "VERIFIED":
+                 c.rejection_reasons.append("insufficient_evidence")
+                 continue
++            if not c.available or c.capability_group != getattr(contract, "capability", None):
++                c.rejection_reasons.append("unavailable_or_incompatible")
++                continue
++            if (getattr(contract, "tools", None) or getattr(contract, "required_tools", None)) and (
++                    c.tool_calling != "VERIFIED" or c.execution_mode != "AGENTIC"):
++                c.rejection_reasons.append("unverified_tool_route")
++                continue
++            if self.excluded and (c.model_id == self.excluded[0] or c.quota_identity == self.excluded[1]):
++                c.rejection_reasons.append("previously_rejected_route_or_pool")
++                continue
++            if self.pinned_route and self.pinned_route != (
++                    c.model_id, c.provider, c.quota_identity, c.execution_mode):
++                c.rejection_reasons.append("different_continuation_route")
++                continue
+             eligible.append(c)
+         return eligible
+ 
+@@ -410,6 +437,18 @@ class Scheduler:
+             # Fall back to deterministic model_id ordering (NOT quality-based)
+             return sorted(eligible, key=lambda c: c.model_id)
+ 
++    @staticmethod
++    def _active_count(conn, pool, now):
++        # TTL applies only before dispatch. A crash or slow response after
++        # claiming must not make capacity available without settlement.
++        columns = {row[1] for row in conn.execute("PRAGMA table_info(quota_reservations)")}
++        claimed = " OR dispatched_at IS NOT NULL" if "dispatched_at" in columns else ""
++        return conn.execute(
++            "SELECT COUNT(*) FROM quota_reservations WHERE quota_identity=? AND ("
++            f"(status='RESERVED' AND (expires_at IS NULL OR expires_at > ?{claimed})) "
++            "OR status='UNKNOWN_OUTCOME')", (pool, now.strftime("%Y-%m-%dT%H:%M:%SZ"))
++        ).fetchone()[0]
++
+     def _check_quota(self, ranked: list, contract: TaskContract) -> list:
+         """Check internal concurrency capacity for ranked candidates.
+ 
+@@ -430,18 +469,7 @@ class Scheduler:
+ 
+         with self._transaction() as conn:
+             for candidate in ranked:
+-                # Check if there's an active reservation for this quota identity.
+-                # UNKNOWN_OUTCOME reservations continue consuming internal capacity
+-                # until authoritative reconciliation (no expires_at filter).
+-                # RESERVED reservations consume capacity until their expires_at.
+-                active = conn.execute(
+-                    "SELECT COUNT(*) FROM quota_reservations "
+-                    "WHERE quota_identity=? AND ("
+-                    "  (status='RESERVED' AND expires_at > ?)"
+-                    "  OR status='UNKNOWN_OUTCOME'"
+-                    ")",
+-                    (candidate.quota_identity, datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"))
+-                ).fetchone()[0]
++                active = self._active_count(conn, candidate.quota_identity, datetime.now(UTC))
+ 
+                 # Internal concurrency ceiling: 10 concurrent requests per
+                 # quota identity. This is an operator-defined safety ceiling,
+@@ -501,16 +529,7 @@ class Scheduler:
+                         "idempotent": True
+                     }
+ 
+-            # Check capacity. UNKNOWN_OUTCOME reservations continue consuming
+-            # internal capacity until authoritative reconciliation (no expires_at
+-            # filter). RESERVED reservations consume capacity until expires_at.
+-            active = conn.execute(
+-                "SELECT COUNT(*) FROM quota_reservations "
+-                "WHERE quota_identity=? AND ("
+-                "  (status='RESERVED' AND expires_at > ?)"
+-                "  OR status='UNKNOWN_OUTCOME'"
+-                ")",
+-                (quota_identity, now.strftime("%Y-%m-%dT%H:%M:%SZ"))).fetchone()[0]
++            active = self._active_count(conn, quota_identity, now)
+ 
+             # Internal concurrency ceiling: 10 concurrent requests per
+             # quota identity. This is an operator-defined safety ceiling,
+@@ -604,7 +623,10 @@ class Scheduler:
+     def mark_unknown_outcome(self, reservation_id: str) -> dict:
+         """Mark a reservation with ambiguous outcome (timeout, network failure)."""
+         with self._transaction() as conn:
+-            conn.execute("UPDATE quota_reservations SET status='UNKNOWN_OUTCOME' WHERE id=?", (reservation_id,))
++            updated = conn.execute("UPDATE quota_reservations SET status='UNKNOWN_OUTCOME' WHERE id=? "
++                                   "AND status IN ('RESERVED', 'UNKNOWN_OUTCOME')", (reservation_id,))
++            if updated.rowcount != 1:
++                raise ValueError("Cannot hold missing or settled reservation")
+         return {"reservation_id": reservation_id, "status": "UNKNOWN_OUTCOME"}
+ 
+     def reconcile_unknown_outcome(self, reservation_id: str, final_status: str) -> dict | None:
+@@ -646,7 +668,7 @@ class Scheduler:
+         """
+         with self._transaction() as conn:
+             row = conn.execute(
+-                "SELECT status, dispatched_at FROM quota_reservations WHERE id=?",
++                "SELECT status, dispatched_at, expires_at FROM quota_reservations WHERE id=?",
+                 (reservation_id,)
+             ).fetchone()
+ 
+@@ -669,6 +691,8 @@ class Scheduler:
+             if status != "RESERVED":
+                 raise ValueError(f"Cannot claim dispatch for reservation in state: {status}")
+ 
++            if dispatched_at is None and (not row[2] or row[2] <= datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")):
++                raise ValueError("Expired reservation")
+             if dispatched_at is not None:
+                 # Already claimed by a prior caller (durable idempotency).
+                 # No changes made; the context manager's COMMIT is a no-op.
+diff --git a/router/tests/test_e2e.py b/router/tests/test_e2e.py
+index ddd76ba..637c281 100644
+--- a/router/tests/test_e2e.py
++++ b/router/tests/test_e2e.py
+@@ -7,10 +7,12 @@ import os
+ import sqlite3
+ import sys
+ from datetime import UTC, datetime
++from pathlib import Path as _ProjectPath
+ 
+ import pytest
+ 
+-sys.path.insert(0, "X:/hermes-router-orchestrator/router")
++_PROJECT = _ProjectPath(__file__).resolve().parents[2].as_posix()
++sys.path.append(_PROJECT + "/router")
+ 
+ import grants
+ import registry
+@@ -59,10 +61,10 @@ def isolated_db(tmp_path, monkeypatch):
+     )""")
+     conn.execute("INSERT INTO catalog VALUES ('model-A', 'provider-A', 'cred-A', 'alias-A', 'upstream-A', 'AVAILABLE', 1, 0, NULL)")
+     conn.execute("INSERT INTO access_policy VALUES ('model-A', 'NORMAL', 'cred-A')")
+-    conn.execute("INSERT INTO capability_evidence VALUES ('model-A', 'CODING', 'coding', 'AGENTIC', 'VERIFIED', '90/100', '85/100', '80/100', '75/100', 'test')")
++    conn.execute("INSERT INTO capability_evidence VALUES ('model-A', 'ROUTINE_CODING', 'coding', 'AGENTIC', 'VERIFIED', '90/100', '85/100', '80/100', '75/100', 'test')")
+     conn.execute("INSERT INTO catalog VALUES ('model-B', 'provider-B', 'cred-B', 'alias-B', 'upstream-B', 'AVAILABLE', 1, 0, NULL)")
+     conn.execute("INSERT INTO access_policy VALUES ('model-B', 'NORMAL', 'cred-B')")
+-    conn.execute("INSERT INTO capability_evidence VALUES ('model-B', 'CODING', 'coding', 'AGENTIC', 'VERIFIED', '85/100', '80/100', '75/100', '70/100', 'test')")
++    conn.execute("INSERT INTO capability_evidence VALUES ('model-B', 'ROUTINE_CODING', 'coding', 'AGENTIC', 'VERIFIED', '85/100', '80/100', '75/100', '70/100', 'test')")
+     conn.commit()
+     conn.close()
+     
+@@ -103,7 +105,7 @@ def isolated_db_reserved(tmp_path, monkeypatch):
+     )""")
+     conn.execute("INSERT INTO catalog VALUES ('model-reserved', 'provider', 'cred', 'alias', 'upstream', 'AVAILABLE', 1, 0, NULL)")
+     conn.execute("INSERT INTO access_policy VALUES ('model-reserved', 'RESERVED', 'cred')")
+-    conn.execute("INSERT INTO capability_evidence VALUES ('model-reserved', 'CODING', 'coding', 'AGENTIC', 'VERIFIED', '85/100', '80/100', '75/100', '70/100', 'test')")
++    conn.execute("INSERT INTO capability_evidence VALUES ('model-reserved', 'ROUTINE_CODING', 'coding', 'AGENTIC', 'VERIFIED', '85/100', '80/100', '75/100', '70/100', 'test')")
+     conn.commit()
+     conn.close()
+     
+@@ -315,8 +317,8 @@ class TestE2EGrantEnforcement:
+         import subprocess
+         from datetime import timedelta
+         
+-        sys.path.insert(0, 'X:/hermes-router-orchestrator')
+-        sys.path.insert(0, 'X:/hermes-router-orchestrator/router')
++        sys.path.insert(0, _PROJECT)
++        sys.path.append(_PROJECT + "/router")
+         
+         test_db = tmp_path / "test_router.db"
+         conn = sqlite3.connect(str(test_db))
+@@ -358,7 +360,7 @@ class TestE2EGrantEnforcement:
+         conn.commit()
+         conn.close()
+         
+-        hook_script = 'X:/hermes-router-orchestrator/router/hooks/pre_tool_call_enforce.py'
++        hook_script = _PROJECT + "/router/hooks/pre_tool_call_enforce.py"
+         env = os.environ.copy()
+         env['HERMES_ROUTER_DB'] = str(test_db)
+         
+diff --git a/router/tests/test_grant_concurrency.py b/router/tests/test_grant_concurrency.py
+index d6414d8..2659df7 100644
+--- a/router/tests/test_grant_concurrency.py
++++ b/router/tests/test_grant_concurrency.py
+@@ -6,10 +6,12 @@ import sqlite3
+ import sys
+ import threading
+ from datetime import UTC, datetime, timedelta
++from pathlib import Path as _ProjectPath
+ 
+ import pytest
+ 
+-sys.path.insert(0, "X:/hermes-router-orchestrator/router")
++_PROJECT = _ProjectPath(__file__).resolve().parents[2].as_posix()
++sys.path.append(_PROJECT + "/router")
+ 
+ import grants
+ import registry
+diff --git a/router/tests/test_hook_dispatch.py b/router/tests/test_hook_dispatch.py
+index 190b6dd..1495165 100644
+--- a/router/tests/test_hook_dispatch.py
++++ b/router/tests/test_hook_dispatch.py
+@@ -5,10 +5,12 @@ Tests actual Hook enforcement paths with fake dispatch adapter.
+ import sqlite3
+ import sys
+ from datetime import UTC, datetime, timedelta
++from pathlib import Path as _ProjectPath
+ 
+ import pytest
+ 
+-sys.path.insert(0, "X:/hermes-router-orchestrator/router")
++_PROJECT = _ProjectPath(__file__).resolve().parents[2].as_posix()
++sys.path.append(_PROJECT + "/router")
+ 
+ import grants
+ import registry
+diff --git a/router/tests/test_hook_subprocess.py b/router/tests/test_hook_subprocess.py
+index 79bc0d5..5e3114a 100644
+--- a/router/tests/test_hook_subprocess.py
++++ b/router/tests/test_hook_subprocess.py
+@@ -10,12 +10,14 @@ import sqlite3
+ import subprocess
+ import sys
+ from datetime import UTC, datetime, timedelta
++from pathlib import Path as _ProjectPath
+ 
+-sys.path.insert(0, 'X:/hermes-router-orchestrator')
+-sys.path.insert(0, 'X:/hermes-router-orchestrator/router')
++_PROJECT = _ProjectPath(__file__).resolve().parents[2].as_posix()
++sys.path.insert(0, _PROJECT)
++sys.path.append(_PROJECT + "/router")
+ 
+ 
+-HOOK_SCRIPT = 'X:/hermes-router-orchestrator/router/hooks/pre_tool_call_enforce.py'
++HOOK_SCRIPT = _PROJECT + "/router/hooks/pre_tool_call_enforce.py"
+ 
+ 
+ def setup_isolated_db(tmp_path):
+diff --git a/router/tests/test_integration.py b/router/tests/test_integration.py
+index 5c01311..b8fc2b1 100644
+--- a/router/tests/test_integration.py
++++ b/router/tests/test_integration.py
+@@ -4,7 +4,7 @@ import sqlite3
+ import sys
+ import tempfile
+ 
+-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
++sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+ from scheduler import Scheduler, TaskContract, get_fallback_policy
+ 
+ 
+diff --git a/router/tests/test_property_based.py b/router/tests/test_property_based.py
+index 94056dd..8d81d41 100644
+--- a/router/tests/test_property_based.py
++++ b/router/tests/test_property_based.py
+@@ -7,7 +7,7 @@ import tempfile
+ from hypothesis import HealthCheck, given, settings
+ from hypothesis import strategies as st
+ 
+-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
++sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+ from scheduler import Scheduler, TaskContract, classify_failure, get_fallback_policy
+ 
+ 
+diff --git a/router/tests/test_router.py b/router/tests/test_router.py
+index d9af70d..501bad2 100644
+--- a/router/tests/test_router.py
++++ b/router/tests/test_router.py
+@@ -10,7 +10,7 @@ import tempfile
+ 
+ import pytest
+ 
+-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
++sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+ from scheduler import (
+     FAILURE_CATEGORIES,
+     Scheduler,
+diff --git a/router/tests/test_scheduler.py b/router/tests/test_scheduler.py
+index 3131a1b..76241b2 100644
+--- a/router/tests/test_scheduler.py
++++ b/router/tests/test_scheduler.py
+@@ -4,7 +4,7 @@ import sqlite3
+ import sys
+ import tempfile
+ 
+-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
++sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+ from scheduler import Scheduler, TaskContract, classify_failure, get_fallback_policy
+ 
+ 
+diff --git a/router/tests/test_scheduler_fault_injection.py b/router/tests/test_scheduler_fault_injection.py
+index 6b65490..63f5359 100644
+--- a/router/tests/test_scheduler_fault_injection.py
++++ b/router/tests/test_scheduler_fault_injection.py
+@@ -13,10 +13,12 @@ commit/rollback/close counts plus exception chaining for each failure class.
+ import os
+ import sqlite3
+ import sys
++from pathlib import Path as _ProjectPath
+ 
+ import pytest
+ 
+-sys.path.insert(0, "X:/hermes-router-orchestrator/router")
++_PROJECT = _ProjectPath(__file__).resolve().parents[2].as_posix()
++sys.path.append(_PROJECT + "/router")
+ 
+ from scheduler import Scheduler
+ 
+diff --git a/wp2a_entry_point.py b/wp2a_entry_point.py
+index 3688a07..d67c96f 100644
+--- a/wp2a_entry_point.py
++++ b/wp2a_entry_point.py
+@@ -218,7 +218,10 @@ class ProtectedDispatchBoundaryAdapter(ExecutionAdapter):
+     """
+ 
+     def __init__(self, underlying: ExecutionAdapter, db_path: str,
+-                 grant_id: str, run_id: str, task_class: str):
++                 grant_id: str, run_id: str, task_class: str,
++                 route_grants: dict[str, str] | None = None):
++        self._default_grant = grant_id
++        self._route_grants = dict(route_grants or {})
+         self._underlying = underlying
+         self._db_path = db_path
+         self._grant_id = grant_id
+@@ -288,8 +291,19 @@ class ProtectedDispatchBoundaryAdapter(ExecutionAdapter):
+                 evidence={"grant": grant, "route": dict(route)},
+             )
+ 
++    def authorize_tool(self) -> None:
++        if not self._route or self._route["execution_mode"] != "AGENTIC":
++            raise PermissionError("Agentic route required")
++        self._verify_route_identity()
++        consume_grant(self._grant_id, self._run_id, self._route["selected_model"],
++                      self._route["execution_mode"], self._task_class, db_path=self._db_path,
++                      route=(self._route["provider"], self._route["quota_identity"]))
++        self.grant_consumptions += 1
++
+     def invoke(self, task: TaskContract, reservation_id: str) -> InvocationResult:
+         """Enforce grant authorization, then invoke the underlying Adapter."""
++        self._last_result = None
++        self._task_class = task.task_class
+         if not self._route:
+             raise DefinitivePreDispatchError(
+                 reason="Route identity not established before dispatch",
+@@ -297,11 +311,13 @@ class ProtectedDispatchBoundaryAdapter(ExecutionAdapter):
+             )
+ 
+         # 1. Independently verify the complete selected Route identity.
++        self._grant_id = self._route_grants.get(self._route["selected_model"], self._default_grant)
+         self._verify_route_identity()
+ 
+         # 2. Consume the grant exactly once at the dispatch boundary.
+         try:
+-            consume_grant(
++            budget = consume_grant(
++                route=(self._route["provider"], self._route["quota_identity"]),
+                 grant_id=self._grant_id,
+                 run_id=self._run_id,
+                 model_id=self._route["selected_model"],
+@@ -320,6 +336,11 @@ class ProtectedDispatchBoundaryAdapter(ExecutionAdapter):
+         # 3. Configure the underlying Adapter with the exact selected Route and invoke.
+         if hasattr(self._underlying, "set_route_identity"):
+             self._underlying.set_route_identity(self._route["selected_model"], self._route["provider"])
++        if hasattr(self._underlying, "output_limit"):
++            limit = budget["max_output_tokens"]
++            if type(limit) is not int or limit <= 0:
++                raise DefinitivePreDispatchError(reason="Unknown grant output limit")
++            self._underlying.output_limit = limit
+         result = self._underlying.invoke(task, reservation_id)
+         self._last_result = result
+         return result

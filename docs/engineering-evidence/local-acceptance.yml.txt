@@ -1,0 +1,20 @@
+name: Local acceptance
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  local:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.14'
+      - run: python -m pip install pytest==9.2.0 hypothesis==6.177.1 mypy==2.5.0 ruff==0.17.8
+      - run: python -m compileall -q orchestrator router acceptance scripts wp2a_entry_point.py wp2a_fixture.py
+      - run: python -m ruff check --config acceptance/ruff.toml orchestrator router wp2a_entry_point.py wp2a_fixture.py scripts/accept_local.py acceptance
+      - run: python -m mypy --config-file mypy.ini orchestrator router wp2a_entry_point.py wp2a_fixture.py scripts/accept_local.py acceptance
+      - run: python scripts/accept_local.py
+      - if: hashFiles('orchestrator/runtime.py') != ''
+        run: python scripts/accept_local.py acceptance/product_checks.py

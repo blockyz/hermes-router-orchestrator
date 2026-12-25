@@ -1,0 +1,32 @@
+TLC2 Version 2026.12.16.022133 (rev: 7c00e6c)
+Running breadth-first search Model-Checking with fp 31 and seed -1216125862347654145 with 1 worker on 4 cores with 2704MB heap and 64MB offheap memory [pid: 3688] (Windows 11 10.0 amd64, Eclipse Adoptium 21.0.13.1 64bit, MSBDiskFPSet, DiskStateQueue).
+Parsing file X:\hro-acceptance\router\formal\contract_preserving_fallback.tla
+Parsing file <TEMP>\tlc-18355278974702457215\Naturals.tla (jar:file:/E:/tools/tlaplus/tla2tools.jar!/tla2sany/StandardModules/Naturals.tla)
+Parsing file <TEMP>\tlc-18355278974702457215\Sequences.tla (jar:file:/E:/tools/tlaplus/tla2tools.jar!/tla2sany/StandardModules/Sequences.tla)
+Parsing file <TEMP>\tlc-18355278974702457215\FiniteSets.tla (jar:file:/E:/tools/tlaplus/tla2tools.jar!/tla2sany/StandardModules/FiniteSets.tla)
+Parsing file <TEMP>\tlc-18355278974702457215\_TLCTrace.tla (jar:file:/E:/tools/tlaplus/tla2tools.jar!/tla2sany/StandardModules/_TLCTrace.tla)
+Parsing file <TEMP>\tlc-18355278974702457215\TLC.tla (jar:file:/E:/tools/tlaplus/tla2tools.jar!/tla2sany/StandardModules/TLC.tla)
+Parsing file <TEMP>\tlc-18355278974702457215\TLCExt.tla (jar:file:/E:/tools/tlaplus/tla2tools.jar!/tla2sany/StandardModules/TLCExt.tla)
+Parsing file <TEMP>\tlc-18355278974702457215\Integers.tla (jar:file:/E:/tools/tlaplus/tla2tools.jar!/tla2sany/StandardModules/Integers.tla)
+Semantic processing of module Naturals
+Semantic processing of module Sequences
+Semantic processing of module FiniteSets
+Semantic processing of module TLC
+Semantic processing of module Integers
+Semantic processing of module TLCExt
+Semantic processing of module _TLCTrace
+Semantic processing of module contract_preserving_fallback
+Linting of module TLCExt
+Linting of module _TLCTrace
+Linting of module contract_preserving_fallback
+Starting... (2026-12-25 12:48:22)
+Computing initial states...
+Finished computing initial states: 1 distinct state generated at 2026-12-25 12:48:23.
+Model checking completed. No error has been found.
+  Estimates of the probability that TLC did not check all reachable states
+  because two distinct states had the same fingerprint:
+  calculated (optimistic):  val = 1.1E-15
+317 states generated, 90 distinct states found, 0 states left on queue.
+The depth of the complete state graph search is 9.
+The average outdegree of the complete state graph is 1 (minimum is 0, the maximum 6 and the 95th percentile is 4).
+Finished in 03s at (2026-12-25 12:48:23)

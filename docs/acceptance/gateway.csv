@@ -1,0 +1,119 @@
+route,group,provider,disabled,model,alias,model_disabled
+G001,openai-compatibility:1,tokenrouter,True,nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free,tr-nemotron-free,DEFAULT
+G002,openai-compatibility:2,oxygen,False,oxy/coder-parsa-free,UNKNOWN,DEFAULT
+G003,openai-compatibility:3,runcomputer,True,UNKNOWN,UNKNOWN,DEFAULT
+G004,openai-compatibility:4,agent router,True,deepseek-v4.1-flash,deepseek agent router,DEFAULT
+G005,openai-compatibility:5,llmtr 1m-c but rate limit offen cause by provider servers,True,nvidia/nemotron-3-ultra-550b-a55b,nemo ultra coding llmtr,DEFAULT
+G006,openai-compatibility:5,llmtr 1m-c but rate limit offen cause by provider servers,True,nvidia/nemotron-3.5-super-vl-free,nemo super coding llmtr,DEFAULT
+G007,openai-compatibility:6,kudo 128k-c,True,kado,deepsick web,DEFAULT
+G008,openai-compatibility:6,kudo 128k-c,True,kado-overflow,deepsick coding light,DEFAULT
+G009,openai-compatibility:7,aether,False,mimo-2.6-flash,mimo aether,DEFAULT
+G010,openai-compatibility:8,pirouter,True,openai/gpt-6.2-sol-free,UNKNOWN,DEFAULT
+G011,openai-compatibility:8,pirouter,True,openai/gpt-6.3-astra-free,UNKNOWN,DEFAULT
+G012,openai-compatibility:9,apinex,True,free/glm-5.3-flash,glm apinex,DEFAULT
+G013,openai-compatibility:9,apinex,True,free/gemini-3.8-flash,g flash apinex,DEFAULT
+G014,openai-compatibility:9,apinex,True,free/gpt-6-luna,luna apinex,DEFAULT
+G015,openai-compatibility:9,apinex,True,free/kimi-k3,kimi apinex,DEFAULT
+G016,openai-compatibility:9,apinex,True,free/minimax-m3,mini apinex,DEFAULT
+G017,openai-compatibility:9,apinex,True,free/muse-spark-1.3,muse apinex,DEFAULT
+G018,openai-compatibility:9,apinex,True,free/qwen-3.8-max,qwen apinex,DEFAULT
+G019,openai-compatibility:10,uno,False,kimi-k3.1-pro:free,kimi uno,DEFAULT
+G020,openai-compatibility:10,uno,False,gpt-6-luna:free,luna uno,DEFAULT
+G021,openai-compatibility:10,uno,False,gpt-6:free,6 gpt uno,DEFAULT
+G022,openai-compatibility:10,uno,False,glm-5.3-flash:free,glm uno,DEFAULT
+G023,openai-compatibility:10,uno,False,gemini-3-flash:free,3 gemini uno,DEFAULT
+G024,openai-compatibility:10,uno,False,gemini-3.6-flash:free,gemini 3.6 uno,DEFAULT
+G025,openai-compatibility:11,see lion ✅ 10rpm,False,aisingapore/Qwen-SEA-LION-v5-397B-A17B-Plus-NVFP4,sealion coding,DEFAULT
+G026,openai-compatibility:11,see lion ✅ 10rpm,False,aisingapore/Qwen-SEA-LION-v5-27B,sealion documenting chat,DEFAULT
+G027,openai-compatibility:12,anyapi,True,google/gemma-4-26b-a4b-it:free,UNKNOWN,DEFAULT
+G028,openai-compatibility:12,anyapi,True,nvidia/nemotron-3-ultra-550b-a55b:free,UNKNOWN,DEFAULT
+G029,openai-compatibility:13,agens ✅ c-512K,False,agnes-3.0-flash,agnes middle code,DEFAULT
+G030,openai-compatibility:14,"vaaya ✅ 200,000tpd deepsick-1m gpt-oss-128k 30rpm",False,vaaya/free,vaaya,DEFAULT
+G031,openai-compatibility:14,"vaaya ✅ 200,000tpd deepsick-1m gpt-oss-128k 30rpm",False,deepseek/deepseek-v4.1-flash:free,deep vaaya,DEFAULT
+G032,openai-compatibility:14,"vaaya ✅ 200,000tpd deepsick-1m gpt-oss-128k 30rpm",False,openai/gpt-oss-120b:free,oss vaaya,DEFAULT
+G033,openai-compatibility:14,"vaaya ✅ 200,000tpd deepsick-1m gpt-oss-128k 30rpm",False,google/gemma-4-26b-a4b-it:free,UNKNOWN,DEFAULT
+G034,openai-compatibility:14,"vaaya ✅ 200,000tpd deepsick-1m gpt-oss-128k 30rpm",False,openai/whisper-large-v3-turbo:free,whisper vaaya,DEFAULT
+G035,openai-compatibility:14,"vaaya ✅ 200,000tpd deepsick-1m gpt-oss-128k 30rpm",False,qwen/qwen3-embedding-8b:free,qwen vaaya,DEFAULT
+G036,openai-compatibility:15,orc  ✅  50 rpm 1m-context,False,z-ai/glm-5.3-flash-free,glm orc,DEFAULT
+G037,openai-compatibility:15,orc  ✅  50 rpm 1m-context,False,orcarouter/free,auto deepsick orc,DEFAULT
+G038,openai-compatibility:16,koskon 12rpm,True,gemma-4-31b-it:free,gemma 4 koskon,DEFAULT
+G039,openai-compatibility:16,koskon 12rpm,True,koskon-coder-flash,coder flash koskon,DEFAULT
+G040,openai-compatibility:16,koskon 12rpm,True,nemotron-3-ultra-550b-a55b:free,nemo 3 ulrta koskon,DEFAULT
+G041,openai-compatibility:16,koskon 12rpm,True,nemotron-3.5-super-vl:free,semo super koskon,DEFAULT
+G042,openai-compatibility:16,koskon 12rpm,True,nemotron-3.5-lightning:free,nemo light koskon,DEFAULT
+G043,openai-compatibility:17,merkium ✅ 30rpm 1m contex,False,charon-1.2,chat merkium,DEFAULT
+G044,openai-compatibility:17,merkium ✅ 30rpm 1m contex,False,neptune-1.1,code merkium,DEFAULT
+G045,openai-compatibility:18,wowrouter 1000rmp,True,moonshotai/kimi-k3.1-pro:free,UNKNOWN,DEFAULT
+G046,openai-compatibility:18,wowrouter 1000rmp,True,openrouter/free,UNKNOWN,DEFAULT
+G047,openai-compatibility:18,wowrouter 1000rmp,True,meta/muse-ember-1.1:free,UNKNOWN,DEFAULT
+G048,openai-compatibility:18,wowrouter 1000rmp,True,nvidia/nemotron-3-ultra-550b-a55b:free,UNKNOWN,DEFAULT
+G049,openai-compatibility:18,wowrouter 1000rmp,True,z-ai/glm-latest:free,UNKNOWN,DEFAULT
+G050,openai-compatibility:19,cohere ✅ 256-c 1000-monthly 20-rpm-per-model,False,north-mini-code-1.0,code cohere,DEFAULT
+G051,openai-compatibility:20,negaia ✅ 10-rpm 100-rpd,False,meta/muse-ember-1.1:free,muse ember 1m-c negaia,DEFAULT
+G052,openai-compatibility:20,negaia ✅ 10-rpm 100-rpd,False,scaledown/toolcall:free,toolcall 1m-c negaia,DEFAULT
+G053,openai-compatibility:20,negaia ✅ 10-rpm 100-rpd,False,z-ai/glm-5.3:free,glm 5.3 negaia,DEFAULT
+G054,openai-compatibility:20,negaia ✅ 10-rpm 100-rpd,False,nvidia/nemotron-3-ultra-550b-a55b:free,nemo ultra negaia,DEFAULT
+G055,openai-compatibility:21,"aihubmix ✅ per model 5 rpm, 100 rpd, 1M tokens/day. 1m-contex",False,xiaomi-mimo-v2.6-pro-free,mimo aihubmix,DEFAULT
+G056,openai-compatibility:21,"aihubmix ✅ per model 5 rpm, 100 rpd, 1M tokens/day. 1m-contex",False,coding-minimax-m3-free,minimax aihubmix  500-rpd,DEFAULT
+G057,openai-compatibility:21,"aihubmix ✅ per model 5 rpm, 100 rpd, 1M tokens/day. 1m-contex",False,nemotron-3-ultra-550b-a55b-free,nemotron aihubmix,DEFAULT
+G058,openai-compatibility:21,"aihubmix ✅ per model 5 rpm, 100 rpd, 1M tokens/day. 1m-contex",False,glm-latest-free,glm aihubmix,DEFAULT
+G059,openai-compatibility:22,"requesty ✅ 20 rpm, 200 rpd across all free models",False,nvidia/nemotron-3-ultra-550b-a55b,nemortron requesty 1m-contex,DEFAULT
+G060,openai-compatibility:22,"requesty ✅ 20 rpm, 200 rpd across all free models",False,google/gemma-4-31b-it,UNKNOWN,DEFAULT
+G061,openai-compatibility:22,"requesty ✅ 20 rpm, 200 rpd across all free models",False,nvidia/nemotron-3.5-lightning-30b-a3b,Sub-agent nemo requesty 1m-c,DEFAULT
+G062,openai-compatibility:23,credit finished fmodelin ✅ 2M-tokens-per-month  30rpm,True,claude-haiku-5.5,claude haiku 5.5 fmodelin 1m-c,DEFAULT
+G063,openai-compatibility:23,credit finished fmodelin ✅ 2M-tokens-per-month  30rpm,True,gpt-6.2-astra,astra 6.2 fmodelin,DEFAULT
+G064,openai-compatibility:23,credit finished fmodelin ✅ 2M-tokens-per-month  30rpm,True,glm-5.3-flash,glm fmodelin 1m-c,DEFAULT
+G065,openai-compatibility:23,credit finished fmodelin ✅ 2M-tokens-per-month  30rpm,True,grok-4.7,grok 4.7 fmodelin,DEFAULT
+G066,openai-compatibility:24,inferway,False,qwen/qwen4-35b-a3b-uncensored,UNKNOWN,DEFAULT
+G067,openai-compatibility:25,electronhub ✅ 5rpm,True,gpt-5.6-luna:free,UNKNOWN,DEFAULT
+G068,openai-compatibility:25,electronhub ✅ 5rpm,True,gpt-6-luna:free,UNKNOWN,DEFAULT
+G069,openai-compatibility:25,electronhub ✅ 5rpm,True,gpt-oss-120b:free,UNKNOWN,DEFAULT
+G070,openai-compatibility:25,electronhub ✅ 5rpm,True,gemini-3.5-flash-lite:free,UNKNOWN,DEFAULT
+G071,openai-compatibility:25,electronhub ✅ 5rpm,True,minimax-m3.1-flash:free,UNKNOWN,DEFAULT
+G072,openai-compatibility:25,electronhub ✅ 5rpm,True,qwen3-coder-30-a3b-instruct:free,UNKNOWN,DEFAULT
+G073,openai-compatibility:25,electronhub ✅ 5rpm,True,qwen3.8-27b:free,UNKNOWN,DEFAULT
+G074,openai-compatibility:25,electronhub ✅ 5rpm,True,hermes-4-70b:free,UNKNOWN,DEFAULT
+G075,openai-compatibility:25,electronhub ✅ 5rpm,True,glm-5.3-flash:free,UNKNOWN,DEFAULT
+G076,openai-compatibility:25,electronhub ✅ 5rpm,True,mimo-v2.6-flash:free,UNKNOWN,DEFAULT
+G077,openai-compatibility:26,megaseek 10rpm,True,deepseek-v4.1-flash,UNKNOWN,DEFAULT
+G078,openai-compatibility:27,bazaarlink 20rpm,True,stealth/glyph-cluster:free,UNKNOWN,DEFAULT
+G079,openai-compatibility:28,nararouter 30rpm 3mpd,False,glm-5.3-flash-free,glm nararouter,DEFAULT
+G080,openai-compatibility:28,nararouter 30rpm 3mpd,False,mistral-medium-free,mistral nararouter,DEFAULT
+G081,openai-compatibility:29,opentyphoon,False,typhoon-v2.5-30b-a3b-instruct,docs&chat opentyphoon,DEFAULT
+G082,openai-compatibility:30,malibu,False,glm-5.3-flash-uncensored,UNKNOWN,DEFAULT
+G083,openai-compatibility:31,beatapi 1rpm,False,glm-5.3-flash-free,UNKNOWN,DEFAULT
+G084,openai-compatibility:31,beatapi 1rpm,False,hy4-flash-free,UNKNOWN,DEFAULT
+G085,openai-compatibility:32,xkiro 1m-daily,False,qwen/qwen3.8-omni-flash:free,UNKNOWN,DEFAULT
+G086,openai-compatibility:32,xkiro 1m-daily,False,qwen/qwen3.8-max:free,UNKNOWN,DEFAULT
+G087,openai-compatibility:32,xkiro 1m-daily,False,qwen/qwen3.8-max-preview:free,UNKNOWN,DEFAULT
+G088,openai-compatibility:32,xkiro 1m-daily,False,stealth/glyph-cluster:free,UNKNOWN,DEFAULT
+G089,openai-compatibility:32,xkiro 1m-daily,False,stealth/iceman:free,UNKNOWN,DEFAULT
+G090,openai-compatibility:32,xkiro 1m-daily,False,recursive/flint-v1.1:free,UNKNOWN,DEFAULT
+G091,openai-compatibility:33,cheapllm,False,qwen4-35b-a3b,UNKNOWN,DEFAULT
+G092,openai-compatibility:34,pollinations,False,community/YoannDev90/vercel-nemotron-3.5-lightning:free,UNKNOWN,DEFAULT
+G093,codex:1,agent-router,DEFAULT,deepseek-v4.1-flash,tr-deepseek-free agent-router,DEFAULT
+G094,codex:2,gpt xi,DEFAULT,gpt-6.1-sol,sol xi,DEFAULT
+G095,codex:2,gpt xi,DEFAULT,gpt-6.3-astra,astra xi,DEFAULT
+G096,codex:3,astra xi,DEFAULT,gpt-6.3-astra,astra xi,DEFAULT
+G097,gemini:1,gemini ✅,DEFAULT,gemini-3.1-flash-lite,g flash lite 15 rpm,DEFAULT
+G098,gemini:1,gemini ✅,DEFAULT,gemini-4-hydrogen,g 4 hydrogen 5 rpm,DEFAULT
+G099,gemini:1,gemini ✅,DEFAULT,gemini-3.6-flash,g 3.6 flash 5 rpm,DEFAULT
+G100,gemini:1,gemini ✅,DEFAULT,gemini-3.8-flash,g 3.8 flash 5 rpm,DEFAULT
+G101,claude:1,xi,DEFAULT,claude-fable-5-2,UNKNOWN,DEFAULT
+G102,claude:1,xi,DEFAULT,claude-mythos-5-2,UNKNOWN,DEFAULT
+G103,claude:1,xi,DEFAULT,claude-fable-5-1,UNKNOWN,DEFAULT
+G104,claude:1,xi,DEFAULT,claude-fable-5,UNKNOWN,DEFAULT
+G105,claude:1,xi,DEFAULT,claude-opus-4-5-20251101,UNKNOWN,DEFAULT
+G106,claude:1,xi,DEFAULT,claude-opus-4-6,UNKNOWN,DEFAULT
+G107,claude:1,xi,DEFAULT,claude-opus-4-7,UNKNOWN,DEFAULT
+G108,claude:1,xi,DEFAULT,claude-opus-4-8,UNKNOWN,DEFAULT
+G109,claude:1,xi,DEFAULT,claude-opus-5-5,UNKNOWN,DEFAULT
+G110,claude:1,xi,DEFAULT,claude-opus-5,UNKNOWN,DEFAULT
+G111,claude:1,xi,DEFAULT,claude-sonnet-5-5,UNKNOWN,DEFAULT
+G112,claude:1,xi,DEFAULT,claude-sonnet-5,UNKNOWN,DEFAULT
+G113,claude:1,xi,DEFAULT,claude-sonnet-4-6,UNKNOWN,DEFAULT
+G114,claude:1,xi,DEFAULT,claude-sonnet-4-5-20250929,UNKNOWN,DEFAULT
+G115,claude:1,xi,DEFAULT,claude-haiku-4-5-20251001,UNKNOWN,DEFAULT
+G116,claude:1,xi,DEFAULT,claude-haiku-5-5,UNKNOWN,DEFAULT
+G117,oauth:codex,codex,UNKNOWN,gpt-6-luna,luna 6 oAuth,UNKNOWN
+G118,oauth:copilot,copilot,UNKNOWN,copilot/gpt-6-luna-decisions,luna 6 oAuth,UNKNOWN

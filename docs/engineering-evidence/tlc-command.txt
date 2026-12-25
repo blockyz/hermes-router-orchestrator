@@ -1,0 +1,7 @@
+cwd: router/formal
+for m in DispatchFence candidate_authorization_lifecycle contract_preserving_fallback resource_reservation_safety routing_eligibility; do E:/tools/temurin-21/bin/java.exe -XX:+UseParallelGC -jar E:/tools/tlaplus/tla2tools.jar -config $m.cfg $m.tla > ../../docs/acceptance/logs/$m.txt 2>&1; printf '%s %s\n' "$m" "$?"; done
+DispatchFence 0
+candidate_authorization_lifecycle 0
+contract_preserving_fallback 0
+resource_reservation_safety 0
+routing_eligibility 0

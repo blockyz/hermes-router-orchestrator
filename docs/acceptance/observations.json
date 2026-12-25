@@ -1,0 +1,445 @@
+{
+  "R03": {
+    "phase1d": {
+      "verified_at": "2026-12-18T04:09:06Z",
+      "coding": "7/7",
+      "time_coding": 7.93,
+      "tokens": 330,
+      "recommendation": "One-Shot/Agentic (7/7 coding, 7.9s, reachable)"
+    },
+    "catalog_evidence": []
+  },
+  "R05": {
+    "phase1c": {
+      "verified_at": "2026-12-18T03:43:05Z",
+      "coding": "0/7 (empty)",
+      "reasoning": "empty",
+      "time_coding": 0.1,
+      "tool_calling": "unverified",
+      "recommendation": "Disabled (empty responses; needs investigation)"
+    },
+    "phase1d": {
+      "verified_at": "2026-12-18T04:09:06Z",
+      "smoke": "free_quota_exhausted",
+      "recommendation": "Deferred (free quota exhausted)"
+    },
+    "catalog_evidence": []
+  },
+  "R08": {
+    "benchmark": {
+      "coding": "7/7",
+      "time_coding": 20.8,
+      "debugging": "timeout (124s)",
+      "review": "timeout (128s)",
+      "reasoning": "ok (77s)",
+      "tool_calling": "ok (20s)"
+    },
+    "capabilities": {
+      "coding": true,
+      "debugging": "partial (timeout)",
+      "review": "partial (timeout)",
+      "reasoning": true,
+      "tool_calling": "unverified"
+    },
+    "vendor_metadata": {
+      "total_params": "120B",
+      "active_params": "50B",
+      "context": "1M",
+      "max_output": "16384",
+      "reasoning": "adjustable (unverified)"
+    },
+    "catalog_evidence": []
+  },
+  "R09": {
+    "benchmark": {
+      "coding": "7/7",
+      "debugging": "2/2",
+      "review": "4/4",
+      "times": {
+        "coding": 2.7,
+        "debugging": 5.9,
+        "review": 11.9
+      },
+      "verified_at": "2026-12-17T23:46:25Z"
+    },
+    "catalog_evidence": [
+      {
+        "model_id": "coder flash koskon",
+        "capability_group": "ROUTINE_CODING",
+        "task_class": "coding",
+        "adapter": "AGENTIC",
+        "tool_calling": "VERIFIED",
+        "coding_score": "7/7",
+        "debugging_score": "2/2",
+        "architecture_score": null,
+        "review_score": "4/4",
+        "latency_s": 2.7,
+        "token_accounting_confidence": "partial",
+        "evidence_source": "phase1_benchmark",
+        "sample_count": 7,
+        "evidence_state": "VERIFIED"
+      }
+    ]
+  },
+  "R11": {
+    "phase1d": {
+      "verified_at": "2026-12-18T04:09:06Z",
+      "smoke": "ok",
+      "time": 2.8,
+      "tokens": 5,
+      "recommendation": "One-Shot (reachable, small response)"
+    },
+    "catalog_evidence": []
+  },
+  "R14": {
+    "phase1c": {
+      "verified_at": "2026-12-18T03:43:05Z",
+      "smoke": "fail (empty)",
+      "recommendation": "Disabled (provider not responding)"
+    },
+    "phase1d": {
+      "verified_at": "2026-12-18T04:09:06Z",
+      "smoke": "ok (slow)",
+      "time": 99.5,
+      "tokens": 94,
+      "recommendation": "One-Shot (reachable, slow ~100s)"
+    },
+    "catalog_evidence": []
+  },
+  "R15": {
+    "phase1c": {
+      "verified_at": "2026-12-18T03:43:05Z",
+      "smoke": "fail (empty)",
+      "recommendation": "Disabled (provider not responding)"
+    },
+    "phase1d": {
+      "verified_at": "2026-12-18T04:09:06Z",
+      "smoke": "ok (slow)",
+      "time": 84.8,
+      "tokens": 71,
+      "recommendation": "One-Shot (reachable, slow ~85s)"
+    },
+    "catalog_evidence": []
+  },
+  "R16": {
+    "phase1c": {
+      "verified_at": "2026-12-18T03:43:05Z",
+      "smoke": "fail (empty)",
+      "recommendation": "Disabled (provider not responding)"
+    },
+    "phase1d": {
+      "verified_at": "2026-12-18T04:09:06Z",
+      "smoke": "timeout",
+      "time": 120,
+      "recommendation": "Deferred (intermittent, timeout)"
+    },
+    "catalog_evidence": []
+  },
+  "R17": {
+    "phase1c": {
+      "verified_at": "2026-12-18T03:43:05Z",
+      "coding": "7/7",
+      "reasoning": "ok",
+      "time_coding": 7.1,
+      "tool_calling": "unverified",
+      "recommendation": "One-Shot/Fast (fast 7s, 7/7 coding, 15 RPM)"
+    },
+    "catalog_evidence": []
+  },
+  "R19": {
+    "benchmark": {
+      "coding": "infrastructure-429",
+      "debugging": "infrastructure-429",
+      "review": "infrastructure-429",
+      "times": {},
+      "verified_at": "2026-12-17T23:46:25Z"
+    },
+    "catalog_evidence": []
+  },
+  "R21": {
+    "benchmark": {
+      "coding": "7/7",
+      "debugging": "1/2",
+      "review": "0/4",
+      "times": {
+        "coding": 3.9,
+        "debugging": 24.0,
+        "review": 30.3
+      },
+      "verified_at": "2026-12-17T23:46:25Z"
+    },
+    "catalog_evidence": []
+  },
+  "R50": {
+    "benchmark": {
+      "coding": "7/7 (18.9s, 1164 tokens)",
+      "debugging": "timeout (121s)",
+      "review": "empty (1.2s)",
+      "reasoning": "empty (0.12s)",
+      "tool_calling": "empty (0.07s)"
+    },
+    "capabilities": {
+      "coding": true,
+      "debugging": "partial (timeout)",
+      "review": "partial (empty)",
+      "reasoning": "partial (empty)",
+      "tool_calling": "unverified"
+    },
+    "vendor_metadata": {
+      "positioning": "high-volume coding execution, routine code changes, fast agent execution"
+    },
+    "catalog_evidence": []
+  },
+  "R51": {
+    "phase1c": {
+      "verified_at": "2026-12-18T03:43:05Z",
+      "coding": "0/7 (empty)",
+      "reasoning": "empty",
+      "time_coding": 9.9,
+      "tool_calling": "unverified",
+      "recommendation": "Disabled (empty responses; needs investigation)"
+    },
+    "phase1d": {
+      "verified_at": "2026-12-18T04:09:06Z",
+      "smoke": "insufficient_quota",
+      "quota": "5M tokens/day (not claimed)",
+      "recommendation": "Deferred (claim daily quota first)"
+    },
+    "catalog_evidence": []
+  },
+  "R52": {
+    "benchmark": {
+      "coding": "empty (46s, tokens=None)",
+      "debugging": "empty (0.06s)",
+      "review": "empty (0.08s)",
+      "reasoning": "empty (0.06s)",
+      "tool_calling": "empty (0.09s)"
+    },
+    "capabilities": {
+      "coding": "partial (empty content)",
+      "debugging": "partial (empty)",
+      "review": "partial (empty)",
+      "reasoning": "partial (empty)",
+      "tool_calling": "unverified"
+    },
+    "vendor_metadata": {
+      "context": "1M",
+      "capabilities": "complex coding, multi-step reasoning, tool use"
+    },
+    "catalog_evidence": []
+  },
+  "R53": {
+    "benchmark": {
+      "coding": "7/7",
+      "debugging": "2/2",
+      "review": "4/4",
+      "times": {
+        "coding": 14.3,
+        "debugging": 61.8,
+        "review": 17.2
+      },
+      "verified_at": "2026-12-17T23:46:25Z"
+    },
+    "catalog_evidence": [
+      {
+        "model_id": "nemo 3 ulrta koskon",
+        "capability_group": "DEEP_DEBUGGING",
+        "task_class": "debugging",
+        "adapter": "AGENTIC",
+        "tool_calling": "VERIFIED",
+        "coding_score": "7/7",
+        "debugging_score": "2/2",
+        "architecture_score": null,
+        "review_score": "4/4",
+        "latency_s": 14.3,
+        "token_accounting_confidence": "partial",
+        "evidence_source": "phase1_benchmark",
+        "sample_count": 7,
+        "evidence_state": "VERIFIED"
+      },
+      {
+        "model_id": "nemo 3 ulrta koskon",
+        "capability_group": "ARCHITECTURE",
+        "task_class": "architecture",
+        "adapter": "AGENTIC",
+        "tool_calling": "VERIFIED",
+        "coding_score": null,
+        "debugging_score": null,
+        "architecture_score": null,
+        "review_score": null,
+        "latency_s": 14.3,
+        "token_accounting_confidence": "partial",
+        "evidence_source": "phase1_benchmark",
+        "sample_count": 7,
+        "evidence_state": "VERIFIED"
+      }
+    ]
+  },
+  "R54": {
+    "benchmark": {
+      "coding": "7/7",
+      "debugging": "0/2",
+      "review": "4/4",
+      "times": {
+        "coding": 12.0,
+        "debugging": 35.3,
+        "review": 72.9
+      },
+      "verified_at": "2026-12-17T23:46:25Z"
+    },
+    "catalog_evidence": []
+  },
+  "R55": {
+    "benchmark": {
+      "coding": "7/7",
+      "time_coding": 8.0,
+      "debugging": "ok (25.8s)",
+      "review": "finish=length (26.9s)",
+      "reasoning": "finish=length (26.6s)",
+      "tool_calling": "not supported (tool not registered)"
+    },
+    "capabilities": {
+      "coding": true,
+      "debugging": true,
+      "review": "partial (token limit)",
+      "reasoning": true,
+      "tool_calling": "not forwarded via CLIProxyAPI"
+    },
+    "vendor_metadata": {
+      "total_params": "780B",
+      "active_params": "20B",
+      "context": "1M",
+      "max_output": "16384",
+      "reasoning": "always on",
+      "tool_calling": true
+    },
+    "catalog_evidence": []
+  },
+  "R56": {
+    "benchmark": {
+      "coding": "7/7 (5.7s, 377 tokens)",
+      "note": "Same upstream model as nemo 3 ulrta koskon; different serving route"
+    },
+    "capabilities": {
+      "coding": true,
+      "debugging": "reuse Koskon results",
+      "review": "reuse Koskon results",
+      "reasoning": "reuse Koskon results",
+      "tool_calling": "reuse Koskon results"
+    },
+    "vendor_metadata": {
+      "total_params": "780B",
+      "active_params": "20B",
+      "context": "1M",
+      "max_output": "16384"
+    },
+    "catalog_evidence": [
+      {
+        "model_id": "nvidia/nemotron-3-ultra-550b-a55b:free",
+        "capability_group": "ONE_SHOT_TEXT",
+        "task_class": "consultation",
+        "adapter": "ONE_SHOT",
+        "tool_calling": "UNVERIFIED",
+        "coding_score": "7/7",
+        "debugging_score": null,
+        "architecture_score": null,
+        "review_score": null,
+        "latency_s": 5.65,
+        "token_accounting_confidence": "verified",
+        "evidence_source": "phase21_scenarios",
+        "sample_count": 3,
+        "evidence_state": "VERIFIED"
+      }
+    ]
+  },
+  "R59": {
+    "benchmark": {
+      "smoke1": "ok (1.1s, actual=openrouter/free)",
+      "smoke2": "ok (2.1s, actual=openrouter/free)",
+      "smoke3": "ok (0.9s, actual=openrouter/free)"
+    },
+    "capabilities": {
+      "routing": "dynamic model router"
+    },
+    "vendor_metadata": {
+      "type": "model router, not fixed model"
+    },
+    "catalog_evidence": []
+  },
+  "R61": {
+    "benchmark": {
+      "coding": "7/7",
+      "debugging": "1/2",
+      "review": "1/4",
+      "times": {
+        "coding": 58.4,
+        "debugging": 29.4,
+        "review": 44.6
+      },
+      "verified_at": "2026-12-17T23:46:25Z"
+    },
+    "catalog_evidence": [
+      {
+        "model_id": "sealion coding",
+        "capability_group": "ROUTINE_CODING",
+        "task_class": "coding",
+        "adapter": "AGENTIC",
+        "tool_calling": "UNVERIFIED",
+        "coding_score": "7/7",
+        "debugging_score": "1/2",
+        "architecture_score": null,
+        "review_score": "1/4",
+        "latency_s": 58.4,
+        "token_accounting_confidence": "partial",
+        "evidence_source": "phase1_benchmark",
+        "sample_count": 7,
+        "evidence_state": "VERIFIED"
+      }
+    ]
+  },
+  "R62": {
+    "phase1c": {
+      "verified_at": "2026-12-18T03:43:05Z",
+      "coding": "7/7",
+      "reasoning": "ok",
+      "time_coding": 54.9,
+      "tool_calling": "unverified",
+      "recommendation": "One-Shot/Documentation (good coding, slow; 10 RPM shared with coding)"
+    },
+    "catalog_evidence": []
+  },
+  "R63": {
+    "benchmark": {
+      "coding": "7/7",
+      "debugging": "1/2",
+      "review": "4/4",
+      "times": {
+        "coding": 7.2,
+        "debugging": 38.3,
+        "review": 28.5
+      },
+      "verified_at": "2026-12-17T23:46:25Z"
+    },
+    "catalog_evidence": []
+  },
+  "R66": {
+    "benchmark": {
+      "coding": "empty (1.3s, tokens=None)",
+      "debugging": "empty (0.11s)",
+      "review": "empty (0.09s)",
+      "reasoning": "empty (0.08s)",
+      "tool_calling": "empty (1.1s)"
+    },
+    "capabilities": {
+      "coding": "partial (empty)",
+      "debugging": "partial (empty)",
+      "review": "partial (empty)",
+      "reasoning": "partial (empty)",
+      "tool_calling": "unverified"
+    },
+    "vendor_metadata": {
+      "type": "rolling/dynamic model alias"
+    },
+    "catalog_evidence": []
+  }
+}

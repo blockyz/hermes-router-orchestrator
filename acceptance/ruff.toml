@@ -1,0 +1,2 @@
+[lint.isort]
+known-first-party = ["orchestrator", "router", "wp2a_fixture", "wp2a_entry_point"]

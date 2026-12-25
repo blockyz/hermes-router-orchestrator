@@ -1,0 +1,49 @@
+BASE
+All checks passed!
+code=0
+orchestrator\tests\mock_provider.py:31: note: By default the bodies of untyped functions are not checked, consider using --check-untyped-defs  [annotation-unchecked]
+orchestrator\tests\mock_provider.py:32: note: By default the bodies of untyped functions are not checked, consider using --check-untyped-defs  [annotation-unchecked]
+orchestrator\tests\mock_provider.py:33: note: By default the bodies of untyped functions are not checked, consider using --check-untyped-defs  [annotation-unchecked]
+orchestrator\tests\test_aggregation.py:75: note: By default the bodies of untyped functions are not checked, consider using --check-untyped-defs  [annotation-unchecked]
+orchestrator\tests\test_orchestrator.py:1209: note: By default the bodies of untyped functions are not checked, consider using --check-untyped-defs  [annotation-unchecked]
+orchestrator\tests\test_orchestrator.py:1590: note: By default the bodies of untyped functions are not checked, consider using --check-untyped-defs  [annotation-unchecked]
+Success: no issues found in 53 source files
+code=0
+code=0 RC=0
+PRODUCT
+All checks passed!
+code=0
+orchestrator\tests\mock_provider.py:31: note: By default the bodies of untyped functions are not checked, consider using --check-untyped-defs  [annotation-unchecked]
+orchestrator\tests\mock_provider.py:32: note: By default the bodies of untyped functions are not checked, consider using --check-untyped-defs  [annotation-unchecked]
+orchestrator\tests\mock_provider.py:33: note: By default the bodies of untyped functions are not checked, consider using --check-untyped-defs  [annotation-unchecked]
+orchestrator\tests\test_aggregation.py:75: note: By default the bodies of untyped functions are not checked, consider using --check-untyped-defs  [annotation-unchecked]
+orchestrator\tests\test_orchestrator.py:1211: note: By default the bodies of untyped functions are not checked, consider using --check-untyped-defs  [annotation-unchecked]
+orchestrator\tests\test_orchestrator.py:1592: note: By default the bodies of untyped functions are not checked, consider using --check-untyped-defs  [annotation-unchecked]
+Success: no issues found in 60 source files
+code=0
+code=0 RC=0
+INSTALLED
+.                                                                        [100%]
+1 passed in 5.69s RC=0
+FOCUSED
+X:\hro-acceptance\data\runtime\product\data\runtime\hermes-accept-zn68qo76 ['E:\\hermes\\tools\\python-3.14.9+20261021-win32-x64\\python.exe', '-m', 'pytest', '-ra', '-q', '--tb=short', 'acceptance/product_checks.py']
+..F.F.........                                                           [100%]
+================================== FAILURES ===================================
+__________________________ test_pre_dispatch[claim] ___________________________
+acceptance\product_checks.py:65: in test_pre_dispatch
+    assert reservations(isolated_db) == ([(WP2A_MODEL_ID, "RELEASED")] if fault != "reserve" else [])
+E   AssertionError: assert [('wp2a-local..., 'RESERVED')] == [('wp2a-local..., 'RELEASED')]
+E
+E     At index 0 diff: ('wp2a-local-deterministic', 'RESERVED') != ('wp2a-local-deterministic', 'RELEASED')
+E     Use -v to get more diff
+_____________________________ test_partial_stream _____________________________
+acceptance\product_checks.py:80: in test_partial_stream
+    assert (result["status"], reservations(isolated_db)) == (
+E   AssertionError: assert ('FAILED', [(... 'CONSUMED')]) == ('FAILED', [(...WN_OUTCOME')])
+E
+E     At index 1 diff: [('wp2a-local-deterministic', 'CONSUMED')] != [('wp2a-local-deterministic', 'UNKNOWN_OUTCOME')]
+E     Use -v to get more diff
+=========================== short test summary info ===========================
+FAILED acceptance/product_checks.py::test_pre_dispatch[claim] - AssertionErro...
+FAILED acceptance/product_checks.py::test_partial_stream - AssertionError: as...
+2 failed, 12 passed in 17.97s RC=1
