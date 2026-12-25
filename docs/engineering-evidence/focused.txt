@@ -1,0 +1,30 @@
+============================= test session starts =============================
+platform win32 -- Python 3.14.9, pytest-9.2.0, pluggy-1.7.0 -- E:\hermes\tools\python-3.14.9+20261021-win32-x64\python.exe
+cachedir: .pytest_cache
+hypothesis profile 'default'
+rootdir: X:\hermes-router-orchestrator-integration
+plugins: hypothesis-6.177.1
+collecting ... collected 19 items
+
+orchestrator/tests/test_integration_findings.py::test_user_cancellation_produces_cancelled PASSED [  5%]
+orchestrator/tests/test_integration_findings.py::test_user_cancellation_during_execution PASSED [ 10%]
+orchestrator/tests/test_integration_findings.py::test_deadline_exhaustion_produces_timeout PASSED [ 15%]
+orchestrator/tests/test_integration_findings.py::test_cancelled_task_has_timeout_reason PASSED [ 21%]
+orchestrator/tests/test_integration_findings.py::test_user_cancel_has_user_cancelled_reason PASSED [ 26%]
+orchestrator/tests/test_integration_findings.py::test_token_limit_cancel_is_not_genuine_cancellation PASSED [ 31%]
+orchestrator/tests/test_integration_findings.py::test_remaining_work_stopped_safely PASSED [ 36%]
+orchestrator/tests/test_integration_findings.py::test_single_success_with_valid_usage PASSED [ 42%]
+orchestrator/tests/test_integration_findings.py::test_single_success_with_missing_usage_and_token_limit PASSED [ 47%]
+orchestrator/tests/test_integration_findings.py::test_multiple_tasks_missing_usage_blocks_next PASSED [ 52%]
+orchestrator/tests/test_integration_findings.py::test_exact_budget_exhaustion_on_final_task PASSED [ 57%]
+orchestrator/tests/test_integration_findings.py::test_invalid_output_limit_prevents_dispatch PASSED [ 63%]
+orchestrator/tests/test_integration_findings.py::test_valid_dispatch_consumes_exactly_one_unit PASSED [ 68%]
+orchestrator/tests/test_integration_findings.py::test_concurrent_duplicate_requests PASSED [ 73%]
+orchestrator/tests/test_integration_findings.py::test_sequential_replay_after_completion PASSED [ 78%]
+orchestrator/tests/test_integration_findings.py::test_resolver_returning_fresh_runtime_same_approval PASSED [ 84%]
+orchestrator/tests/test_integration_findings.py::test_no_authorization_based_on_guessed_request_id PASSED [ 89%]
+orchestrator/tests/test_integration_findings.py::test_adapter_ownership_violation_fails PASSED [ 94%]
+orchestrator/tests/test_integration_findings.py::test_adapter_same_run_id_is_idempotent PASSED [100%]
+
+============================= 19 passed in 13.57s =============================
+EXIT=0

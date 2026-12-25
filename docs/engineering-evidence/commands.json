@@ -1,0 +1,30 @@
+{
+  "docs/engineering-evidence/routing.txt": {
+    "command": "cd X:/hermes-router-orchestrator-integration/router/formal && E:/tools/temurin-21/bin/java.exe -jar E:/tools/tlaplus/tla2tools.jar -config routing_eligibility.cfg routing_eligibility.tla > results/routing_eligibility.txt 2>&1; echo \"EXIT=$?\"; grep \"states generated\" results/routing_eligibility.txt",
+    "shell_exit": 0
+  },
+  "docs/engineering-evidence/other-models.txt": {
+    "command": "cd X:/hermes-router-orchestrator-integration/router/formal && E:/tools/temurin-21/bin/java.exe -jar E:/tools/tlaplus/tla2tools.jar -config contract_preserving_fallback.cfg contract_preserving_fallback.tla > results/contract_preserving_fallback.txt 2>&1; echo \"A_EXIT=$?\"; grep \"states generated\" results/contract_preserving_fallback.txt; E:/tools/temurin-21/bin/java.exe -jar E:/tools/tlaplus/tla2tools.jar -config resource_reservation_safety.cfg resource_reservation_safety.tla > results/resource_reservation_safety.txt 2>&1; echo \"B_EXIT=$?\"; grep \"states generated\" results/resource_reservation_safety.txt; E:/tools/temurin-21/bin/java.exe -jar E:/tools/tlaplus/tla2tools.jar -config candidate_authorization_lifecycle.cfg candidate_authorization_lifecycle.tla > results/candidate_authorization_lifecycle.txt 2>&1; echo \"C_EXIT=$?\"; grep \"states generated\" results/candidate_authorization_lifecycle.txt",
+    "shell_exit": 0
+  },
+  "docs/engineering-evidence/focused.txt": {
+    "command": "cd X:/hermes-router-orchestrator-integration && python -m pytest orchestrator/tests/test_integration_findings.py -v 2>&1 | tail -30; echo \"EXIT=${PIPESTATUS[0]}\"",
+    "shell_exit": 0
+  },
+  "docs/engineering-evidence/pre-lint.txt": {
+    "command": "cd X:/hermes-router-orchestrator-integration && python -m pytest orchestrator/tests/ router/tests/ -q 2>&1 | tail -10; echo \"EXIT=${PIPESTATUS[0]}\"",
+    "shell_exit": 0
+  },
+  "docs/engineering-evidence/ruff.txt": {
+    "command": "cd X:/hermes-router-orchestrator-integration && python -m ruff check orchestrator/ router/ 2>&1 | tail -5; echo \"RUFF_EXIT=${PIPESTATUS[0]}\"",
+    "shell_exit": 0
+  },
+  "docs/engineering-evidence/mypy.txt": {
+    "command": "cd X:/hermes-router-orchestrator-integration && python -m mypy orchestrator/ router/ 2>&1 | tail -3; echo \"MYPY_EXIT=${PIPESTATUS[0]}\"",
+    "shell_exit": 0
+  },
+  "docs/engineering-evidence/pytest.txt": {
+    "command": "cd X:/hermes-router-orchestrator-integration && python -m pytest orchestrator/tests/ router/tests/ -q 2>&1 | tail -8; echo \"EXIT=${PIPESTATUS[0]}\"",
+    "shell_exit": 0
+  }
+}

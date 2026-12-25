@@ -1,0 +1,2 @@
+EXIT=0
+8041 states generated, 1152 distinct states found, 0 states left on queue.

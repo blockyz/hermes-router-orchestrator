@@ -1,0 +1,4 @@
+orchestrator\tests\test_orchestrator.py:1211: note: By default the bodies of untyped functions are not checked, consider using --check-untyped-defs  [annotation-unchecked]
+orchestrator\tests\test_orchestrator.py:1592: note: By default the bodies of untyped functions are not checked, consider using --check-untyped-defs  [annotation-unchecked]
+Success: no issues found in 54 source files
+MYPY_EXIT=0

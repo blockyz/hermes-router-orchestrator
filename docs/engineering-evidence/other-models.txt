@@ -1,0 +1,6 @@
+A_EXIT=0
+317 states generated, 90 distinct states found, 0 states left on queue.
+B_EXIT=0
+14361 states generated, 4617 distinct states found, 0 states left on queue.
+C_EXIT=0
+183 states generated, 49 distinct states found, 0 states left on queue.
