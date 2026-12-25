@@ -1,0 +1,42 @@
+SOURCE: D:/cliproxy/config.yaml | sha256: 8d40d84d3cef0bd8516f0939f5900363849e5b8988a35dda5ee8ed63823947a0
+mtime: 2026-12-25 12:32:06
+PyYAML unavailable -> line-based
+  [openai-compatibili] tokenrouter                              disabled=true           keys 1/1 excl=
+  [openai-compatibili] oxygen                                   disabled=false          keys 1/1 excl=
+  [openai-compatibili] runcomputer                              disabled=true           keys 1/1 excl=
+  [openai-compatibili] agent router                             disabled=true           keys 1/1 excl=
+  [openai-compatibili] llmtr 1m-c but rate limit offen cause by disabled=true           keys 1/1 excl=
+  [openai-compatibili] kudo 128k-c                              disabled=true           keys 1/1 excl=
+  [openai-compatibili] aether                                   disabled=false          keys 1/1 excl=
+  [openai-compatibili] pirouter                                 disabled=true           keys 1/1 excl=
+  [openai-compatibili] apinex                                   disabled=true           keys 1/1 excl=
+  [openai-compatibili] uno                                      disabled=false          keys 1/1 excl=
+  [openai-compatibili] see lion ✅ 10rpm                         disabled=false          keys 1/1 excl=
+  [openai-compatibili] anyapi                                   disabled=true           keys 1/1 excl=
+  [openai-compatibili] agens ✅ c-512K                           disabled=false          keys 1/1 excl=
+  [openai-compatibili] vaaya ✅ 200,000tpd deepsick-1m gpt-oss-1 disabled=false          keys 1/1 excl=
+  [openai-compatibili] orc  ✅  50 rpm 1m-context                disabled=false          keys 1/1 excl=
+  [openai-compatibili] koskon 12rpm                             disabled=true           keys 1/1 excl=
+  [openai-compatibili] merkium ✅ 30rpm 1m contex                disabled=false          keys 1/1 excl=
+  [openai-compatibili] wowrouter 1000rmp                        disabled=true           keys 1/1 excl=
+  [openai-compatibili] cohere ✅ 256-c 1000-monthly 20-rpm-per-m disabled=false          keys 1/1 excl=
+  [openai-compatibili] negaia ✅ 10-rpm 100-rpd                  disabled=false          keys 1/1 excl=
+  [openai-compatibili] aihubmix ✅ per model 5 rpm, 100 rpd, 1M  disabled=false          keys 1/1 excl=
+  [openai-compatibili] requesty ✅ 20 rpm, 200 rpd across all fr disabled=false          keys 1/1 excl=
+  [openai-compatibili] credit finished fmodelin ✅ 2M-tokens-per disabled=true           keys 1/1 excl=
+  [openai-compatibili] inferway                                 disabled=false          keys 1/1 excl=
+  [openai-compatibili] electronhub ✅ 5rpm                       disabled=true           keys 1/1 excl=
+  [openai-compatibili] megaseek 10rpm                           disabled=true           keys 1/1 excl=
+  [openai-compatibili] bazaarlink 20rpm                         disabled=true           keys 1/1 excl=
+  [openai-compatibili] nararouter 30rpm 3mpd                    disabled=false          keys 1/1 excl=
+  [openai-compatibili] opentyphoon                              disabled=false          keys 1/1 excl=
+  [openai-compatibili] malibu                                   disabled=false          keys 1/1 excl=
+  [openai-compatibili] beatapi 1rpm                             disabled=false          keys 1/1 excl=
+  [openai-compatibili] xkiro 1m-daily                           disabled=false          keys 1/1 excl=
+  [openai-compatibili] cheapllm                                 disabled=false          keys 1/1 excl=
+  [openai-compatibili] pollinations                             disabled=false          keys 1/1 excl=
+  [codex             ] agent-router                             disabled=false(default) keys 1/1 excl=yes
+  [codex             ] gpt xi                                   disabled=false(default) keys 1/1 excl=yes
+  [codex             ] astra xi                                 disabled=false(default) keys 1/1 excl=
+  [gemini            ] gemini ✅                                 disabled=false(default) keys 1/1 excl=
+  [claude            ] xi                                       disabled=false(default) keys 1/1 excl=yes

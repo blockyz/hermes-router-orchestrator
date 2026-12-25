@@ -1,0 +1,7 @@
+http:200
+T0 count: 53
+koskon models present: NONE
+sample: ['3 gemini uno', '6 gpt uno', 'Sub-agent nemo requesty 1m-c', 'agnes middle code', 'astra xi']
+=== iso instance process ===
+  TCP    127.0.0.1:2704         127.0.0.1:8318         TIME_WAIT       0
+  TCP    127.0.0.1:8318         0.0.0.0:0              LISTENING       14928

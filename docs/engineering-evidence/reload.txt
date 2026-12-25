@@ -1,0 +1,7 @@
+[2026-12-25 13:25:15] [--------] [info ] [clients.go:224] full client load complete - 25 clients (0 auth files + 1 Gemini API keys + 0 Vertex API keys + 1 Claude API keys + 3 Codex keys + 0 xAI keys + 0 Meta API keys + 20 OpenAI-compat)
+[2026-12-25 13:25:47] [--------] [info ] [config_reload.go:144]     provider updated: koskon 12rpm (disabled true -> false)
+[2026-12-25 13:25:47] [--------] [info ] [config_reload.go:158] config successfully reloaded, triggering client reload
+[2026-12-25 13:25:47] [--------] [info ] [clients.go:224] full client load complete - 26 clients (0 auth files + 1 Gemini API keys + 0 Vertex API keys + 1 Claude API keys + 3 Codex keys + 0 xAI keys + 0 Meta API keys + 21 OpenAI-compat)
+[2026-12-25 13:26:04] [--------] [info ] [config_reload.go:144]     provider updated: koskon 12rpm (disabled false -> true)
+[2026-12-25 13:26:04] [--------] [info ] [config_reload.go:158] config successfully reloaded, triggering client reload
+[2026-12-25 13:26:04] [--------] [info ] [clients.go:224] full client load complete - 25 clients (0 auth files + 1 Gemini API keys + 0 Vertex API keys + 1 Claude API keys + 3 Codex keys + 0 xAI keys + 0 Meta API keys + 20 OpenAI-compat)

@@ -1,0 +1,4 @@
+== catalog
+   ('sealion-coding', 'cli-proxy', 'cli-proxy', 'sealion-coding', 'sealion-coding', 'AVAILABLE', 1, 0)
+== access_policy
+   ('sealion-coding', 'NORMAL')

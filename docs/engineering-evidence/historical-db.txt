@@ -1,0 +1,12 @@
+=== koskon rows in the 66-row registry DB ===
+('gemma 4 koskon', 'gemma-4-koskon', 'AVAILABLE', 1, 0, 'NORMAL')
+('coder flash koskon', 'coder-flash-koskon', 'AVAILABLE', 1, 0, 'NORMAL')
+('nemo 3 ulrta koskon', 'nemo-3-ulrta-koskon', 'AVAILABLE', 1, 0, 'NORMAL')
+('semo super koskon', 'semo-super-koskon', 'AVAILABLE', 1, 0, 'NORMAL')
+('nemo light koskon', 'nemo-light-koskon', 'AVAILABLE', 1, 0, 'NORMAL')
+=== capability evidence for koskon ===
+('coder flash koskon', 'ROUTINE_CODING', '7/7', '2/2', 'VERIFIED', 'VERIFIED')
+('nemo 3 ulrta koskon', 'DEEP_DEBUGGING', '7/7', '2/2', 'VERIFIED', 'VERIFIED')
+('nemo 3 ulrta koskon', 'ARCHITECTURE', None, None, 'VERIFIED', 'VERIFIED')
+mtime router/data/router.db: Tue Dec 22 11:00:00 2026
+mtime data/runtime/router.db: Wed Dec 23 15:48:52 2026

@@ -1,0 +1,6 @@
+{
+  "docs/engineering-evidence/liveness.txt": {
+    "command": "cd X:/hermes-router-orchestrator && python -m pytest orchestrator/tests/test_route_liveness.py -v 2>&1 | tail -20",
+    "shell_exit": 0
+  }
+}

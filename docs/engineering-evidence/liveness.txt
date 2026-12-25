@@ -1,0 +1,18 @@
+============================= test session starts =============================
+platform win32 -- Python 3.14.9, pytest-9.2.0, pluggy-1.7.0 -- E:\hermes\tools\python-3.14.9+20261021-win32-x64\python.exe
+cachedir: .pytest_cache
+hypothesis profile 'default'
+rootdir: X:\hermes-router-orchestrator
+plugins: hypothesis-6.177.1
+collecting ... collected 8 items
+
+orchestrator/tests/test_route_liveness.py::test_today_state_exactly_three_stale_koskon_routes PASSED [ 12%]
+orchestrator/tests/test_route_liveness.py::test_dead_set_fail_closed PASSED [ 25%]
+orchestrator/tests/test_route_liveness.py::test_b0_post_state_all_live PASSED [ 37%]
+orchestrator/tests/test_route_liveness.py::test_parser_extracts_options_and_models PASSED [ 50%]
+orchestrator/tests/test_route_liveness.py::test_parser_drops_entries_without_model PASSED [ 62%]
+orchestrator/tests/test_route_liveness.py::test_empty_catalog_is_unknown_not_live PASSED [ 75%]
+orchestrator/tests/test_route_liveness.py::test_registry_annotation_appears_in_reason PASSED [ 87%]
+orchestrator/tests/test_route_liveness.py::test_replay_real_hermes_config_against_today_fixture PASSED [100%]
+
+============================== 8 passed in 0.55s ==============================

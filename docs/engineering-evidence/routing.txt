@@ -1,0 +1,18 @@
+141|        - name: sealion-coding
+144|          model: sealion coding
+145|        - name: fast-code
+148|          model: coder flash koskon
+149|        - name: deep-debug
+152|          model: nemo 3 ulrta koskon
+153|        - name: deep-reasoning
+156|          model: nemo 3 ulrta koskon
+157|hooks:
+158|  pre_tool_call:
+159|    - command: python E:/hermes/router/hooks/pre_tool_call_enforce.py
+160|      timeout: 10
+161|      fail_closed: true
+162|      matcher: delegate_task
+163|    - command: python E:/hermes/router/hooks/pre_tool_call_enforce.py
+164|      timeout: 10
+165|      fail_closed: true
+166|      matcher: ask_model_once
