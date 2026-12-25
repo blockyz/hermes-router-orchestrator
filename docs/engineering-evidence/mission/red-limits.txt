@@ -1,0 +1,47 @@
+python -m pytest -q test_mission.py -k invalid_output_limit --tb=short
+FFFFF                                                                    [100%]
+================================== FAILURES ===================================
+_______________________ test_invalid_output_limit[True] _______________________
+test_mission.py:206: in test_invalid_output_limit
+    assert runtime.execute(request(task))['status']=='FAILED'
+E   AssertionError: assert 'SUCCEEDED' == 'FAILED'
+E
+E     - FAILED
+E     + SUCCEEDED
+________________________ test_invalid_output_limit[-1] ________________________
+test_mission.py:206: in test_invalid_output_limit
+    assert runtime.execute(request(task))['status']=='FAILED'
+E   AssertionError: assert 'SUCCEEDED' == 'FAILED'
+E
+E     - FAILED
+E     + SUCCEEDED
+________________________ test_invalid_output_limit[0] _________________________
+test_mission.py:206: in test_invalid_output_limit
+    assert runtime.execute(request(task))['status']=='FAILED'
+E   AssertionError: assert 'SUCCEEDED' == 'FAILED'
+E
+E     - FAILED
+E     + SUCCEEDED
+________________________ test_invalid_output_limit[4] _________________________
+test_mission.py:206: in test_invalid_output_limit
+    assert runtime.execute(request(task))['status']=='FAILED'
+E   AssertionError: assert 'SUCCEEDED' == 'FAILED'
+E
+E     - FAILED
+E     + SUCCEEDED
+_______________________ test_invalid_output_limit[1.5] ________________________
+test_mission.py:206: in test_invalid_output_limit
+    assert runtime.execute(request(task))['status']=='FAILED'
+E   AssertionError: assert 'SUCCEEDED' == 'FAILED'
+E
+E     - FAILED
+E     + SUCCEEDED
+=========================== short test summary info ===========================
+FAILED test_mission.py::test_invalid_output_limit[True] - AssertionError: ass...
+FAILED test_mission.py::test_invalid_output_limit[-1] - AssertionError: asser...
+FAILED test_mission.py::test_invalid_output_limit[0] - AssertionError: assert...
+FAILED test_mission.py::test_invalid_output_limit[4] - AssertionError: assert...
+FAILED test_mission.py::test_invalid_output_limit[1.5] - AssertionError: asse...
+5 failed, 24 deselected in 4.48s
+
+exit=1

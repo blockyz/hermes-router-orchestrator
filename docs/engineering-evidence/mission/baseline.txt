@@ -1,0 +1,30 @@
+python -m pytest -q test_mission.py --tb=short
+.F.F........F                                                            [100%]
+================================== FAILURES ===================================
+__________________________ test_pre_dispatch[claim] ___________________________
+test_mission.py:33: in test_pre_dispatch
+    assert reservations(isolated_db) == ([(WP2A_MODEL_ID, "RELEASED")] if fault != "reserve" else [])
+E   AssertionError: assert [('wp2a-local..., 'RESERVED')] == [('wp2a-local..., 'RELEASED')]
+E
+E     At index 0 diff: ('wp2a-local-deterministic', 'RESERVED') != ('wp2a-local-deterministic', 'RELEASED')
+E     Use -v to get more diff
+_____________________________ test_partial_stream _____________________________
+test_mission.py:48: in test_partial_stream
+    assert (result["status"], reservations(isolated_db)) == (
+E   AssertionError: assert ('FAILED', [(... 'CONSUMED')]) == ('FAILED', [(...WN_OUTCOME')])
+E
+E     At index 1 diff: [('wp2a-local-deterministic', 'CONSUMED')] != [('wp2a-local-deterministic', 'UNKNOWN_OUTCOME')]
+E     Use -v to get more diff
+_______________________ test_missing_usage_blocks_next ________________________
+test_mission.py:139: in test_missing_usage_blocks_next
+    assert result["status"] == "CANCELLED" and result["usage"]["total_tokens"] is None
+E   AssertionError: assert ('PARTIALLY_SUCCEEDED' == 'CANCELLED'
+E
+E     - CANCELLED
+E     + PARTIALLY_SUCCEEDED)
+=========================== short test summary info ===========================
+FAILED test_mission.py::test_pre_dispatch[claim] - AssertionError: assert [('...
+FAILED test_mission.py::test_partial_stream - AssertionError: assert ('FAILED...
+FAILED test_mission.py::test_missing_usage_blocks_next - AssertionError: asse...
+3 failed, 10 passed in 17.54s
+exit=1

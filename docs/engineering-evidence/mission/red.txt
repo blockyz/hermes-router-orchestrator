@@ -1,0 +1,64 @@
+python -m pytest -q test_mission.py -k "invalid_terminal or claim_boundary or disabled" --tb=short
+FFFFF..F.F                                                               [100%]
+================================== FAILURES ===================================
+____________________________ test_invalid_terminal ____________________________
+test_mission.py:145: in test_invalid_terminal
+    b'data: bad\ndata: [DONE]', b'data: {"error":1}\ndata: [DONE]']))
+    ^^^
+test_mission.py:148: in test_invalid_terminal
+    with pytest.raises(MalformedResponseError):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   Failed: DID NOT RAISE MalformedResponseError
+E   Failing test case: test_invalid_terminal(
+E       tail=b'',  # or any other generated value
+E   )
+_________________________ test_claim_boundary[begin] __________________________
+test_mission.py:179: in test_claim_boundary
+    assert reservations(isolated_db)==[('model','RESERVED' if held else 'RELEASED')]
+E   AssertionError: assert [('model', 'RESERVED')] == [('model', 'RELEASED')]
+E
+E     At index 0 diff: ('model', 'RESERVED') != ('model', 'RELEASED')
+E     Use -v to get more diff
+_________________________ test_claim_boundary[update] _________________________
+test_mission.py:179: in test_claim_boundary
+    assert reservations(isolated_db)==[('model','RESERVED' if held else 'RELEASED')]
+E   AssertionError: assert [('model', 'RESERVED')] == [('model', 'RELEASED')]
+E
+E     At index 0 diff: ('model', 'RESERVED') != ('model', 'RELEASED')
+E     Use -v to get more diff
+_________________________ test_claim_boundary[after] __________________________
+test_mission.py:179: in test_claim_boundary
+    assert reservations(isolated_db)==[('model','RESERVED' if held else 'RELEASED')]
+E   AssertionError: assert [('model', 'RESERVED')] == [('model', 'RELEASED')]
+E
+E     At index 0 diff: ('model', 'RESERVED') != ('model', 'RELEASED')
+E     Use -v to get more diff
+_________________________ test_claim_boundary[commit] _________________________
+test_mission.py:179: in test_claim_boundary
+    assert reservations(isolated_db)==[('model','RESERVED' if held else 'RELEASED')]
+E   AssertionError: assert [('model', 'RESERVED')] == [('model', 'RELEASED')]
+E
+E     At index 0 diff: ('model', 'RESERVED') != ('model', 'RELEASED')
+E     Use -v to get more diff
+_________________________ test_claim_boundary[close] __________________________
+test_mission.py:177: in test_claim_boundary
+    with pytest.raises(sqlite3.Error):s.claim_dispatch(rid)
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   Failed: DID NOT RAISE Error
+________________________________ test_disabled ________________________________
+test_mission.py:186: in test_disabled
+    assert runtime.execute(request(_task('blocked')))['status']=='FAILED'
+E   AssertionError: assert 'SUCCEEDED' == 'FAILED'
+E
+E     - FAILED
+E     + SUCCEEDED
+=========================== short test summary info ===========================
+FAILED test_mission.py::test_invalid_terminal - Failed: DID NOT RAISE Malform...
+FAILED test_mission.py::test_claim_boundary[begin] - AssertionError: assert [...
+FAILED test_mission.py::test_claim_boundary[update] - AssertionError: assert ...
+FAILED test_mission.py::test_claim_boundary[after] - AssertionError: assert [...
+FAILED test_mission.py::test_claim_boundary[commit] - AssertionError: assert ...
+FAILED test_mission.py::test_claim_boundary[close] - Failed: DID NOT RAISE Error
+FAILED test_mission.py::test_disabled - AssertionError: assert 'SUCCEEDED' ==...
+7 failed, 3 passed, 13 deselected in 4.24s
+exit=1

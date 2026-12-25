@@ -1,0 +1,5 @@
+python -m pytest -q --tb=short test_mission.py orchestrator/tests/test_system_boundary.py
+................................................................         [100%]
+64 passed in 27.73s
+
+exit=0

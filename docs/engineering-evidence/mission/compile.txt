@@ -1,0 +1,3 @@
+python -m compileall -q orchestrator router wp2a_entry_point.py wp2a_fixture.py conftest.py test_mission.py acceptance
+
+exit=0

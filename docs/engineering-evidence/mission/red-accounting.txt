@@ -1,0 +1,57 @@
+python -m pytest -q orchestrator/tests/test_system_boundary.py orchestrator/tests/test_orchestrator.py::TestArtifactPathContainment::test_root_relative_valid --tb=short
+FFFFFF.FF                                                                [100%]
+================================== FAILURES ===================================
+_____________________ test_non_integer_is_not_usage[True] _____________________
+orchestrator\tests\test_system_boundary.py:18: in test_non_integer_is_not_usage
+    with pytest.raises(AccountingValidationError):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   Failed: DID NOT RAISE AccountingValidationError
+____________________ test_non_integer_is_not_usage[False] _____________________
+orchestrator\tests\test_system_boundary.py:18: in test_non_integer_is_not_usage
+    with pytest.raises(AccountingValidationError):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   Failed: DID NOT RAISE AccountingValidationError
+_____________________ test_non_integer_is_not_usage[2.5] ______________________
+orchestrator\tests\test_system_boundary.py:18: in test_non_integer_is_not_usage
+    with pytest.raises(AccountingValidationError):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   Failed: DID NOT RAISE AccountingValidationError
+_____________________ test_non_integer_is_not_usage[nan] ______________________
+orchestrator\tests\test_system_boundary.py:18: in test_non_integer_is_not_usage
+    with pytest.raises(AccountingValidationError):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   Failed: DID NOT RAISE AccountingValidationError
+______________________ test_non_integer_is_not_usage[3] _______________________
+orchestrator\tests\test_system_boundary.py:19: in test_non_integer_is_not_usage
+    TokenUsage(value, AccountingStatus.ACTUAL)
+<string>:6: in __init__
+    ???
+orchestrator\accounting.py:47: in __post_init__
+    if self.value < 0:
+       ^^^^^^^^^^^^^^
+E   TypeError: '<' not supported between instances of 'str' and 'int'
+________________________ test_invalid_provenance_state ________________________
+orchestrator\tests\test_system_boundary.py:23: in test_invalid_provenance_state
+    with pytest.raises(AccountingValidationError):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   Failed: DID NOT RAISE AccountingValidationError
+_________________ test_approval_scope_expiry_replay_and_race __________________
+orchestrator\tests\test_system_boundary.py:43: in test_approval_scope_expiry_replay_and_race
+    from orchestrator.approvals import ApprovalInbox
+E   ModuleNotFoundError: No module named 'orchestrator.approvals'
+____________ TestArtifactPathContainment.test_root_relative_valid _____________
+orchestrator\tests\test_orchestrator.py:925: in test_root_relative_valid
+    self.assertIn("hermes", result)
+E   AssertionError: 'hermes' not found in 'x:/hrmission/orchestrator/output/result.txt'
+=========================== short test summary info ===========================
+FAILED orchestrator/tests/test_system_boundary.py::test_non_integer_is_not_usage[True]
+FAILED orchestrator/tests/test_system_boundary.py::test_non_integer_is_not_usage[False]
+FAILED orchestrator/tests/test_system_boundary.py::test_non_integer_is_not_usage[2.5]
+FAILED orchestrator/tests/test_system_boundary.py::test_non_integer_is_not_usage[nan]
+FAILED orchestrator/tests/test_system_boundary.py::test_non_integer_is_not_usage[3]
+FAILED orchestrator/tests/test_system_boundary.py::test_invalid_provenance_state
+FAILED orchestrator/tests/test_system_boundary.py::test_approval_scope_expiry_replay_and_race
+FAILED orchestrator/tests/test_orchestrator.py::TestArtifactPathContainment::test_root_relative_valid
+8 failed, 1 passed in 1.45s
+
+exit=1

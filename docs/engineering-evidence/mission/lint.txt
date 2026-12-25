@@ -1,0 +1,4 @@
+python -m ruff check orchestrator router wp2a_entry_point.py wp2a_fixture.py test_mission.py conftest.py acceptance/installed_registry.py
+All checks passed!
+
+exit=0

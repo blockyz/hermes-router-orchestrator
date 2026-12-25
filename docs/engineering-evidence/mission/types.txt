@@ -1,0 +1,10 @@
+python -m mypy orchestrator router wp2a_entry_point.py wp2a_fixture.py test_mission.py conftest.py
+orchestrator\tests\mock_provider.py:31: note: By default the bodies of untyped functions are not checked, consider using --check-untyped-defs  [annotation-unchecked]
+orchestrator\tests\mock_provider.py:32: note: By default the bodies of untyped functions are not checked, consider using --check-untyped-defs  [annotation-unchecked]
+orchestrator\tests\mock_provider.py:33: note: By default the bodies of untyped functions are not checked, consider using --check-untyped-defs  [annotation-unchecked]
+orchestrator\tests\test_aggregation.py:75: note: By default the bodies of untyped functions are not checked, consider using --check-untyped-defs  [annotation-unchecked]
+orchestrator\tests\test_orchestrator.py:1211: note: By default the bodies of untyped functions are not checked, consider using --check-untyped-defs  [annotation-unchecked]
+orchestrator\tests\test_orchestrator.py:1592: note: By default the bodies of untyped functions are not checked, consider using --check-untyped-defs  [annotation-unchecked]
+Success: no issues found in 62 source files
+
+exit=0

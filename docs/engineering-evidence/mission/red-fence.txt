@@ -1,0 +1,72 @@
+python -m pytest -q --tb=short test_mission.py::test_shared_runtime_adapter test_mission.py::test_claim_cannot_be_cleared test_mission.py::test_reconcile_only test_mission.py::test_settlement_unwritable
+FFFFF                                                                    [100%]
+================================== FAILURES ===================================
+_________________________ test_shared_runtime_adapter _________________________
+test_mission.py:444: in test_shared_runtime_adapter
+    with pytest.raises(PermissionError):build()
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   Failed: DID NOT RAISE PermissionError
+________________________ test_claim_cannot_be_cleared _________________________
+test_mission.py:453: in test_claim_cannot_be_cleared
+    assert scheduler.claim_dispatch(rid)['already_dispatched']
+E   assert False
+__________________ test_reconcile_only[consume_reservation] ___________________
+test_mission.py:461: in test_reconcile_only
+    with pytest.raises(ValueError):getattr(scheduler,op)(rid)
+         ^^^^^^^^^^^^^^^^^^^^^^^^^
+E   Failed: DID NOT RAISE ValueError
+__________________ test_reconcile_only[release_reservation] ___________________
+test_mission.py:461: in test_reconcile_only
+    with pytest.raises(ValueError):getattr(scheduler,op)(rid)
+         ^^^^^^^^^^^^^^^^^^^^^^^^^
+E   Failed: DID NOT RAISE ValueError
+_________________________ test_settlement_unwritable __________________________
+orchestrator\lifecycle.py:719: in complete_execution
+    self.reservation_api.consume_reservation(reservation_id)
+orchestrator\integration.py:211: in consume_reservation
+    return self.adapter.consume_reservation(reservation_id)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+orchestrator\integration.py:189: in consume_reservation
+    return self.scheduler.consume_reservation(reservation_id)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+router\scheduler.py:622: in consume_reservation
+    conn.execute("UPDATE quota_reservations SET status='CONSUMED' WHERE id=?", (reservation_id,))
+E   sqlite3.IntegrityError: cannot settle
+
+During handling of the above exception, another exception occurred:
+test_mission.py:469: in test_settlement_unwritable
+    result=runtime.execute(request(task))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+orchestrator\runtime.py:48: in execute
+    result = self._engine.execute_parent_request(snapshot)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+orchestrator\operational_slice.py:976: in execute_parent_request
+    task_response = self.execute_task(task)
+                    ^^^^^^^^^^^^^^^^^^^^^^^
+orchestrator\operational_slice.py:655: in execute_task
+    response = self._execute_attempt(task_contract, coordinator, previous)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+orchestrator\operational_slice.py:748: in _execute_attempt
+    coordinator.complete_execution(task_contract, invocation_result)
+orchestrator\integration.py:333: in complete_execution
+    self.lifecycle.complete_execution(contract, result)
+orchestrator\lifecycle.py:724: in complete_execution
+    self.reservation_api.mark_unknown_outcome(reservation_id)
+orchestrator\integration.py:217: in mark_unknown_outcome
+    return self.adapter.mark_unknown_outcome(reservation_id)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+orchestrator\integration.py:197: in mark_unknown_outcome
+    return self.scheduler.mark_unknown_outcome(reservation_id)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+router\scheduler.py:644: in mark_unknown_outcome
+    updated = conn.execute("UPDATE quota_reservations SET status='UNKNOWN_OUTCOME' WHERE id=? "
+E   sqlite3.IntegrityError: cannot settle
+=========================== short test summary info ===========================
+FAILED test_mission.py::test_shared_runtime_adapter - Failed: DID NOT RAISE P...
+FAILED test_mission.py::test_claim_cannot_be_cleared - assert False
+FAILED test_mission.py::test_reconcile_only[consume_reservation] - Failed: DI...
+FAILED test_mission.py::test_reconcile_only[release_reservation] - Failed: DI...
+FAILED test_mission.py::test_settlement_unwritable - sqlite3.IntegrityError: ...
+5 failed in 3.10s
+
+exit=1

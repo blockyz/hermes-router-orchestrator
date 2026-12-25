@@ -1,0 +1,33 @@
+python -m pytest -q --tb=short test_mission.py::test_final_admission test_mission.py::test_reported_overrun
+FFFF                                                                     [100%]
+================================== FAILURES ===================================
+_______________________ test_final_admission[evidence] ________________________
+test_mission.py:565: in test_final_admission
+    assert not mock_server.request_log and sql(isolated_db,'SELECT calls_used FROM grants')==[(0,)]
+E   AssertionError: assert (not [{'path': '/v1/chat/completions', 'headers': {'Accept-Encoding': 'identity', 'Content-Length': '126', 'Host': '127.0.0... 'wp2a-local-deterministic', 'messages': [{'role': 'user', 'content': 'build'}], 'stream': False, 'max_tokens': 1000}}])
+E    +  where [{'path': '/v1/chat/completions', 'headers': {'Accept-Encoding': 'identity', 'Content-Length': '126', 'Host': '127.0.0... 'wp2a-local-deterministic', 'messages': [{'role': 'user', 'content': 'build'}], 'stream': False, 'max_tokens': 1000}}] = <orchestrator.tests.mock_provider.MockProviderServer object at 0x000001FBD89EA120>.request_log
+________________________ test_final_admission[cancel] _________________________
+test_mission.py:565: in test_final_admission
+    assert not mock_server.request_log and sql(isolated_db,'SELECT calls_used FROM grants')==[(0,)]
+E   AssertionError: assert (not [{'path': '/v1/chat/completions', 'headers': {'Accept-Encoding': 'identity', 'Content-Length': '126', 'Host': '127.0.0... 'wp2a-local-deterministic', 'messages': [{'role': 'user', 'content': 'build'}], 'stream': False, 'max_tokens': 1000}}])
+E    +  where [{'path': '/v1/chat/completions', 'headers': {'Accept-Encoding': 'identity', 'Content-Length': '126', 'Host': '127.0.0... 'wp2a-local-deterministic', 'messages': [{'role': 'user', 'content': 'build'}], 'stream': False, 'max_tokens': 1000}}] = <orchestrator.tests.mock_provider.MockProviderServer object at 0x000001FBDA47B610>.request_log
+________________________ test_final_admission[expiry] _________________________
+test_mission.py:565: in test_final_admission
+    assert not mock_server.request_log and sql(isolated_db,'SELECT calls_used FROM grants')==[(0,)]
+E   AssertionError: assert (not [{'path': '/v1/chat/completions', 'headers': {'Accept-Encoding': 'identity', 'Content-Length': '126', 'Host': '127.0.0... 'wp2a-local-deterministic', 'messages': [{'role': 'user', 'content': 'build'}], 'stream': False, 'max_tokens': 1000}}])
+E    +  where [{'path': '/v1/chat/completions', 'headers': {'Accept-Encoding': 'identity', 'Content-Length': '126', 'Host': '127.0.0... 'wp2a-local-deterministic', 'messages': [{'role': 'user', 'content': 'build'}], 'stream': False, 'max_tokens': 1000}}] = <orchestrator.tests.mock_provider.MockProviderServer object at 0x000001FBDA47AE90>.request_log
+____________________________ test_reported_overrun ____________________________
+test_mission.py:573: in test_reported_overrun
+    assert result['status']=='FAILED'
+E   AssertionError: assert 'SUCCEEDED' == 'FAILED'
+E
+E     - FAILED
+E     + SUCCEEDED
+=========================== short test summary info ===========================
+FAILED test_mission.py::test_final_admission[evidence] - AssertionError: asse...
+FAILED test_mission.py::test_final_admission[cancel] - AssertionError: assert...
+FAILED test_mission.py::test_final_admission[expiry] - AssertionError: assert...
+FAILED test_mission.py::test_reported_overrun - AssertionError: assert 'SUCCE...
+4 failed in 3.84s
+
+exit=1

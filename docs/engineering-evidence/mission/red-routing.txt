@@ -1,0 +1,31 @@
+python -m pytest -q test_mission.py::test_seed_stale test_mission.py::test_legacy_selection test_mission.py::test_missing_mode --tb=short
+FFF                                                                      [100%]
+================================== FAILURES ===================================
+_______________________________ test_seed_stale _______________________________
+test_mission.py:396: in test_seed_stale
+    assert not sql(isolated_db,'SELECT model_id FROM catalog WHERE live=1')
+E   AssertionError: assert not [('wp2a-local-deterministic',)]
+E    +  where [('wp2a-local-deterministic',)] = sql('X:\\hrmission\\.hermes-temp\\pytest-of-parsayz\\pytest-6\\test_seed_stale0\\runtime.db', 'SELECT model_id FROM catalog WHERE live=1')
+____________________________ test_legacy_selection ____________________________
+test_mission.py:381: in test_legacy_selection
+    assert router.route(router.TaskContract('ROUTINE_CODING'),'run').selected_model is None
+E   AssertionError: assert 'wp2a-local-deterministic' is None
+E    +  where 'wp2a-local-deterministic' = RouterResult(run_id='run', task_contract=TaskContract(capability='ROUTINE_CODING', task_class='coding', required_repos...nt_id=None, quota_identity=None, quota_reservation_id=None, final_route='wp2a-local-deterministic', status='QUALIFIED').selected_model
+E    +    where RouterResult(run_id='run', task_contract=TaskContract(capability='ROUTINE_CODING', task_class='coding', required_repos...nt_id=None, quota_identity=None, quota_reservation_id=None, final_route='wp2a-local-deterministic', status='QUALIFIED') = <function route at 0x000001FCBEEFDDD0>(TaskContract(capability='ROUTINE_CODING', task_class='coding', required_repository_access=False, required_tools=[], si...one', output_kind='text', risk_level='LOW', context_budget=4096, acceptance_criteria=[], allowed_execution_adapters=[]), 'run')
+E    +      where <function route at 0x000001FCBEEFDDD0> = <module 'router.router' from 'X:\\hrmission\\router\\router.py'>.route
+E    +      and   TaskContract(capability='ROUTINE_CODING', task_class='coding', required_repository_access=False, required_tools=[], si...one', output_kind='text', risk_level='LOW', context_budget=4096, acceptance_criteria=[], allowed_execution_adapters=[]) = <class 'router.router.TaskContract'>('ROUTINE_CODING')
+E    +        where <class 'router.router.TaskContract'> = <module 'router.router' from 'X:\\hrmission\\router\\router.py'>.TaskContract
+______________________________ test_missing_mode ______________________________
+test_mission.py:386: in test_missing_mode
+    assert runtime.execute(request(_task('mode')))['status']=='FAILED'
+E   AssertionError: assert 'SUCCEEDED' == 'FAILED'
+E
+E     - FAILED
+E     + SUCCEEDED
+=========================== short test summary info ===========================
+FAILED test_mission.py::test_seed_stale - AssertionError: assert not [('wp2a-...
+FAILED test_mission.py::test_legacy_selection - AssertionError: assert 'wp2a-...
+FAILED test_mission.py::test_missing_mode - AssertionError: assert 'SUCCEEDED...
+3 failed in 2.23s
+
+exit=1

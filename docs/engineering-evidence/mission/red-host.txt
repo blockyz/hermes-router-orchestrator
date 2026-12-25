@@ -1,0 +1,27 @@
+python -m pytest -q test_mission.py -k host_exception_spent
+F                                                                        [100%]
+================================== FAILURES ===================================
+__________________________ test_host_exception_spent __________________________
+
+    def test_host_exception_spent():
+        entry={}
+        calls=[]
+        class Broken:
+            def execute(self, request):
+                calls.append(request)
+                raise RuntimeError
+        register(SimpleNamespace(register=entry.update),lambda k:(Broken(),k))
+        for _ in range(2):
+            assert 'error' in json.loads(entry['handler']({'request_id':'same'}))
+>       assert calls==['same']
+E       AssertionError: assert ['same', 'same'] == ['same']
+E
+E         Left contains one more item: 'same'
+E         Use -v to get more diff
+
+test_mission.py:200: AssertionError
+=========================== short test summary info ===========================
+FAILED test_mission.py::test_host_exception_spent - AssertionError: assert ['...
+1 failed, 28 deselected in 1.23s
+
+exit=1
