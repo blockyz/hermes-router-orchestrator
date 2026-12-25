@@ -1,0 +1,208 @@
+# ============================================================================
+# Temporary qualification config snippets — DISABLED PROVIDER RECOVERY PLAN
+# Date: 2026-12-25  |  Companion to docs/disabled-provider-recovery-and-qualification.md
+#
+# USAGE (user-executed — the agent must NOT apply these to the live config):
+#   1. cp D:\cliproxy\config.yaml D:\cliproxy\config.yaml.bak-<timestamp>
+#   2. Edit ONLY the flagged fields of the matching entry in D:\cliproxy\config.yaml
+#      (the blocks below show the entry after the change; keep every existing
+#      field — especially the api-key values — exactly as it is today).
+#   3. Save -> gateway hot-reloads (watch D:\cliproxy\auths\logs\main.log for
+#      "config successfully reloaded"). Verify with:
+#        curl -s http://127.0.0.1:8317/v1/models -H "Authorization: Bearer <gateway-key>"
+#      and check the expected catalog delta for the batch.
+#   4. Run that batch's test plan (see main doc, section 5).
+#   5. Rollback: flip disabled back to true, save, verify catalog -N,
+#      run: python E:\hermes\skills\model-routing-policy\scripts\sync_models.py
+#
+# RULES:
+#   - One batch at a time; each batch ends with a keep/rollback decision record.
+#   - No key value is ever retyped or copied in this file — placeholders only.
+#   - `prefix:` isolates a provider behind forced "prefix/model" targeting
+#     (avoids duplicate raw model IDs; see main doc section 3.3).
+#   - `request-retry: 0` caps gateway-side upstream request amplification
+#     during qualification (default is 3 retries + failover).
+# ============================================================================
+
+
+# ----------------------------------------------------------------------------
+# B0 — KOSKON (repair batch; NO prefix, NO request-retry change)
+# Why no prefix: Hermes model_map routes (fast-code / deep-debug /
+# deep-reasoning) call the EXACT catalog names below; a prefix would break
+# the repair.
+#
+# Target entry: api-keys.openai-compatibility, name "koskon 12rpm"
+# ----------------------------------------------------------------------------
+#     - base-url: "https://api.koskon.online/v1"
+#       disabled: false                      # was: true  <-- THE CHANGE
+#       keys:
+#         - api-key: "*** existing value in config.yaml — do not retype ***"
+#       models:
+#         - alias: "gemma 4 koskon"
+#           name: "gemma-4-31b-it:free"
+#         - alias: "coder flash koskon"
+#           name: "koskon-coder-flash"
+#         - alias: "nemo 3 ulrta koskon"
+#           name: "nemotron-3-ultra-550b-a55b:free"
+#         - alias: "semo super koskon"
+#           name: "nemotron-3.5-super-vl:free"
+#         - alias: "nemo light koskon"
+#           name: "nemotron-3.5-lightning:free"
+#       name: "koskon 12rpm"
+#
+# Expected catalog delta: +5 (gemma 4 koskon, coder flash koskon,
+# nemo 3 ulrta koskon, semo super koskon, nemo light koskon)
+# Known limits [user-reported]: 12 RPM shared credential, 400k tokens/day UTC
+# (dashboard; scope unverified). Prior 2026-12-17 evidence: coder flash 7/7
+# coding 2.7s + tool-calling verified; nemo ultra 7/7/2/2/4/4 + verified;
+# gemma 4 hit infrastructure-429 during that benchmark.
+# Rollback: disabled: true  |  catalog delta: -5
+
+
+# ----------------------------------------------------------------------------
+# B1 — WOWROUTER (3-model subset; no prefix — raw IDs collide with no live ID)
+# Target entry: api-keys.openai-compatibility, name "wowrouter 1000rmp"
+# ----------------------------------------------------------------------------
+#     - base-url: "https://api.wowrouter.org/v1"
+#       disabled: false                      # was: true  <-- THE CHANGE
+#       request-retry: 0                   # optional: cap upstream amplification
+#       keys:
+#         - api-key: "*** existing value in config.yaml — do not retype ***"
+#       models:                             # (keep all 5; test only the 3 below)
+#         - name: "moonshotai/kimi-k3.1-pro:free"   # defer: known reasoning-token
+#                                                     # exhaustion; retest later with
+#                                                     # max_tokens >= 4000
+#         - name: "openrouter/free"
+#         - name: "meta/muse-ember-1.1:free"
+#         - name: "nvidia/nemotron-3-ultra-550b-a55b:free"
+#         - name: "z-ai/glm-latest:free"           # defer: same as kimi
+#       name: "wowrouter 1000rmp"
+#
+# Qualify: nvidia/nemotron-3-ultra-550b-a55b:free | meta/muse-ember-1.1:free |
+#          openrouter/free
+# Expected catalog delta: +5 (all names appear; only the 3 above get tested)
+# Prior evidence: nemo-ultra 7/7 coding 5.7s (same upstream as nemo 3 ultra
+# koskon, faster route); muse-ember 7/7 coding 18.9s; openrouter/free smoke
+# ok x3 (dynamic router, model attribution unknown).
+# Rollback: disabled: true (+remove request-retry line if added)
+
+
+# ----------------------------------------------------------------------------
+# B2 — FMODELIN (credit-gated; check freemodel.in credits BEFORE applying)
+# Target entry: api-keys.openai-compatibility, name "credit finished fmodelin ..."
+# ----------------------------------------------------------------------------
+#     - base-url: "https://freemodel.in/v1"
+#       disabled: false                      # was: true  <-- THE CHANGE
+#       request-retry: 0
+#       keys:
+#         - api-key: "*** existing value in config.yaml — do not retype ***"
+#       models:
+#         - alias: "claude haiku 5.5 fmodelin 1m-c"
+#           name: "claude-haiku-5.5"
+#         - alias: "astra 6.2 fmodelin"
+#           name: "gpt-6.2-astra"
+#         - alias: "glm fmodelin 1m-c"
+#           name: "glm-5.3-flash"
+#         - alias: "grok 4.7 fmodelin"
+#           name: "grok-4.7"
+#       name: "credit finished fmodelin ✅ 2M-tokens-per-month  30rpm"
+#
+# Gate: credits must be live (user checks dashboard; label says finished,
+# claim is stale). If credits dead -> keep disabled, update label with date.
+# Qualify first: claude haiku 5.5 fmodelin 1m-c (only haiku-class model in
+# pool), then astra 6.2 fmodelin. Skip glm (covered by apinex if B3 runs).
+# Expected catalog delta: +4
+# Rollback: disabled: true
+
+
+# ----------------------------------------------------------------------------
+# B3 — APINEX (3-model subset of 7; aliases are unique, no prefix needed)
+# Target entry: api-keys.openai-compatibility, name "apinex"
+# ----------------------------------------------------------------------------
+#     - base-url: "https://api.apinex.bond/v1"
+#       disabled: false                      # was: true  <-- THE CHANGE
+#       request-retry: 0
+#       keys:
+#         - api-key: "*** existing value in config.yaml — do not retype ***"
+#       models:
+#         - alias: "glm apinex"
+#           name: "free/glm-5.3-flash"
+#         - alias: "g flash apinex"
+#           name: "free/gemini-3.8-flash"
+#         - alias: "luna apinex"
+#           name: "free/gpt-6-luna"
+#         - alias: "kimi apinex"
+#           name: "free/kimi-k3"
+#         - alias: "mini apinex"
+#           name: "free/minimax-m3"
+#         - alias: "muse apinex"
+#           name: "free/muse-spark-1.3"
+#         - alias: "qwen apinex"
+#           name: "free/qwen-3.8-max"
+#       name: "apinex"
+#
+# Qualify: glm apinex | kimi apinex | qwen apinex (zero prior evidence ->
+# full first-contact protocol: connectivity, structured JSON, tool probe,
+# 1 coding problem, error semantics; serial pacing — shared-key daily cap
+# unknown).
+# Expected catalog delta: +7
+# Rollback: disabled: true
+
+
+# ----------------------------------------------------------------------------
+# B4 — OPTIONAL BREADTH (only after B0-B3; one sub-item at a time)
+# ----------------------------------------------------------------------------
+# B4a ELECTRONHUB — prefix-isolated (its google/gemma-4-26b-a4b-it:free
+#     duplicates the LIVE vaaya entry):
+#     - base-url: "https://api.electronhub.ai/v1"
+#       disabled: false
+#       prefix: "eh"                         # NEW: calls become "eh/<model>"
+#       request-retry: 0
+#       ... (keys + 10 models unchanged)
+#     Qualify ONLY: eh/qwen3-coder-30-a3b-instruct:free (unique to this pool).
+#     Expected delta: +10 under "eh/" namespace (qualify 1).
+#
+# B4b LLMTR — verify non-:free nemo ultra identifier (H5):
+#     - base-url: "https://llmtr.com/v1"
+#       disabled: false
+#       request-retry: 0                     # RECOMMENDED: user-reported
+#                                             # provider-side rate-limit flakiness
+#     Qualify: nemo ultra coding llmtr (1 smoke w/ full usage block),
+#              nemo super coding llmtr.
+#
+# B4c TOKENROUTER — optional; repairs stale Hermes reference "tr-nemotron-free":
+#     - base-url: "https://api.tokenrouter.com/v1"
+#       disabled: false
+#     Qualify: tr-nemotron-free (1 smoke).
+#
+# B4d ANYAPI — prefix-only (duplicates live vaaya gemma + B1 wowrouter nemo):
+#     - base-url: "https://api.anyapi.ai/v1"
+#       disabled: false
+#       prefix: "any"
+#     Qualify: any/nvidia/nemotron-3-ultra-550b-a55b:free (independent key
+#     pool for the 550B model) — only if B1 nemo-ultra is quota-capped.
+#
+# B4e KUDO — BLOCKED until the global override decision (safety_identifier
+#     injected into kado/kado-overflow requests) is made. Then:
+#     - base-url: "https://api.kado.so/v1"
+#       disabled: false
+#     Qualify: deepsick web | deepsick coding light (model identities
+#     unverified upstream).
+#
+# NEVER ACTIVATE: pirouter (user-retired, permanent), bazaarlink (zero
+# marginal value over live xkiro), runcomputer (no models configured).
+
+
+# ============================================================================
+# GLOBAL CLEANUP AFTER THE CAMPAIGN
+#   - All 14 disabled flags back to true; prefixes removed; request-retry
+#     lines removed; overrides untouched.
+#   - python E:\hermes\skills\model-routing-policy\scripts\sync_models.py
+#   - Refresh Hermes desktop model discovery (stale static list entries:
+#     tr-nemotron-free, gpt6.2-sol, gpt6.2-astra, luna 6, ...).
+#   - Record keep/rollback per batch with evidence in the main doc decision log.
+#   - Separate (non-mission) items noted: copilot OAuth token expires
+#     2026-12-25T23:29Z; xai token expires ~14:49Z; astra xi upstream
+#     billing error; missing hook script E:\hermes\router\hooks\
+#     pre_tool_call_enforce.py (config references a path that does not exist).
+# ============================================================================
