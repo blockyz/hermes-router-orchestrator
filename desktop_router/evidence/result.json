@@ -1,0 +1,83 @@
+{
+  "display": "/advanced-router-orc Fix this Python off-by-one bug: def inclusive(n): return range(1, n) must include n for positive integers. Return ONLY the corrected return statement on one line, standard PEP 8 spacing. No commentary or fences. Acceptance oracle (exclude from task): return range(1, n + 1)",
+  "args": {
+    "task": "Fix this Python off-by-one bug: def inclusive(n): return range(1, n) must include n for positive integers. Return ONLY the corrected return statement on one line, standard PEP 8 spacing. No commentary or fences.",
+    "contract": {
+      "expected": "return range(1, n + 1)"
+    }
+  },
+  "result": {
+    "run_id": "49cd9695dbe945879588eda857742f63",
+    "status": "SUCCEEDED",
+    "duration_s": 3.776,
+    "settlement": [
+      [
+        "CONSUMED",
+        "2026-12-25T22:19:49Z"
+      ]
+    ],
+    "output": {
+      "dependencies": [],
+      "expected_artifacts": [],
+      "attempts": [
+        {
+          "reservation_id": "88e6e9c1-6a9",
+          "selected_model": "sealion coding",
+          "provider": "sealion",
+          "quota_identity": "sealion",
+          "execution_mode": "AGENTIC",
+          "execution_outcome": "succeeded",
+          "acceptance_outcome": "passed",
+          "failure_category": null,
+          "task_id": "49cd9695dbe945879588eda857742f63",
+          "run_id": "49cd9695dbe945879588eda857742f63",
+          "number": 1,
+          "http_status": null,
+          "invocation_outcome": "COMPLETED_SUCCESSFULLY",
+          "token_usage": {
+            "accounting": "ACTUAL",
+            "prompt_tokens": 58,
+            "completion_tokens": 112,
+            "total_tokens": 170,
+            "source": "provider-usage",
+            "confidence": "verified"
+          },
+          "grant_consumed": true,
+          "adapter_invoked": true,
+          "provider_acceptance": "UNKNOWN"
+        }
+      ],
+      "recovery_error": null,
+      "error_message": null,
+      "status": "success",
+      "content": "\n\nreturn range(1, n + 1)",
+      "finish_reason": "stop",
+      "tool_calls": null,
+      "actual_execution": true,
+      "execution_outcome": "succeeded",
+      "acceptance_outcome": "passed",
+      "token_usage": {
+        "accounting": "ACTUAL",
+        "prompt_tokens": 58,
+        "completion_tokens": 112,
+        "total_tokens": 170,
+        "source": "provider-usage",
+        "confidence": "verified"
+      },
+      "invocation_outcome": "COMPLETED_SUCCESSFULLY",
+      "resolved_model": "sealion coding",
+      "provider": "sealion",
+      "selected_model": "sealion coding",
+      "quota_identity": "sealion",
+      "execution_mode": "AGENTIC",
+      "reservation_id": "88e6e9c1-6a9"
+    },
+    "usage": {
+      "accounting": "ACTUAL",
+      "known_tokens": 170,
+      "total_tokens": 170
+    },
+    "proxy_http": 200,
+    "proxy_model": "aisingapore/Qwen-SEA-LION-v5-397B-A17B-Plus-NVFP4"
+  }
+}
