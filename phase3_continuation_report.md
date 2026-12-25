@@ -1,12 +1,73 @@
 # Phase 3 — Final Corrective Pass: Acceptance & Result Integrity
 
-**Date:** 2026-12-24
+**Date:** 2026-12-25 (final corrective pass; prior passes 2026-12-24)
 **Mission:** Final narrowly scoped corrective pass on acceptance correctness,
 result/output integrity across every result path, honest Tool Calling
-capability, and integration-boundary separation.
-**Recommendation:** `READY FOR PHASE 3 OWNER ACCEPTANCE` (subject to owner
-review; the Hermes-host E2E gate remains BLOCKED by mission constraint;
-Phase 3 acceptance is the user's decision and is NOT declared here).
+capability, integration-boundary separation, and documentation/evidence
+reconciliation.
+**Recommendation:** `READY FOR INDEPENDENT FINAL REVIEW` (subject to
+independent review; the Hermes-host E2E gate remains BLOCKED by mission
+constraint; Phase 3 acceptance is the user's decision and is NOT declared
+here).
+
+**Session 2 (2026-12-25) additions on top of the prior uncommitted pass:**
+- Acceptance: malformed actual tool-call structures (non-dict elements,
+  missing `function`, missing name, missing `arguments` key, JSON `null`)
+  fail deterministically; explicit matching policy for expected-argument
+  subsets vs extra actual keys; conservative policy for empty expected
+  `arguments` documented and tested. +10 adversarial tests.
+- Result integrity: route metadata (`selected_model`, `provider`,
+  `quota_identity`, `execution_mode`, `reservation_id`) now reaches the
+  parent output on acceptance-rejection, execution-failure, and
+  unknown-outcome responses (previously lost in the response even though
+  known to the Scheduler). +8 result-integrity tests.
+- Documentation: `docs/fifteen-principles-matrix.md` rewritten (all
+  fabricated test references removed; per-principle status added; evidence
+  gap PENDING); `docs/provider-readiness-matrix.md` corrected (no-retry
+  policy, UNKNOWN usage accounting, API-key env var names, error mapping).
+
+**Final corrective pass (2026-12-25, this session) — bounded acceptance
+integrity closure:**
+- `_compare_tool_call()` defects A–D: malformed actual `function`
+  (string/list/null) can no longer raise; empty/whitespace-only expected
+  and actual names fail; dictionary expectations require explicit `name`
+  AND `arguments` (implicit name-only dict syntax removed); unsupported
+  expected keys, unsupported argument types, and invalid argument-name list
+  entries are rejected. +17 adversarial tests.
+- Parent-level UNKNOWN-outcome integration test
+  (`TestParentUnknownOutcome`): route metadata preserved, invocation
+  evidence absent, no re-dispatch on idempotent delivery. +1
+  result-integrity test.
+- TLC results retained, not rerun (no `.tla`/`.cfg` changes).
+
+**Final type-safe correction (2026-12-25, this session) — type-aware JSON
+argument matching:**
+- `_compare_tool_call()`: argument values are now compared with a small,
+  local, recursive, type-aware JSON comparator (`_json_values_equal`)
+  instead of Python `==`. Python treats `bool` as a subclass of `int`
+  (`True == 1`, `False == 0`), so a numeric expected argument could match a
+  JSON-boolean actual (or vice versa). The comparator enforces: boolean
+  matches only boolean; a JSON number matches only a finite JSON number
+  (never a boolean; `1` ≡ `1.0`); string by exact value; null matches only
+  null; objects use the expected-subset policy recursively; arrays require
+  equal length and matching order. The top-level expected-argument-name-list
+  policy is preserved and not confused with nested JSON arrays. +12
+  adversarial tests (`TestTypeAwareJsonArgumentComparison`).
+- TLC results retained, not rerun (no `.tla`/`.cfg` changes).
+
+**Final JSON-validation correction (2026-12-25, this session) — full-payload
+JSON compatibility validation:**
+- `_compare_tool_call()` now validates the entire actual argument payload
+  (including surplus keys) via `_is_json_compatible()` before subset
+  comparison; `_parse_tool_args()` rejects non-standard JSON constants
+  (`NaN`, `Infinity`, `-Infinity`) via `parse_constant`. Rejected:
+  non-finite floats, non-string object keys, tuples, sets, bytes, and custom
+  objects. The type-aware comparator checks float finiteness only for
+  `float` values, so arbitrarily large Python integers (e.g. `10**400`) no
+  longer raise `OverflowError`. +18 adversarial tests
+  (`TestJsonArgumentValidation`) and +3 property-based tests
+  (`test_acceptance_properties.py`).
+- TLC models rerun this session (fresh output; no `.tla`/`.cfg` changes).
 
 ---
 
@@ -76,20 +137,21 @@ and remains intact. This corrective pass builds on it.
 | Canonical repo | `X:\hermes-router-orchestrator` |
 | Remote | `blockyz/hermes-router-orchestrator` (`origin`) |
 | Branch | `main` |
-| Starting HEAD | `7d015a3658add0c2a61a3d096e6ceb6b74fb46df` |
-| origin/main HEAD | `7d015a3658add0c2a61a3d096e6ceb6b74fb46df` (in sync) |
-| Working tree | clean at start; 4 modified + 2 new files at end |
+| Starting HEAD | `70b731a1b789317c783caa37ce059559ab1af493` |
+| origin/main HEAD | `70b731a1b789317c783caa37ce059559ab1af493` (in sync) |
+| Working tree | clean at start; 7 modified files at end (uncommitted) |
 
-**Changed files (this corrective pass):**
+**Changed files (both corrective passes, final working tree):**
 
 | File | Change |
 |---|---|
-| `orchestrator/operational_slice.py` | Acceptance correctness (HYBRID never PASSED, unknown keys rejected, lists rejected, tool-call args comparison, missing evidence never PASS); result/output integrity (ACCEPTANCE_REJECTED preserves output + `actual_execution=true`, execution/acceptance outcome distinction, parent task_outputs, idempotency caching) |
-| `router/registry.py` | `tool_calling` VERIFIED → UNVERIFIED for all models (no tool-execution cycle); docstring explains why |
-| `docs/provider-readiness-matrix.md` | Tool Calling column updated to `unverified`; Adapter Compatibility section updated |
-| `orchestrator/tests/test_integration_e2e.py` | Refactored combined test into `TestOperationalSliceE2E`; updated `test_acceptance_cannot_pass_without_evidence` for new `actual_execution=true` semantics |
-| `orchestrator/tests/test_acceptance_adversarial.py` | NEW: 21 adversarial regression tests |
-| `orchestrator/tests/test_result_integrity.py` | NEW: 5 result-integrity tests |
+| `orchestrator/operational_slice.py` | Acceptance correctness (empty `{}` never PASS, missing finish_reason never PASS, empty tool-call list semantics, JSON-string arg parsing, malformed actual tool-call structures fail, missing evidence never PASS, explicit subset/name-only matching policy, `_compare_tool_call` defects A–D: malformed `function` fails closed via `_actual_tool_name`, empty/whitespace names fail, dict expectations require explicit name+arguments, unsupported keys/types rejected, type-aware JSON argument comparison via `_json_values_equal` (boolean never matches a number, `1` ≡ `1.0`, recursive subset/arrays)); result/output integrity (parent task_outputs include token usage, invocation provenance, resolved_model, provider, selected_model, quota_identity, execution_mode, reservation_id; route metadata preserved on rejection/failure/unknown paths; per-path provenance contract documented) |
+| `orchestrator/tests/test_acceptance_adversarial.py` | +75 new adversarial tests across passes (96 total): empty dict, missing finish_reason, empty tool-call list, JSON-string args, dict compat, missing required arg, extra args, name-only, AUTO string green, malformed actual tool-call structures, malformed `function`, invalid expected names, dict-without-arguments, unsupported keys/argument types, invalid list entries, boolean/number type-aware JSON comparison, JSON validity (NaN/Infinity, surplus keys, large integers) |
+| `orchestrator/tests/test_result_integrity.py` | +9 metadata-propagation tests (14 total): success/rejection/failure/unknown/cached paths, multi-child parents, per-field provenance, parent-level UNKNOWN-outcome integration |
+| `docs/phase3-final-report.md` | Restructured to the required final-report layout (A–I); starting SHA `70b731a`, 561 tests, actual per-file inventory, all verification gates executed, TLC results retained, recommendation `READY FOR INDEPENDENT FINAL REVIEW` |
+| `docs/provider-readiness-matrix.md` | Corrected adapter claims: no retry/backoff (Retry-After recorded only), ACTUAL/UNKNOWN usage (never ESTIMATED), exact API-key env var names, actual error classification, resolved-model semantics |
+| `docs/fifteen-principles-matrix.md` | Rewritten: fabricated test references replaced with real executed evidence; per-principle status classification; evidence gap PENDING |
+| `phase3_continuation_report.md` | Updated to reflect both corrective passes |
 
 ---
 
@@ -225,16 +287,17 @@ Commands run from `X:\hermes-router-orchestrator`.
 
 | Gate | Command | Outcome | Status |
 |---|---|---|---|
-| Full test suite | `python -m pytest orchestrator/tests/ router/tests/ -q` | **474 passed, 3 subtests passed** | PASS |
-| Adversarial acceptance | `python -m pytest orchestrator/tests/test_acceptance_adversarial.py -v` | **21 passed** | PASS |
-| Result integrity | `python -m pytest orchestrator/tests/test_result_integrity.py -v` | **5 passed** | PASS |
+| Full test suite | `python -m pytest orchestrator/tests/ router/tests/ -q` | **561 passed, 3 subtests passed** | PASS |
+| Adversarial acceptance | `python -m pytest orchestrator/tests/test_acceptance_adversarial.py -v` | **96 passed** | PASS |
+| Property-based acceptance | `python -m pytest orchestrator/tests/test_acceptance_properties.py -v` | **3 passed** | PASS |
+| Result integrity | `python -m pytest orchestrator/tests/test_result_integrity.py -v` | **14 passed** | PASS |
 | Performance tests | `python -m pytest orchestrator/tests/test_performance.py -v` | **4 passed** | PASS |
 | TLC Model A routing_eligibility | `java -jar E:/tools/tlaplus/tla2tools.jar -config routing_eligibility.cfg routing_eligibility.tla` | 8041 states, 1152 distinct, depth 9, exit 0 | PASS |
 | TLC Model B contract_preserving_fallback | `... -config contract_preserving_fallback.cfg contract_preserving_fallback.tla` | 317 states, 90 distinct, depth 9, exit 0 | PASS |
 | TLC Model C resource_reservation_safety | `... -config resource_reservation_safety.cfg resource_reservation_safety.tla` | 14361 states, 4617 distinct, depth 9, exit 0 | PASS |
 | TLC Model D candidate_authorization_lifecycle | `... -config candidate_authorization_lifecycle.cfg candidate_authorization_lifecycle.tla` | 183 states, 49 distinct, depth 7, exit 0 | PASS |
 | Lint (ruff) | `python -m ruff check orchestrator/ router/ wp2a_entry_point.py wp2a_fixture.py` | **All checks passed!** | PASS |
-| Type check (mypy) | `python -m mypy orchestrator/ router/ wp2a_entry_point.py wp2a_fixture.py` | **Success: no issues found in 47 source files** | PASS |
+| Type check (mypy) | `python -m mypy orchestrator/ router/ wp2a_entry_point.py wp2a_fixture.py` | **Success: no issues found in 48 source files** | PASS |
 | Build | not applicable (no build system / packaging configured) | — | NOT APPLICABLE |
 
 **Toolchain:** Python 3.14.9, pytest 9.2.0, hypothesis 6.177.1, ruff 0.17.8,
@@ -244,20 +307,26 @@ mypy 2.5.0, Java Temurin 21.0.13.1, TLC 2026.12.16.022133 (rev 7c00e6c).
 
 ## 6. Test Count Reconciliation
 
-The prior mission reported 448 tests. This corrective pass adds 26 new tests
-(21 adversarial acceptance + 5 result-integrity). The total is now
-**474 tests + 3 subtests**.
+The committed baseline at starting HEAD `70b731a` was 474 tests. The prior
+uncommitted corrective pass added 18 adversarial acceptance tests (→ 492).
+Session 2 added 10 adversarial acceptance tests and 8 result-integrity
+tests (→ 510). The final corrective pass added 17 adversarial acceptance
+tests and 1 result-integrity test (→ 528). The final type-safe correction
+added 12 adversarial acceptance tests
+(`TestTypeAwareJsonArgumentComparison`) (→ 540). The final JSON-validation
+correction added 18 adversarial acceptance tests
+(`TestJsonArgumentValidation`) and 3 property-based acceptance tests
+(`test_acceptance_properties.py`). The total is now **561 tests + 3
+subtests**.
 
 Breakdown:
-- `orchestrator/tests/`: 411 tests (including 21 adversarial acceptance + 5
-  result-integrity + 12 E2E integration tests)
-- `router/tests/`: 63 tests
-- **Total: 474 tests + 3 subtests**
+- `orchestrator/tests/`: 451 tests (including 96 adversarial acceptance + 3
+  property-based acceptance + 14 result-integrity + 12 E2E integration tests)
+- `router/tests/`: 110 tests
+- **Total: 561 tests + 3 subtests**
 
-All 474 tests pass. No test was weakened or removed to obtain green results.
-One existing test (`test_acceptance_cannot_pass_without_evidence`) was updated
-to assert the corrected `actual_execution=true` semantics when execution
-succeeds but acceptance fails; this is a stronger assertion, not a weakening.
+All 561 tests pass. No test was weakened or removed to obtain green
+results.
 
 ---
 
@@ -271,8 +340,8 @@ succeeds but acceptance fails; this is a stronger assertion, not a weakening.
 | Grant enforcement | `test_operational_e2e.py::TestGrantExhaustion` | E1 (integrated local) |
 | Adapter (mock Provider) | `test_operational_e2e.py` (8 tests) + `test_integration_e2e.py` | E1 (integrated local) |
 | Lifecycle state transitions | `test_operational_e2e.py` + `test_integration_e2e.py` | E1 (integrated local) |
-| Genuine acceptance | `test_integration_e2e.py::TestOperationalSliceE2E::test_acceptance_cannot_pass_without_evidence` + `test_acceptance_adversarial.py` (21 tests) | E1 (integrated local) |
-| Caller-visible result with content | `test_integration_e2e.py::TestOperationalSliceE2E::test_operational_slice_full_path` + `test_result_integrity.py` (5 tests) | E1 (integrated local) |
+| Genuine acceptance | `test_integration_e2e.py::TestOperationalSliceE2E::test_acceptance_cannot_pass_without_evidence` + `test_acceptance_adversarial.py` (96 tests) | E1 (integrated local) |
+| Caller-visible result with content | `test_integration_e2e.py::TestOperationalSliceE2E::test_operational_slice_full_path` + `test_result_integrity.py` (14 tests) | E1 (integrated local) |
 
 **Not exercised (BLOCKED by mission constraint):**
 - Hermes Desktop integration (E3-local): requires live Hermes + real
@@ -309,7 +378,7 @@ succeeds but acceptance fails; this is a stronger assertion, not a weakening.
 
 | Gate | Status | Notes |
 |---|---|---|
-| 1. Unit tests | PASS | 474 tests, all pass |
+| 1. Unit tests | PASS | 561 tests, all pass |
 | 2. Integration tests | PASS | Hook subprocess (E2), operational-slice E2E (E1) |
 | 3. E2E tests | PASS | Operational slice + integration E2E (E1); hook enforcement (E2) |
 | 4. Property-based tests | PASS | (existing, unchanged) |
@@ -343,8 +412,11 @@ succeeds but acceptance fails; this is a stronger assertion, not a weakening.
    tool-call data is preserved for reporting, but a response containing
    `tool_calls` alone is not proof of successful tool execution.
 
-4. **15-principle Defined/Enforced/Verified evidence** is not complete in the
-   repository. This is a documentation gap, not a code gap.
+4. **15-principle Defined/Enforced/Verified evidence** is now documented in
+   `docs/fifteen-principles-matrix.md` with real, executed references and a
+   per-principle status classification, but the overall evidence gap remains
+   PENDING: live-provider evidence (real execution, real quota) and owner
+   governance review are unavailable within this mission.
 
 5. **Formal verification limitations** (unchanged from previous report):
    - No liveness properties modeled.
@@ -393,17 +465,21 @@ succeeds but acceptance fails; this is a stronger assertion, not a weakening.
 
 ## 13. Final Recommendation
 
-**`READY FOR PHASE 3 OWNER ACCEPTANCE`**
+**`READY FOR INDEPENDENT FINAL REVIEW`**
 
-All four corrective-pass gaps are complete, verified, and committed. The
-code-level production-readiness gaps have been closed:
+All four corrective-pass gaps are complete, verified, and preserved as an
+uncommitted working tree (patch: `X:\hermes-router-orchestrator-phase3-final.patch`).
+The code-level production-readiness gaps have been closed:
 
 1. Acceptance is genuine and cannot produce false-positive acceptance:
-   HYBRID never PASSED, unknown keys never pass, lists rejected, tool-call
-   args compared, missing evidence never PASS (Workstream 1).
+   empty `{}` never PASS, unknown keys never pass, lists rejected, tool-call
+   JSON-string args parsed defensively, malformed/missing/mismatched args
+   never PASS, missing evidence never PASS, HYBRID never PASSED
+   (Workstream 1).
 2. Actual model output is preserved across every result path; execution and
-   acceptance outcomes are distinguished; idempotency is preserved
-   (Workstream 2).
+   acceptance outcomes are distinguished; parent task_outputs include token
+   usage, invocation provenance, and execution metadata; idempotency is
+   preserved (Workstream 2).
 3. Tool-calling capability is honestly reported as UNVERIFIED for all models
    because the runtime has no tool-execution cycle (Workstream 3).
 4. Integration evidence is clearly separated: hook enforcement (E2),
@@ -414,5 +490,5 @@ The prior mission's Workstreams A–E (model output preservation, TaskContract
 fidelity, route enforcement, provider capacity, genuine integration E2E)
 remain intact.
 
-**STOP. WAIT FOR PROJECT OWNER REVIEW.**
+**STOP. WAIT FOR INDEPENDENT FINAL REVIEW.**
 Phase 3 acceptance is the user's decision and is NOT declared on their behalf.

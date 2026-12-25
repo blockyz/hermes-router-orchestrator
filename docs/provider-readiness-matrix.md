@@ -60,14 +60,15 @@ All active models are served through CLIProxyAPI at `http://127.0.0.1:8317/v1` u
 
 - **Endpoint and request construction:** OpenAI-compatible `/v1/chat/completions`.
 - **Model ID routing:** `model_id` from the registry is passed as the `model` field.
-- **Authentication:** API key from `HERMES_PROVIDER_CLI_PROXY_78966EC8_API_KEY` environment variable.
+- **Authentication:** API key passed explicitly to the adapter, or read from the environment variable named by the adapter's `api_key_env` parameter (code default: `HERMES_PROVIDER_CLI_PROXY_API_KEY`). The live Hermes configuration stores the key under `HERMES_PROVIDER_CLI_PROXY_78966EC8_API_KEY`; that name must be passed via `api_key_env` for production use. No secret values are stored in this document or logged by the adapter.
 - **Timeout and cancellation:** Configurable timeout; cancellation via HTTP session close.
 - **Streaming:** Supported via `stream: true` in the request.
 - **Tool calling:** Tool-call data is preserved for reporting, but tool-calling capability is UNVERIFIED for all models. The supported runtime does not implement a complete tool-execution cycle (no tool registry, no schema source, no dispatch mechanism, no tool-result-to-model continuation path). A response containing `tool_calls` alone is not proof of successful tool execution; tool operations are not marked successful without actual execution and verification.
-- **Usage extraction:** `usage` field from the response; ACTUAL accounting when present, ESTIMATED when not.
-- **Error classification:** HTTP 4xx → `PROVIDER` or `MODEL` failure; HTTP 429 → `QUOTA` failure; HTTP 5xx/timeout → `UNKNOWN` outcome.
-- **429 / Retry-After:** `Retry-After` header parsed; backoff applied before retry.
-- **Context overflow:** Detected via `context_length_exceeded` error code.
+- **Usage extraction:** `usage` field from the response. ACTUAL accounting only when the provider returns a complete usage block (prompt/completion/total tokens); UNKNOWN when usage is absent or incomplete. The adapter never emits ESTIMATED usage and never converts missing usage to zero.
+- **Error classification:** HTTP 401 → REJECTED_BEFORE_START/PROVIDER; HTTP 402/403 → REJECTED_BEFORE_START/QUOTA; HTTP 429 → FAILED/QUOTA (rate-limit classification, Retry-After recorded); HTTP 400 with context-overflow signature → FAILED/MODEL; other HTTP 4xx → FAILED/PROVIDER; HTTP 5xx → FAILED/PROVIDER; timeout → UNKNOWN/PROVIDER (request may or may not have been sent); network error before dispatch → REJECTED_BEFORE_START/PROVIDER.
+- **429 / Retry-After:** The `Retry-After` header is parsed and recorded in the invocation evidence. The adapter does NOT retry and does NOT apply backoff: retrying after an ambiguous or rate-limited outcome is a transport-level recovery that this implementation deliberately does not perform (no blind retry). Any retry/failover is the Scheduler's task-level, contract-preserving fallback, which is a separate mechanism.
+- **Resolved-model semantics:** `InvocationResult.resolved_model` is the model ID dispatched to the adapter (the Scheduler-selected route). It is not evidence of which model the Provider internally served; that is unknown unless the Provider reports it.
+- **Context overflow:** Detected via context-overflow error signatures in HTTP 400 responses.
 
 ## Evidence Status
 

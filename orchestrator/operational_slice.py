@@ -22,6 +22,8 @@ mock provider (no live provider is touched).
 from __future__ import annotations
 
 import importlib.util as _importlib_util
+import json
+import math
 import os
 import sys
 from typing import Any
@@ -239,9 +241,18 @@ class OperationalMultiProviderSlice:
         - If expected has a 'tool_calls' key, compare tool-call names and arguments.
 
         Unknown or unsupported keys are rejected (return False) to prevent
-        silent passes.
+        silent passes. An empty expected dict ({}) is rejected because there
+        are no keys to compare; it must never produce PASS.
+
+        Missing actual evidence is never normalized into a successful match:
+        - finish_reason: None actual value does not match any expected value.
+        - tool_calls: None actual value does not match an empty expected list;
+          only an actual empty list matches an expected empty list.
         """
         if not isinstance(expected, dict):
+            return False
+        if not expected:
+            # Empty expected object: no keys to compare, must not produce PASS.
             return False
         supported_keys = {"content", "finish_reason", "tool_calls"}
         for key, expected_val in expected.items():
@@ -260,15 +271,25 @@ class OperationalMultiProviderSlice:
             elif key == "finish_reason":
                 if not isinstance(expected_val, str):
                     return False
-                if (actual_val or "") != expected_val:
+                # Missing actual finish_reason is not a pass, even if the
+                # expected value is an empty string.
+                if actual_val is None:
+                    return False
+                if actual_val != expected_val:
                     return False
             elif key == "tool_calls":
                 if not isinstance(expected_val, list):
                     return False
-                actual_tcs = actual_val or []
-                if len(expected_val) != len(actual_tcs):
+                # Missing actual tool-call evidence (None) is not a pass,
+                # even if the expected list is empty. Only an actual empty
+                # list matches an expected empty list.
+                if actual_val is None:
                     return False
-                for exp_tc, act_tc in zip(expected_val, actual_tcs):
+                if not isinstance(actual_val, list):
+                    return False
+                if len(expected_val) != len(actual_val):
+                    return False
+                for exp_tc, act_tc in zip(expected_val, actual_val):
                     if not OperationalMultiProviderSlice._compare_tool_call(
                             exp_tc, act_tc):
                         return False
@@ -278,54 +299,291 @@ class OperationalMultiProviderSlice:
     def _compare_tool_call(expected_tc: Any, actual_tc: dict) -> bool:
         """Compare a single expected tool call against an actual tool call.
 
-        Compares both the function name and the required arguments.
         A response containing tool_calls alone is not proof of successful
         tool execution; this only verifies the requested call was emitted
         with the required arguments.
+
+        Explicit policy:
+        - Name-only matching is permitted ONLY for a plain non-empty string
+          expectation. The actual tool-call structure and tool name are
+          validated; argument comparison is intentionally not performed.
+        - A dictionary expectation requires an explicit, valid "name" AND an
+          explicit "arguments" key. Any other key is rejected. There is no
+          implicit name-only dictionary syntax.
+        - Expected arguments must be either a dictionary (subset match:
+          every expected argument present in the parsed actual arguments
+          with a type-identical value; extra actual keys allowed) or a list
+          of non-empty argument-name strings (every listed name must be
+          present in the parsed actual arguments). Any other type is
+          rejected.
+        - Argument values are compared with a recursive, type-aware JSON
+          comparator (``_json_values_equal``): booleans match only
+          booleans (``true`` never matches ``1``, ``false`` never matches
+          ``0``), numbers match only finite numbers (``1`` and ``1.0`` are
+          equal but never booleans), strings by exact value, null matches
+          only null, objects use the expected-subset policy recursively,
+          and arrays require equal length and matching order.
+        - Actual arguments must be present and parse into a valid JSON
+          object; malformed or absent actual arguments never match, even
+          when the expected arguments are empty. They are never converted
+          to {}.
+        - The entire actual argument payload must be valid JSON-compatible
+          data before comparison, including surplus keys not present in the
+          expected subset: object keys must be strings, floats must be
+          finite (NaN/Infinity/-Infinity rejected at parse time for JSON
+          strings and recursively for normalized dicts), and tuples/sets/
+          bytes/custom objects are rejected. A surplus key cannot bypass
+          this validation.
+        - The actual tool call must be a dict whose "function" is a dict
+          with a non-empty string "name". Malformed structures (function
+          missing, a string, a list, or null; name missing, empty, or
+          whitespace-only) return False and never raise.
+        - Names are compared exactly; no normalization of distinct names.
         """
         if isinstance(expected_tc, str):
-            # Compare by name only (no arguments specified).
-            act_name = (actual_tc.get("function") or {}).get("name", "")
-            return expected_tc == act_name
-        if isinstance(expected_tc, dict):
-            if "name" not in expected_tc:
+            # Name-only matching: plain non-empty string expectation.
+            if not expected_tc.strip():
+                # Empty or whitespace-only expected name: reject.
                 return False
-            act_name = (actual_tc.get("function") or {}).get("name", "")
-            if expected_tc["name"] != act_name:
-                return False
-            # Compare arguments if specified.
-            if "arguments" in expected_tc:
-                expected_args = expected_tc["arguments"]
-                actual_args = (actual_tc.get("function") or {}).get("arguments")
-                if isinstance(expected_args, dict):
-                    # Compare each expected argument value.
-                    if not isinstance(actual_args, dict):
-                        return False
-                    for k, v in expected_args.items():
-                        if k not in actual_args:
-                            return False
-                        if actual_args[k] != v:
-                            return False
-                elif isinstance(expected_args, list):
-                    # List of argument names that must be present.
-                    if not isinstance(actual_args, dict):
-                        return False
-                    for k in expected_args:
-                        if k not in actual_args:
-                            return False
-                else:
-                    # Unknown argument format: reject.
-                    return False
-        else:
+            return OperationalMultiProviderSlice._actual_tool_name(
+                actual_tc) == expected_tc
+        if not isinstance(expected_tc, dict):
             # Unknown tool-call expectation format: reject.
             return False
+        # Dictionary expectation: explicit name and arguments required;
+        # no unsupported keys.
+        if set(expected_tc.keys()) != {"name", "arguments"}:
+            return False
+        expected_name = expected_tc["name"]
+        if not isinstance(expected_name, str) or not expected_name.strip():
+            # Invalid or empty expected name: reject.
+            return False
+        act_name = OperationalMultiProviderSlice._actual_tool_name(actual_tc)
+        if act_name != expected_name:
+            return False
+        expected_args = expected_tc["arguments"]
+        # _actual_tool_name already validated that actual_tc["function"]
+        # exists and is a dict with a valid name.
+        actual_args = OperationalMultiProviderSlice._parse_tool_args(
+            actual_tc["function"].get("arguments"))
+        if actual_args is None:
+            # Missing or malformed actual arguments: not a pass, even when
+            # the expected arguments are empty.
+            return False
+        # The entire actual argument payload must be valid JSON-compatible
+        # data before subset comparison, including surplus keys not present
+        # in the expected subset. A surplus key cannot bypass JSON
+        # validation.
+        if not OperationalMultiProviderSlice._is_json_compatible(actual_args):
+            return False
+        if isinstance(expected_args, dict):
+            for k, v in expected_args.items():
+                if k not in actual_args:
+                    return False
+                if not OperationalMultiProviderSlice._json_values_equal(
+                        v, actual_args[k]):
+                    return False
+        elif isinstance(expected_args, list):
+            # List of argument names that must be present; every entry must
+            # be a non-empty argument-name string.
+            for k in expected_args:
+                if not isinstance(k, str) or not k.strip():
+                    return False
+                if k not in actual_args:
+                    return False
+        else:
+            # Unsupported argument type (None, string, number, boolean...):
+            # reject.
+            return False
         return True
+
+    @staticmethod
+    def _actual_tool_name(actual_tc: Any) -> str | None:
+        """Return the actual tool-call function name if structurally valid.
+
+        A valid actual tool call is a dict whose "function" field exists,
+        is a dict, and has a "name" that is a non-empty, non-whitespace
+        string. Any malformed structure returns None (never raises).
+        """
+        if not isinstance(actual_tc, dict):
+            return None
+        function = actual_tc.get("function")
+        if not isinstance(function, dict):
+            return None
+        name = function.get("name")
+        if not isinstance(name, str) or not name.strip():
+            return None
+        return name
+
+    @staticmethod
+    def _parse_tool_args(actual_args_raw: Any) -> dict | None:
+        """Parse tool-call arguments defensively.
+
+        Returns a dict if the arguments are a valid JSON string or an
+        already-normalized dict. Returns None if the arguments are missing
+        or malformed JSON. Malformed or absent arguments are never silently
+        treated as an empty object.
+
+        JSON strings are parsed with a ``parse_constant`` that rejects the
+        non-standard numeric constants ``NaN``, ``Infinity``, and
+        ``-Infinity``; they are not valid JSON and must never yield a
+        parsed value.
+        """
+        if isinstance(actual_args_raw, dict):
+            return actual_args_raw
+        if isinstance(actual_args_raw, str):
+            try:
+                parsed = json.loads(
+                    actual_args_raw,
+                    parse_constant=OperationalMultiProviderSlice._reject_constant)
+            except (json.JSONDecodeError, ValueError):
+                return None
+            if isinstance(parsed, dict):
+                return parsed
+            return None
+        # None or unknown type: missing arguments.
+        return None
+
+    @staticmethod
+    def _reject_constant(constant: str) -> Any:
+        """``json.loads`` parse_constant: reject non-standard constants.
+
+        Python's json module accepts ``NaN``, ``Infinity``, and
+        ``-Infinity`` by default. They are not valid JSON; raise so
+        ``json.loads`` propagates the error and the arguments fail.
+        """
+        raise ValueError(
+            f"Non-standard JSON constant not allowed: {constant!r}")
+
+    @staticmethod
+    def _is_json_compatible(value: Any) -> bool:
+        """Recursively validate that a value is valid JSON-compatible data.
+
+        JSON objects require string keys; floating-point values must be
+        finite (NaN, Infinity, and -Infinity are rejected); booleans,
+        integers, strings, and null are accepted; arrays require
+        JSON-compatible elements. Tuples, sets, bytes, and custom objects
+        are rejected.
+
+        This check must cover the ENTIRE actual argument payload, including
+        keys that are not present in the expected subset; a surplus key
+        cannot bypass JSON validation merely because subset comparison does
+        not inspect it.
+        """
+        if value is None or isinstance(value, (bool, str)):
+            return True
+        if isinstance(value, int):
+            # Python ints are always finite; bool is excluded above.
+            return True
+        if isinstance(value, float):
+            return math.isfinite(value)
+        if isinstance(value, dict):
+            return all(
+                isinstance(key, str)
+                and OperationalMultiProviderSlice._is_json_compatible(val)
+                for key, val in value.items())
+        if isinstance(value, list):
+            return all(
+                OperationalMultiProviderSlice._is_json_compatible(item)
+                for item in value)
+        # tuple, set, bytes, custom object, etc.: not JSON-compatible.
+        return False
+
+    @staticmethod
+    def _json_values_equal(expected: Any, actual: Any) -> bool:
+        """Recursively compare two JSON values with strict type-awareness.
+
+        Python's ``==`` is unsafe for JSON validation because ``bool`` is a
+        subclass of ``int``: ``True == 1`` and ``False == 0``. This
+        comparator enforces that JSON booleans, numbers, strings, and nulls
+        never match across types:
+
+        - A boolean matches only a boolean of the same value. ``true``
+          never matches ``1`` and ``false`` never matches ``0``.
+        - A JSON number matches only a JSON number (never a boolean) and
+          compares numerically (``1`` and ``1.0`` are equivalent JSON
+          numbers). Non-finite values (NaN, Infinity) never match.
+        - A string matches only a string of the exact same value.
+        - JSON null matches only JSON null.
+        - An object matches only an object; every expected key must be
+          present (expected-subset policy, extra actual keys allowed) and
+          each expected value must match recursively.
+        - An array matches only an array of equal length and matching
+          order, compared element-by-element recursively.
+        - Any other or unsupported value never produces a match.
+
+        Used only for tool-call argument values, both at the top level and
+        nested inside objects and arrays.
+        """
+        # Boolean must be tested before int/float: bool is a subclass of
+        # int, so the boolean check must run first or ``True`` would
+        # compare numerically against ``1``.
+        if isinstance(expected, bool) or isinstance(actual, bool):
+            return (isinstance(expected, bool)
+                    and isinstance(actual, bool)
+                    and expected == actual)
+        if (isinstance(expected, (int, float))
+                or isinstance(actual, (int, float))):
+            if not (isinstance(expected, (int, float))
+                    and isinstance(actual, (int, float))):
+                return False
+            # Check float finiteness only for floats: Python ints are always
+            # finite, and converting an arbitrary-size int to float can
+            # raise OverflowError.
+            if isinstance(expected, float) and not math.isfinite(expected):
+                return False
+            if isinstance(actual, float) and not math.isfinite(actual):
+                return False
+            return expected == actual
+        if isinstance(expected, str) or isinstance(actual, str):
+            return (isinstance(expected, str)
+                    and isinstance(actual, str)
+                    and expected == actual)
+        if expected is None or actual is None:
+            return expected is None and actual is None
+        if isinstance(expected, dict) or isinstance(actual, dict):
+            if not (isinstance(expected, dict) and isinstance(actual, dict)):
+                return False
+            for key, value in expected.items():
+                if key not in actual:
+                    return False
+                if not OperationalMultiProviderSlice._json_values_equal(
+                        value, actual[key]):
+                    return False
+            return True
+        if isinstance(expected, list) or isinstance(actual, list):
+            if not (isinstance(expected, list) and isinstance(actual, list)):
+                return False
+            if len(expected) != len(actual):
+                return False
+            for exp_item, act_item in zip(expected, actual):
+                if not OperationalMultiProviderSlice._json_values_equal(
+                        exp_item, act_item):
+                    return False
+            return True
+        # Unsupported or non-JSON value: never match.
+        return False
 
     def execute_task(self, task_contract: TaskContract) -> dict[str, Any]:
         """Run one task through the full operational path.
 
         The response preserves the actual model content and distinguishes
         between successful execution and successful acceptance.
+
+        Metadata provenance per response path:
+        - Route metadata (selected_model, provider, quota_identity,
+          execution_mode, reservation_id) is present on every response after
+          a route was selected by the Scheduler (success, acceptance
+          rejection, execution failure, unknown outcome, unexpected state).
+          It is absent only when the Scheduler produced no route
+          (IntegrationError: no qualified candidate).
+        - Invocation metadata (invocation_result.outcome, resolved_model,
+          token_usage, content, finish_reason, tool_calls) is present only
+          when an invocation result exists. ``resolved_model`` is the model
+          ID dispatched to the adapter (the selected route), not evidence of
+          which model the Provider internally served.
+        - Absent metadata is None; it is never fabricated from reservation
+          state.
         """
         task_id = task_contract.task_id
         run_id = self.run_id
@@ -430,6 +688,14 @@ class OperationalMultiProviderSlice:
                 "actual_execution": False,
                 "execution_outcome": "failed",
                 "acceptance_outcome": "not-evaluated",
+                # Route metadata is known from the Scheduler decision; the
+                # execution did not produce invocation evidence, so token
+                # usage and invocation provenance remain absent.
+                "selected_model": context.selected_model,
+                "provider": context.selected_provider,
+                "quota_identity": context.quota_identity,
+                "execution_mode": context.execution_mode,
+                "reservation_id": context.reservation_id,
             }
         if state == LifecycleState.UNKNOWN_OUTCOME:
             # The Provider side effect may or may not have completed. To
@@ -444,6 +710,14 @@ class OperationalMultiProviderSlice:
                 "actual_execution": False,
                 "execution_outcome": "unknown",
                 "acceptance_outcome": "not-evaluated",
+                # Route metadata is known from the Scheduler decision; the
+                # Provider side effect is unconfirmed, so invocation
+                # evidence remains absent.
+                "selected_model": context.selected_model,
+                "provider": context.selected_provider,
+                "quota_identity": context.quota_identity,
+                "execution_mode": context.execution_mode,
+                "reservation_id": context.reservation_id,
             }
             self._result_cache[idempotency_key] = response
             return response
@@ -462,6 +736,14 @@ class OperationalMultiProviderSlice:
                 "content": content,
                 "finish_reason": finish_reason,
                 "tool_calls": tool_calls,
+                # Route metadata is known from the Scheduler decision and
+                # the invocation completed; it is preserved so the parent
+                # result can attribute the rejected execution.
+                "selected_model": context.selected_model,
+                "provider": context.selected_provider,
+                "quota_identity": context.quota_identity,
+                "execution_mode": context.execution_mode,
+                "reservation_id": context.reservation_id,
                 "invocation_result": {
                     "outcome": self.protected_adapter.last_result.outcome.value
                     if self.protected_adapter.last_result else None,
@@ -493,6 +775,11 @@ class OperationalMultiProviderSlice:
             "actual_execution": False,
             "execution_outcome": "unknown",
             "acceptance_outcome": "not-evaluated",
+            "selected_model": context.selected_model,
+            "provider": context.selected_provider,
+            "quota_identity": context.quota_identity,
+            "execution_mode": context.execution_mode,
+            "reservation_id": context.reservation_id,
         }
 
     # -- parent request (root/child delegation) ----------------------------
@@ -519,6 +806,9 @@ class OperationalMultiProviderSlice:
                 continue
             task_response = self.execute_task(task)
             # Preserve the actual task output, associated with its task ID.
+            # Includes execution metadata: token usage, invocation provenance,
+            # execution outcome, acceptance outcome, content, tool calls.
+            invocation_result = task_response.get("invocation_result") or {}
             task_outputs[task.task_id] = {
                 "status": task_response.get("status"),
                 "content": task_response.get("content"),
@@ -527,6 +817,14 @@ class OperationalMultiProviderSlice:
                 "actual_execution": task_response.get("actual_execution"),
                 "execution_outcome": task_response.get("execution_outcome"),
                 "acceptance_outcome": task_response.get("acceptance_outcome"),
+                "token_usage": invocation_result.get("token_usage"),
+                "invocation_outcome": invocation_result.get("outcome"),
+                "resolved_model": invocation_result.get("resolved_model"),
+                "provider": task_response.get("provider"),
+                "selected_model": task_response.get("selected_model"),
+                "quota_identity": task_response.get("quota_identity"),
+                "execution_mode": task_response.get("execution_mode"),
+                "reservation_id": task_response.get("reservation_id"),
             }
             if task_response.get("actual_execution"):
                 any_executed = True
