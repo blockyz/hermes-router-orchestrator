@@ -228,7 +228,15 @@ class TestDurableReservationIdempotency(unittest.TestCase):
         with self.assertRaises(ValueError) as ctx:
             scheduler.release_reservation(result["reservation_id"])
         self.assertIn("Cannot release reservation in state", str(ctx.exception))
-        self.assertEqual(scheduler.mark_unknown_outcome(result["reservation_id"])["status"], "UNKNOWN_OUTCOME")
+        # A settled claim cannot be resurrected. A separate pending legacy
+        # reservation still supports transition to ambiguous and reconciliation.
+        with self.assertRaises(ValueError):
+            scheduler.mark_unknown_outcome(result["reservation_id"])
+        pending = scheduler.create_reservation("pool", "run-1", "test-model")
+        held = scheduler.mark_unknown_outcome(pending["reservation_id"])
+        self.assertEqual(held["status"], "UNKNOWN_OUTCOME")
+        settled = scheduler.reconcile_unknown_outcome(pending["reservation_id"], "CONSUMED")
+        self.assertEqual(settled["status"], "CONSUMED")
     
     def test_get_by_idempotency_key(self):
         """Retrieve a reservation by its idempotency key."""

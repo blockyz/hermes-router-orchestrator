@@ -217,7 +217,10 @@ class SchedulerReservationAPI(ReservationAPI):
         return self.adapter.mark_unknown_outcome(reservation_id)
     
     def claim_dispatch(self, reservation_id: str) -> dict[str, Any]:
-        return self.adapter.scheduler.claim_dispatch(reservation_id)
+        claim = self.adapter.scheduler.claim_dispatch(reservation_id)
+        if not claim:
+            raise ValueError("Missing reservation")
+        return claim
     
     def clear_dispatch(self, reservation_id: str) -> None:
         self.adapter.scheduler.clear_dispatch(reservation_id)
@@ -255,7 +258,7 @@ class ExecutionIntegrationCoordinator:
         self._reservation_lock = threading.Lock()
     
     def execute_task(self, contract: OrchestratorTaskContract, 
-                     run_id: str) -> IntegrationContext:
+                     run_id: str, *, previous_reservation: str | None = None) -> IntegrationContext:
         """Execute a task through the full integration flow.
         
         Returns IntegrationContext with reservation and scheduling info.
@@ -263,6 +266,10 @@ class ExecutionIntegrationCoordinator:
         task_id = contract.task_id
         idempotency_key = _idempotency_key(run_id, task_id)
         
+        if previous_reservation:
+            # A separate claim, tied to the durable first reservation, never a new run.
+            idempotency_key = f"recovery/{previous_reservation}"
+
         # Step 1: Get schedule decision
         decision = self.scheduler_adapter.get_schedule_decision(contract, run_id, task_id)
         

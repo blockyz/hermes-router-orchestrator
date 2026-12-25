@@ -136,6 +136,7 @@ class Candidate:
     latency_p50_s: float | None = None
     token_efficiency: float | None = None
     rpm_limit: int | None = None
+    tool_calling: str | None = None
     available: bool = True
     reserved: bool = False
     disabled: bool = False
@@ -181,6 +182,8 @@ class Scheduler:
     def __init__(self, db_path: str = ROUTER_DB, shadow_mode: bool = False):
         self.db_path = db_path
         self.shadow_mode = shadow_mode
+        self.excluded: tuple[str, str] | None = None
+        self.pinned_route: tuple[str, str, str, str] | None = None
 
     @contextmanager
     def _transaction(self):
@@ -264,7 +267,7 @@ class Scheduler:
             task_id=task_id,
             run_id=run_id,
             task_class=contract.task_class,
-            execution_mode=contract.allowed_execution_adapters[0] if contract.allowed_execution_adapters else "AGENTIC",
+            execution_mode=selected.execution_mode if selected else "AGENTIC",
             candidates=[self._candidate_to_dict(c) for c in candidates],
             rejected=[{"model_id": c.model_id, "reasons": c.rejection_reasons}
                       for c in candidates if c not in eligible],
@@ -273,7 +276,11 @@ class Scheduler:
             quota_identity=selected.quota_identity if selected else None,
             capability_evidence=selected.evidence_state if selected else None,
             capability_group=selected.capability_group if selected else None,
-            selection_reason=self._selection_reason(selected, contract, ranked),
+            selection_reason=(f"Capability mismatch: required={contract.capability}, "
+                              f"available={[c.capability_group for c in candidates]}"
+                              if candidates and getattr(contract, "capability", None) and
+                              all(c.capability_group != contract.capability for c in candidates)
+                              else self._selection_reason(selected, contract, ranked)),
             quota_state="INTERNAL_CAPACITY_OK" if selected else "NO_ELIGIBLE_MODEL",
             budget_reservations={},
             usage_state="UNKNOWN",
@@ -293,25 +300,29 @@ class Scheduler:
     def _discover_candidates(self, contract: TaskContract) -> list:
         """Discover candidate models from the registry."""
         conn = sqlite3.connect(self.db_path)
-        rows = conn.execute(
-            "SELECT c.model_id, c.provider, c.credential_identity, "
-            "ce.capability_group, ce.task_class, ce.adapter, "
-            "ce.evidence_state, c.availability, c.live, c.retired, "
-            "ap.policy, ce.coding_score, ce.debugging_score, "
-            "ce.architecture_score, ce.review_score, ce.evidence_source "
-            "FROM catalog c "
-            "LEFT JOIN capability_evidence ce ON c.model_id = ce.model_id "
-            "LEFT JOIN access_policy ap ON c.model_id = ap.model_id "
-            "WHERE ce.task_class = ? OR ce.task_class IS NULL",
-            (contract.task_class,)).fetchall()
-        conn.close()
+        try:
+            columns = {r[1] for r in conn.execute("PRAGMA table_info(capability_evidence)")}
+            tool_column = "ce.tool_calling" if "tool_calling" in columns else "NULL"
+            rows = conn.execute(
+                "SELECT c.model_id, c.provider, c.credential_identity, "
+                "ce.capability_group, ce.task_class, ce.adapter, "
+                "ce.evidence_state, c.availability, c.live, c.retired, "
+                "ap.policy, ce.coding_score, ce.debugging_score, "
+                f"ce.architecture_score, ce.review_score, ce.evidence_source, {tool_column} "
+                "FROM catalog c "
+                "LEFT JOIN capability_evidence ce ON c.model_id = ce.model_id "
+                "LEFT JOIN access_policy ap ON c.model_id = ap.model_id "
+                "WHERE ce.task_class = ? OR ce.task_class IS NULL",
+                (contract.task_class,)).fetchall()
+        finally:
+            conn.close()
 
         candidates = []
         for row in rows:
             model_id, provider, credential_identity, cap_group, task_class, \
                 adapter, evidence_state, _availability, live, retired, policy, \
                 coding_score, debugging_score, arch_score, review_score, \
-                _evidence_source = row
+                _evidence_source, tool_calling = row
 
             # Compute quality score from evidence
             q_score, q_prov, q_comparable = _compute_quality_score(
@@ -319,6 +330,8 @@ class Scheduler:
 
             candidate = Candidate(
                 model_id=model_id,
+                tool_calling=tool_calling,
+                available=_availability == "AVAILABLE",
                 provider=provider,
                 quota_identity=credential_identity or provider,
                 capability_group=cap_group or "UNKNOWN",
@@ -377,6 +390,20 @@ class Scheduler:
             if c.evidence_state != "VERIFIED":
                 c.rejection_reasons.append("insufficient_evidence")
                 continue
+            if not c.available or c.capability_group != getattr(contract, "capability", None):
+                c.rejection_reasons.append("unavailable_or_incompatible")
+                continue
+            if (getattr(contract, "tools", None) or getattr(contract, "required_tools", None)) and (
+                    c.tool_calling != "VERIFIED" or c.execution_mode != "AGENTIC"):
+                c.rejection_reasons.append("unverified_tool_route")
+                continue
+            if self.excluded and (c.model_id == self.excluded[0] or c.quota_identity == self.excluded[1]):
+                c.rejection_reasons.append("previously_rejected_route_or_pool")
+                continue
+            if self.pinned_route and self.pinned_route != (
+                    c.model_id, c.provider, c.quota_identity, c.execution_mode):
+                c.rejection_reasons.append("different_continuation_route")
+                continue
             eligible.append(c)
         return eligible
 
@@ -410,6 +437,18 @@ class Scheduler:
             # Fall back to deterministic model_id ordering (NOT quality-based)
             return sorted(eligible, key=lambda c: c.model_id)
 
+    @staticmethod
+    def _active_count(conn, pool, now):
+        # TTL applies only before dispatch. A crash or slow response after
+        # claiming must not make capacity available without settlement.
+        columns = {row[1] for row in conn.execute("PRAGMA table_info(quota_reservations)")}
+        claimed = " OR dispatched_at IS NOT NULL" if "dispatched_at" in columns else ""
+        return conn.execute(
+            "SELECT COUNT(*) FROM quota_reservations WHERE quota_identity=? AND ("
+            f"(status='RESERVED' AND (expires_at IS NULL OR expires_at > ?{claimed})) "
+            "OR status='UNKNOWN_OUTCOME')", (pool, now.strftime("%Y-%m-%dT%H:%M:%SZ"))
+        ).fetchone()[0]
+
     def _check_quota(self, ranked: list, contract: TaskContract) -> list:
         """Check internal concurrency capacity for ranked candidates.
 
@@ -430,18 +469,7 @@ class Scheduler:
 
         with self._transaction() as conn:
             for candidate in ranked:
-                # Check if there's an active reservation for this quota identity.
-                # UNKNOWN_OUTCOME reservations continue consuming internal capacity
-                # until authoritative reconciliation (no expires_at filter).
-                # RESERVED reservations consume capacity until their expires_at.
-                active = conn.execute(
-                    "SELECT COUNT(*) FROM quota_reservations "
-                    "WHERE quota_identity=? AND ("
-                    "  (status='RESERVED' AND expires_at > ?)"
-                    "  OR status='UNKNOWN_OUTCOME'"
-                    ")",
-                    (candidate.quota_identity, datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"))
-                ).fetchone()[0]
+                active = self._active_count(conn, candidate.quota_identity, datetime.now(UTC))
 
                 # Internal concurrency ceiling: 10 concurrent requests per
                 # quota identity. This is an operator-defined safety ceiling,
@@ -501,16 +529,7 @@ class Scheduler:
                         "idempotent": True
                     }
 
-            # Check capacity. UNKNOWN_OUTCOME reservations continue consuming
-            # internal capacity until authoritative reconciliation (no expires_at
-            # filter). RESERVED reservations consume capacity until expires_at.
-            active = conn.execute(
-                "SELECT COUNT(*) FROM quota_reservations "
-                "WHERE quota_identity=? AND ("
-                "  (status='RESERVED' AND expires_at > ?)"
-                "  OR status='UNKNOWN_OUTCOME'"
-                ")",
-                (quota_identity, now.strftime("%Y-%m-%dT%H:%M:%SZ"))).fetchone()[0]
+            active = self._active_count(conn, quota_identity, now)
 
             # Internal concurrency ceiling: 10 concurrent requests per
             # quota identity. This is an operator-defined safety ceiling,
@@ -604,7 +623,10 @@ class Scheduler:
     def mark_unknown_outcome(self, reservation_id: str) -> dict:
         """Mark a reservation with ambiguous outcome (timeout, network failure)."""
         with self._transaction() as conn:
-            conn.execute("UPDATE quota_reservations SET status='UNKNOWN_OUTCOME' WHERE id=?", (reservation_id,))
+            updated = conn.execute("UPDATE quota_reservations SET status='UNKNOWN_OUTCOME' WHERE id=? "
+                                   "AND status IN ('RESERVED', 'UNKNOWN_OUTCOME')", (reservation_id,))
+            if updated.rowcount != 1:
+                raise ValueError("Cannot hold missing or settled reservation")
         return {"reservation_id": reservation_id, "status": "UNKNOWN_OUTCOME"}
 
     def reconcile_unknown_outcome(self, reservation_id: str, final_status: str) -> dict | None:
@@ -646,7 +668,7 @@ class Scheduler:
         """
         with self._transaction() as conn:
             row = conn.execute(
-                "SELECT status, dispatched_at FROM quota_reservations WHERE id=?",
+                "SELECT status, dispatched_at, expires_at FROM quota_reservations WHERE id=?",
                 (reservation_id,)
             ).fetchone()
 
@@ -669,6 +691,8 @@ class Scheduler:
             if status != "RESERVED":
                 raise ValueError(f"Cannot claim dispatch for reservation in state: {status}")
 
+            if dispatched_at is None and (not row[2] or row[2] <= datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")):
+                raise ValueError("Expired reservation")
             if dispatched_at is not None:
                 # Already claimed by a prior caller (durable idempotency).
                 # No changes made; the context manager's COMMIT is a no-op.

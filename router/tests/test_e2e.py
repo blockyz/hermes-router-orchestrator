@@ -7,10 +7,12 @@ import os
 import sqlite3
 import sys
 from datetime import UTC, datetime
+from pathlib import Path as _ProjectPath
 
 import pytest
 
-sys.path.insert(0, "X:/hermes-router-orchestrator/router")
+_PROJECT = _ProjectPath(__file__).resolve().parents[2].as_posix()
+sys.path.append(_PROJECT + "/router")
 
 import grants
 import registry
@@ -59,10 +61,10 @@ def isolated_db(tmp_path, monkeypatch):
     )""")
     conn.execute("INSERT INTO catalog VALUES ('model-A', 'provider-A', 'cred-A', 'alias-A', 'upstream-A', 'AVAILABLE', 1, 0, NULL)")
     conn.execute("INSERT INTO access_policy VALUES ('model-A', 'NORMAL', 'cred-A')")
-    conn.execute("INSERT INTO capability_evidence VALUES ('model-A', 'CODING', 'coding', 'AGENTIC', 'VERIFIED', '90/100', '85/100', '80/100', '75/100', 'test')")
+    conn.execute("INSERT INTO capability_evidence VALUES ('model-A', 'ROUTINE_CODING', 'coding', 'AGENTIC', 'VERIFIED', '90/100', '85/100', '80/100', '75/100', 'test')")
     conn.execute("INSERT INTO catalog VALUES ('model-B', 'provider-B', 'cred-B', 'alias-B', 'upstream-B', 'AVAILABLE', 1, 0, NULL)")
     conn.execute("INSERT INTO access_policy VALUES ('model-B', 'NORMAL', 'cred-B')")
-    conn.execute("INSERT INTO capability_evidence VALUES ('model-B', 'CODING', 'coding', 'AGENTIC', 'VERIFIED', '85/100', '80/100', '75/100', '70/100', 'test')")
+    conn.execute("INSERT INTO capability_evidence VALUES ('model-B', 'ROUTINE_CODING', 'coding', 'AGENTIC', 'VERIFIED', '85/100', '80/100', '75/100', '70/100', 'test')")
     conn.commit()
     conn.close()
     
@@ -103,7 +105,7 @@ def isolated_db_reserved(tmp_path, monkeypatch):
     )""")
     conn.execute("INSERT INTO catalog VALUES ('model-reserved', 'provider', 'cred', 'alias', 'upstream', 'AVAILABLE', 1, 0, NULL)")
     conn.execute("INSERT INTO access_policy VALUES ('model-reserved', 'RESERVED', 'cred')")
-    conn.execute("INSERT INTO capability_evidence VALUES ('model-reserved', 'CODING', 'coding', 'AGENTIC', 'VERIFIED', '85/100', '80/100', '75/100', '70/100', 'test')")
+    conn.execute("INSERT INTO capability_evidence VALUES ('model-reserved', 'ROUTINE_CODING', 'coding', 'AGENTIC', 'VERIFIED', '85/100', '80/100', '75/100', '70/100', 'test')")
     conn.commit()
     conn.close()
     
@@ -315,8 +317,8 @@ class TestE2EGrantEnforcement:
         import subprocess
         from datetime import timedelta
         
-        sys.path.insert(0, 'X:/hermes-router-orchestrator')
-        sys.path.insert(0, 'X:/hermes-router-orchestrator/router')
+        sys.path.insert(0, _PROJECT)
+        sys.path.append(_PROJECT + "/router")
         
         test_db = tmp_path / "test_router.db"
         conn = sqlite3.connect(str(test_db))
@@ -358,7 +360,7 @@ class TestE2EGrantEnforcement:
         conn.commit()
         conn.close()
         
-        hook_script = 'X:/hermes-router-orchestrator/router/hooks/pre_tool_call_enforce.py'
+        hook_script = _PROJECT + "/router/hooks/pre_tool_call_enforce.py"
         env = os.environ.copy()
         env['HERMES_ROUTER_DB'] = str(test_db)
         

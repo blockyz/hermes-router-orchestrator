@@ -106,7 +106,7 @@ class TaskContract:
 
 @dataclass
 class ResourceConstraints:
-    """Parent-level resource constraints (metadata/observability only)."""
+    """Parent-level resource constraints (cooperative limits between calls)."""
     max_duration_s: float | None = None
     max_total_tokens: int | None = None
     max_concurrent_children: int | None = None

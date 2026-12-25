@@ -6,9 +6,11 @@ No provider calls or live Hermes delegation.
 
 import sys
 import unittest
+from pathlib import Path as _ProjectPath
 from typing import Any
 
-sys.path.insert(0, "X:/hermes-router-orchestrator")
+_PROJECT = _ProjectPath(__file__).resolve().parents[2].as_posix()
+sys.path.insert(0, _PROJECT)
 
 from orchestrator.acceptance import AcceptanceEvaluationResult, evaluate_acceptance
 from orchestrator.accounting import (
@@ -927,7 +929,7 @@ class TestArtifactPathContainment(unittest.TestCase):
         """Equivalent absolute path should resolve to same canonical identity."""
         from orchestrator.dag import normalize_artifact_path
         rel = normalize_artifact_path("output/result.txt")
-        abs_path = normalize_artifact_path("X:/hermes-router-orchestrator/orchestrator/output/result.txt")
+        abs_path = normalize_artifact_path(_PROJECT + "/orchestrator/output/result.txt")
         self.assertIsNotNone(rel)
         self.assertIsNotNone(abs_path)
         self.assertEqual(rel, abs_path)
@@ -962,7 +964,7 @@ class TestArtifactPathContainment(unittest.TestCase):
     def test_sibling_prefix_rejected(self):
         """Sibling-prefix path like orchestrator2 should be rejected."""
         from orchestrator.dag import normalize_artifact_path
-        result = normalize_artifact_path("X:/hermes-router-orchestrator/orchestrator2/file.txt")
+        result = normalize_artifact_path(_PROJECT + "/orchestrator2/file.txt")
         self.assertIsNone(result)
 
     def test_different_drive_rejected(self):

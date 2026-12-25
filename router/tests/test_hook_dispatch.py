@@ -5,10 +5,12 @@ Tests actual Hook enforcement paths with fake dispatch adapter.
 import sqlite3
 import sys
 from datetime import UTC, datetime, timedelta
+from pathlib import Path as _ProjectPath
 
 import pytest
 
-sys.path.insert(0, "X:/hermes-router-orchestrator/router")
+_PROJECT = _ProjectPath(__file__).resolve().parents[2].as_posix()
+sys.path.append(_PROJECT + "/router")
 
 import grants
 import registry

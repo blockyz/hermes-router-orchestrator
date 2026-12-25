@@ -26,10 +26,12 @@ import os
 import sqlite3
 import subprocess
 import sys
+from pathlib import Path as _ProjectPath
 
 import pytest
 
-sys.path.insert(0, "X:/hermes-router-orchestrator")
+_PROJECT = _ProjectPath(__file__).resolve().parents[2].as_posix()
+sys.path.insert(0, _PROJECT)
 
 from orchestrator.cliproxy_adapter import CliProxyApiAdapter
 from orchestrator.contracts import (
@@ -42,7 +44,7 @@ from orchestrator.operational_slice import OperationalMultiProviderSlice
 from orchestrator.tests.mock_provider import MockProviderServer
 from wp2a_fixture import WP2A_GRANT_ID, WP2A_RUN_ID, create_isolated_test_db
 
-REPO_ROOT = "X:/hermes-router-orchestrator"
+REPO_ROOT = _PROJECT
 HOOK_PATH = os.path.join(REPO_ROOT, "router", "hooks", "pre_tool_call_enforce.py")
 
 

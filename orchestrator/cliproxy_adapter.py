@@ -230,8 +230,30 @@ class CliProxyApiAdapter(ExecutionAdapter):
         self.http_client = http_client or UrllibHttpClient()
         self.default_max_tokens = default_max_tokens
         self._last_results: dict[str, InvocationResult] = {}
+        self.conversation: Any = None
+        self.output_limit: int | None = None
         self._started: dict[str, bool] = {}
         self._lock = threading.Lock()
+        self._owner_run_id: str | None = None
+
+    def claim(self, run_id: str) -> None:
+        """Assert exclusive ownership for a single RequestRuntime.
+
+        A ``CliProxyApiAdapter`` carries mutable request-scoped state
+        (``conversation``, ``output_limit``, selected route) that must not leak
+        across requests. A fresh adapter must be constructed per approval.
+        Re-claiming the same run identity is idempotent; a different run
+        identity on a shared adapter is a clear ownership violation.
+        """
+        with self._lock:
+            if self._owner_run_id is None:
+                self._owner_run_id = run_id
+            elif self._owner_run_id != run_id:
+                raise PermissionError(
+                    "Adapter ownership violation: adapter already bound to "
+                    f"run_id={self._owner_run_id!r}, cannot be reused by "
+                    f"run_id={run_id!r}. Construct one CliProxyApiAdapter per approval."
+                )
 
     # -- credential handling (never logged) --------------------------------
     def _resolve_api_key(self) -> str | None:
@@ -250,6 +272,8 @@ class CliProxyApiAdapter(ExecutionAdapter):
         return headers
 
     def _resolve_model(self, task: Any) -> str:
+        if self.conversation is not None and self.model_id:
+            return self.model_id
         # Allow a task to override the model (duck typing) for operational use.
         model = getattr(task, "selected_model", None) or getattr(task, "model_id", None)
         if model:
@@ -284,9 +308,13 @@ class CliProxyApiAdapter(ExecutionAdapter):
                 reason="Task has no objective; nothing to send",
                 evidence={"task_id": getattr(task, "task_id", None)},
             )
+        if self.conversation is not None:
+            messages.extend(self.conversation.history)
         return messages
 
     def _build_tools(self, task: Any) -> list[dict[str, Any]]:
+        if self.conversation is not None:
+            return self.conversation.schemas
         tools = getattr(task, "tools", None)
         if not tools:
             return []
@@ -308,11 +336,13 @@ class CliProxyApiAdapter(ExecutionAdapter):
         if isinstance(constraints, dict):
             max_tokens = int(constraints.get("max_output_tokens", self.default_max_tokens))
 
+        if self.conversation is not None and self.conversation.remaining is not None:
+            max_tokens = min(max_tokens, self.conversation.remaining)
         request: dict[str, Any] = {
             "model": model_id,
             "messages": self._build_messages(task),
             "stream": self.stream,
-            "max_tokens": max_tokens,
+            "max_tokens": min(max_tokens, self.output_limit) if self.output_limit else max_tokens,
         }
         tools = self._build_tools(task)
         if tools:
@@ -322,12 +352,13 @@ class CliProxyApiAdapter(ExecutionAdapter):
     # -- usage extraction --------------------------------------------------
     @staticmethod
     def _extract_usage(usage: dict[str, Any] | None) -> UsageEvidence:
-        if not usage:
+        if not isinstance(usage, dict) or not usage:
             return UsageEvidence(accounting=UsageAccounting.UNKNOWN.value, source="none")
         prompt = usage.get("prompt_tokens")
         completion = usage.get("completion_tokens")
         total = usage.get("total_tokens")
-        if any(v is None for v in (prompt, completion, total)):
+        if (prompt is None or completion is None or any(type(v) is not int or v < 0 for v in (prompt, completion, total))
+                or total != prompt + completion):
             # Incomplete usage block: treat as unknown, do not guess.
             return UsageEvidence(accounting=UsageAccounting.UNKNOWN.value,
                                  source="provider-usage-incomplete")
@@ -379,6 +410,8 @@ class CliProxyApiAdapter(ExecutionAdapter):
                         tool_calls = []
                     for tc in tc_delta:
                         idx = tc.get("index", len(tool_calls))
+                        if type(idx) is not int or not 0 <= idx <= len(tool_calls):
+                            raise MalformedResponseError("Invalid tool index")
                         # Extend the tool_calls list as needed
                         while len(tool_calls) <= idx:
                             tool_calls.append({})
@@ -548,7 +581,7 @@ class CliProxyApiAdapter(ExecutionAdapter):
                 finish_reason = choice.get("finish_reason")
                 tool_calls = message.get("tool_calls") or None
                 usage = self._extract_usage(data.get("usage"))
-        except (json.JSONDecodeError, KeyError, TypeError, IndexError,
+        except (ValueError, KeyError, TypeError, IndexError, AttributeError,
                 MalformedResponseError) as e:
             return self._result(task, model_id, InvocationOutcome.FAILED,
                                 failure_category=FailureCategory.PROVIDER,

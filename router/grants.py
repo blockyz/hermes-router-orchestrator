@@ -57,7 +57,7 @@ def issue_grant(model_id: str, provider: str, quota_identity: str, run_id: str,
 
 def consume_grant(grant_id: str, run_id: str, model_id: str,
                   execution_mode: str = "ONE_SHOT", task_class: str | None = None,
-                  db_path: str | None = None) -> dict:
+                  db_path: str | None = None, *, route: tuple[str, str] | None = None) -> dict:
     """Consume one tool invocation from a grant.
 
     Atomic: uses BEGIN IMMEDIATE to lock the database, then checks status,
@@ -100,7 +100,9 @@ def consume_grant(grant_id: str, run_id: str, model_id: str,
         tool_invocations_used = grant[15] if len(grant) > 15 else calls_used
 
         # Check expiration
-        if now > expires_at:
+        if route is not None and route != (_provider, _quota_identity):
+            raise PermissionError("Grant route changed")
+        if not expires_at or now >= expires_at:
             conn.execute("UPDATE grants SET status='expired' WHERE grant_id=?", (grant_id,))
             conn.execute("COMMIT")
             transaction_active = False
@@ -125,7 +127,10 @@ def consume_grant(grant_id: str, run_id: str, model_id: str,
                 raise PermissionError(f"Task class '{task_class}' not allowed by grant (allowed: {allowed_task_classes})")
 
         # Check tool invocation count
-        if tool_invocations_used >= max_tool_invocations:
+        if any(type(n) is not int or n < 0 for n in (
+                max_calls, calls_used, max_tool_invocations, tool_invocations_used)):
+            raise PermissionError("Unknown grant capacity")
+        if calls_used >= max_calls or tool_invocations_used >= max_tool_invocations:
             conn.execute("UPDATE grants SET status='exhausted' WHERE grant_id=?", (grant_id,))
             conn.execute("COMMIT")
             transaction_active = False  # Commit completed the transaction; do not rollback in finally
@@ -138,7 +143,7 @@ def consume_grant(grant_id: str, run_id: str, model_id: str,
 
         return {"grant_id": grant_id, "tool_invocations_used": tool_invocations_used + 1,
                 "max_tool_invocations": max_tool_invocations, "execution_mode": execution_mode,
-                "selected_model": model_id_db}
+                "selected_model": model_id_db, "max_output_tokens": _max_output_tokens}
 
     except Exception as e:
         primary_exception = e
@@ -180,7 +185,7 @@ def get_grant(grant_id: str, db_path: str | None = None) -> dict | None:
         row = conn.execute(
             "SELECT grant_id, model_id, provider, quota_identity, run_id, status, "
             "execution_modes, allowed_task_classes, expires_at, max_calls, calls_used, "
-            "max_tool_invocations, tool_invocations_used "
+            "max_tool_invocations, tool_invocations_used, max_output_tokens "
             "FROM grants WHERE grant_id=?",
             (grant_id,)).fetchone()
     finally:
@@ -203,6 +208,7 @@ def get_grant(grant_id: str, db_path: str | None = None) -> dict | None:
         "calls_used": row[10],
         "max_tool_invocations": row[11],
         "tool_invocations_used": row[12],
+        "max_output_tokens": row[13],
     }
 
 

@@ -3,6 +3,7 @@
 Coordinates Task execution with reservation and acceptance.
 """
 
+import sqlite3
 import threading
 import uuid
 from dataclasses import dataclass, field
@@ -713,9 +714,16 @@ class ExecutionLifecycleCoordinator:
         reservation_id = self._reservation_ids.get(task.task_id)
         
         if result.outcome == InvocationOutcome.COMPLETED_SUCCESSFULLY:
-            self._check_and_set_state(task.task_id, LifecycleState.EXECUTION_STARTED, LifecycleState.EXECUTION_SUCCEEDED)
             if reservation_id:
-                self.reservation_api.consume_reservation(reservation_id)
+                try:
+                    self.reservation_api.consume_reservation(reservation_id)
+                except (sqlite3.Error, ValueError):
+                    self._check_and_set_state(task.task_id, LifecycleState.EXECUTION_STARTED,
+                                              LifecycleState.UNKNOWN_OUTCOME)
+                    self._clear_invocation_id(task.task_id)
+                    self.reservation_api.mark_unknown_outcome(reservation_id)
+                    return
+            self._check_and_set_state(task.task_id, LifecycleState.EXECUTION_STARTED, LifecycleState.EXECUTION_SUCCEEDED)
             # Record trace for successful completion
             self._record_trace(
                 task.task_id,

@@ -1,5 +1,7 @@
 # Hermes Router & Orchestrator — Canonical Project Reference
 
+[Request runtime and host integration (local branch)](request-runtime.md)
+
 **Documentation baseline:** 2026-12-22  
 **Reference set:** Replacement candidate v2  
 **Project status:** Phase 3 — `IN PROGRESS — NOT ACCEPTED`  

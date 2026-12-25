@@ -11,11 +11,13 @@ not maximizing example count.
 """
 import json
 import sys
+from pathlib import Path as _ProjectPath
 
 from hypothesis import HealthCheck, given, settings
 from hypothesis import strategies as st
 
-sys.path.insert(0, "X:/hermes-router-orchestrator")
+_PROJECT = _ProjectPath(__file__).resolve().parents[2].as_posix()
+sys.path.insert(0, _PROJECT)
 
 from orchestrator.contracts import (
     AcceptanceCriterion,

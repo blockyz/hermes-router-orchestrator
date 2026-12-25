@@ -9,10 +9,12 @@ cannot catch these; adversarial tests can.
 No live provider is touched. No LLM judge is introduced.
 """
 import sys
+from pathlib import Path as _ProjectPath
 
 import pytest
 
-sys.path.insert(0, "X:/hermes-router-orchestrator")
+_PROJECT = _ProjectPath(__file__).resolve().parents[2].as_posix()
+sys.path.insert(0, _PROJECT)
 
 from orchestrator.contracts import (
     AcceptanceCriterion,

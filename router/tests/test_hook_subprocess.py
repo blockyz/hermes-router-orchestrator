@@ -10,12 +10,14 @@ import sqlite3
 import subprocess
 import sys
 from datetime import UTC, datetime, timedelta
+from pathlib import Path as _ProjectPath
 
-sys.path.insert(0, 'X:/hermes-router-orchestrator')
-sys.path.insert(0, 'X:/hermes-router-orchestrator/router')
+_PROJECT = _ProjectPath(__file__).resolve().parents[2].as_posix()
+sys.path.insert(0, _PROJECT)
+sys.path.append(_PROJECT + "/router")
 
 
-HOOK_SCRIPT = 'X:/hermes-router-orchestrator/router/hooks/pre_tool_call_enforce.py'
+HOOK_SCRIPT = _PROJECT + "/router/hooks/pre_tool_call_enforce.py"
 
 
 def setup_isolated_db(tmp_path):

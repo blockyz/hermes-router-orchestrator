@@ -8,8 +8,10 @@ import os
 import sys
 import tempfile
 import unittest
+from pathlib import Path as _ProjectPath
 
-sys.path.insert(0, "X:/hermes-router-orchestrator")
+_PROJECT = _ProjectPath(__file__).resolve().parents[2].as_posix()
+sys.path.insert(0, _PROJECT)
 
 
 class FakeExecutionAdapter:

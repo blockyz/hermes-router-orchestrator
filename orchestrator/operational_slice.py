@@ -25,7 +25,11 @@ import importlib.util as _importlib_util
 import json
 import math
 import os
+import sqlite3
 import sys
+import time
+from dataclasses import asdict
+from pathlib import Path
 from typing import Any
 
 _REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -52,6 +56,11 @@ _grants_mod = _load_router_module("operational_router_grants", "grants.py")
 consume_grant = _grants_mod.consume_grant
 get_grant = _grants_mod.get_grant
 
+from router.recovery import recovery_scheduler
+from router.scheduler import IdempotencyConflictError
+
+from .agentic import Conversation, Tool
+from .artifacts import materialize, relative
 from .contracts import (
     CriterionResult,
     ParentRequest,
@@ -59,6 +68,7 @@ from .contracts import (
     VerificationOutcome,
     VerificationType,
 )
+from .dag import normalize_artifact_path, topological_order, validate_dag
 from .integration import (
     ExecutionIntegrationCoordinator,
     IntegrationError,
@@ -68,10 +78,11 @@ from .integration import (
 from .lifecycle import (
     ExecutionAdapter,
     ExecutionLifecycleCoordinator,
+    LifecycleError,
     LifecycleState,
 )
-from .results import ParentResult, aggregate_parent_result
-from .states import ParentState, TaskState
+from .results import ParentResult, TaskResult, aggregate_parent_result
+from .states import ParentState, TaskState, TerminationReason
 from .trace import ExecutionTraceStore
 
 # Reuse the protected dispatch boundary (Grant enforcement) from the WP2-A
@@ -94,14 +105,15 @@ class OperationalMultiProviderSlice:
     def __init__(self, db_path: str, run_id: str,
                  grant_id: str, task_class: str = "coding",
                  execution_adapter: ExecutionAdapter | None = None,
-                 trace_store: ExecutionTraceStore | None = None):
+                 trace_store: ExecutionTraceStore | None = None,
+                 route_grants: dict[str, str] | None = None):
         self.db_path = db_path
         self.run_id = run_id
         self.grant_id = grant_id
         self.task_class = task_class
         self.underlying_adapter = execution_adapter
         self.protected_adapter = ProtectedDispatchBoundaryAdapter(
-            execution_adapter, db_path, grant_id, run_id, task_class
+            execution_adapter, db_path, grant_id, run_id, task_class, route_grants
         )
         self.scheduler = Scheduler(db_path=db_path)
         sched_adapter = SchedulerAdapter(self.scheduler)
@@ -115,18 +127,45 @@ class OperationalMultiProviderSlice:
             self.protected_adapter, sched_adapter, self.lifecycle
         )
         self._result_cache: dict[str, Any] = {}
+        self._final_results: dict[str, TaskResult] = {}
+        self.tools: dict[str, Tool] = {}
+        self.artifact_root: Path | None = None
+        self.inputs: list[dict] = []
+        self.deadline: float | None = None
+        self.token_limit: int | None = None
+        self.known_tokens = 0
+        self.unknown_usage = False
         self._cancelled = False
         self._cancel_reason: str | None = None
+        self._termination_reason: TerminationReason | None = None
 
     # -- cancellation ------------------------------------------------------
     def cancel(self, reason: str = "user-cancelled") -> None:
         """Request cancellation. Stops further task processing and marks the
         parent request CANCELLED. Already-running adapters are not forcibly
-        killed (no live provider is touched)."""
+        killed (no live provider is touched).
+
+        The first cancellation wins and sets ``termination_reason`` so a
+        deadline exhaustion (TIMEOUT) is never silently represented as a user
+        cancellation (USER_CANCELLED). Token-limit / unknown-usage
+        cancellations are classified as EXECUTION_FAILURE so they do not turn
+        a successful Parent into CANCELLED."""
+        if self._cancelled:
+            return
         self._cancelled = True
         self._cancel_reason = reason
+        if "deadline" in reason:
+            self._termination_reason = TerminationReason.TIMEOUT
+        elif "token limit" in reason or "usage unknown" in reason:
+            self._termination_reason = TerminationReason.EXECUTION_FAILURE
+        else:
+            self._termination_reason = TerminationReason.USER_CANCELLED
 
     def is_cancelled(self) -> bool:
+        if self.deadline is not None and time.monotonic() >= self.deadline:
+            self.cancel("deadline exceeded")
+        if self.token_limit is not None and (self.unknown_usage or self.known_tokens >= self.token_limit):
+            self.cancel("token limit reached or usage unknown")
         return self._cancelled
 
     # -- single task -------------------------------------------------------
@@ -593,9 +632,90 @@ class OperationalMultiProviderSlice:
         if idempotency_key in self._result_cache:
             return self._result_cache[idempotency_key]
 
+        if not any(c.mandatory for c in task_contract.acceptance_criteria):
+            return {"status": "failed", "attempts": [], "actual_execution": False,
+                    "error_message": "Mandatory acceptance evidence required"}
         try:
-            context = self.coordinator.execute_task(task_contract, run_id)
-        except IntegrationError as e:
+            conversation = Conversation(task_contract, self.tools, self.inputs)
+            if self.underlying_adapter is not None and hasattr(self.underlying_adapter, "conversation"):
+                self.underlying_adapter.conversation = conversation
+            elif self.inputs or task_contract.tools:
+                raise ValueError("Adapter cannot carry context")
+        except (ValueError, KeyError, TypeError):
+            return {"status": "failed", "attempts": [], "actual_execution": False,
+                    "error_message": "Unsupported tool, budget or context"}
+        coordinator = self.coordinator
+        prior = None
+        previous = None
+        attempts: list[dict[str, Any]] = []
+        while True:
+            if self.token_limit is not None:
+                conversation.remaining = self.token_limit - self.known_tokens
+            response = self._execute_attempt(task_contract, coordinator, previous)
+            if not response.get("reservation_id"):
+                if prior is not None:
+                    prior["recovery_error"] = response["error_message"]
+                    response = prior
+                break
+            result = coordinator.lifecycle.get_task_result(task_id)
+            if result is not None:
+                self._final_results[task_id] = result
+            invocation = self.protected_adapter.last_result
+            attempt = {key: response.get(key) for key in (
+                "reservation_id", "selected_model", "provider", "quota_identity",
+                "execution_mode", "execution_outcome", "acceptance_outcome", "failure_category")}
+            attempt.update(task_id=task_id, run_id=run_id, number=len(attempts) + 1,
+                           http_status=invocation.evidence.get("http_status") if invocation else None,
+                           invocation_outcome=invocation.outcome.value if invocation else None,
+                           token_usage=invocation.token_usage if invocation else None)
+            attempts.append(attempt)
+            usage = attempt["token_usage"] or {}
+            if usage.get("accounting") == "ACTUAL" and type(usage.get("total_tokens")) is int:
+                self.known_tokens += usage["total_tokens"]
+            else:
+                self.unknown_usage = True
+            if response["status"] == "continuation":
+                events: list[dict] = []
+                attempt["tools"] = events
+                response.update(status="failed", error_message="Tool execution blocked or failed")
+                if len(attempts) >= conversation.limit or self.is_cancelled():
+                    response["error_message"] = "Iteration limit or cancellation"
+                    break
+                try:
+                    conversation.execute(invocation, self.protected_adapter, self.is_cancelled, events)
+                except Exception:  # noqa: BLE001 - A failed tool may have had effects; never replay it.
+                    break
+                scheduler = Scheduler(db_path=self.db_path)
+                scheduler.pinned_route = (attempt["selected_model"], attempt["provider"],
+                                          attempt["quota_identity"], attempt["execution_mode"])
+            else:
+                scheduler = recovery_scheduler(self.db_path, task_contract.fallback_policy, attempt)
+            if scheduler is None or self.is_cancelled():
+                break
+            # Terminal lifecycle records stay immutable. A fresh attempt shares the
+            # original task, run, trace store, protected boundary and reservation DB.
+            prior = response
+            previous = response["reservation_id"]
+            adapter = SchedulerAdapter(scheduler)
+            lifecycle = ExecutionLifecycleCoordinator(
+                self.protected_adapter, SchedulerReservationAPI(adapter), self.trace_store, run_id)
+            coordinator = ExecutionIntegrationCoordinator(self.protected_adapter, adapter, lifecycle)
+
+        if any(item["execution_outcome"] == "succeeded" for item in attempts):
+            response["actual_execution"] = True
+        response["attempts"] = attempts
+        if attempts:
+            self._result_cache[idempotency_key] = response
+        return response
+
+    def _execute_attempt(self, task_contract: TaskContract,
+                         coordinator: ExecutionIntegrationCoordinator,
+                         previous: str | None) -> dict[str, Any]:
+        task_id = task_contract.task_id
+        run_id = self.run_id
+        try:
+            context = coordinator.execute_task(task_contract, run_id, previous_reservation=previous)
+        except (IntegrationError, PermissionError, sqlite3.Error, IdempotencyConflictError, _scheduler_mod.IdempotencyConflictError) as e:
             return {
                 "status": "failed",
                 "error_message": str(e),
@@ -610,23 +730,34 @@ class OperationalMultiProviderSlice:
             context.quota_identity, context.execution_mode
         )
 
-        self.coordinator.start_execution(task_contract)
-        state = self.lifecycle.get_task_state(task_id)
+        try:
+            coordinator.start_execution(task_contract)
+        except (LifecycleError, sqlite3.Error) as exc:
+            return {"status": "failed", "actual_execution": False,
+                    "error_message": str(exc), "failure_category": "dispatch-claim"}
+        state = coordinator.lifecycle.get_task_state(task_id)
 
         invocation_result = None
         if state == LifecycleState.EXECUTION_STARTED:
             invocation_result = self.protected_adapter.last_result
             if invocation_result is not None:
-                self.coordinator.complete_execution(task_contract, invocation_result)
-            state = self.lifecycle.get_task_state(task_id)
+                coordinator.complete_execution(task_contract, invocation_result)
+            state = coordinator.lifecycle.get_task_state(task_id)
 
         acceptance = None
-        if state == LifecycleState.EXECUTION_SUCCEEDED:
+        if state == LifecycleState.EXECUTION_SUCCEEDED and invocation_result is not None:
+            if invocation_result.tool_calls or invocation_result.finish_reason == "tool_calls":
+                return {"status": "continuation", "actual_execution": True,
+                        "execution_outcome": "succeeded", "acceptance_outcome": "not-evaluated",
+                        "selected_model": context.selected_model, "provider": context.selected_provider,
+                        "execution_mode": context.execution_mode, "quota_identity": context.quota_identity,
+                        "reservation_id": context.reservation_id}
             # Genuine acceptance: evaluate criteria against actual evidence.
-            criterion_results = self._evaluate_criteria(task_contract, invocation_result)
-            acceptance = self.coordinator.evaluate_acceptance(task_contract, criterion_results)
+            evidence = None if invocation_result.finish_reason != "stop" else invocation_result
+            criterion_results = self._evaluate_criteria(task_contract, evidence)
+            acceptance = coordinator.evaluate_acceptance(task_contract, criterion_results)
 
-        state = self.lifecycle.get_task_state(task_id)
+        state = coordinator.lifecycle.get_task_state(task_id)
 
         # Build the response. The actual model content is preserved from the
         # invocation result and included in every response that has it.
@@ -636,7 +767,7 @@ class OperationalMultiProviderSlice:
         token_usage = getattr(invocation_result, "token_usage", None) if invocation_result else None
 
         if state == LifecycleState.FINALIZED and acceptance is not None and acceptance.success:
-            task_result = self.lifecycle.get_task_result(task_id)
+            task_result = coordinator.lifecycle.get_task_result(task_id)
             if (task_result is not None
                     and task_result.state == TaskState.SUCCEEDED
                     and task_result.acceptance_evaluation is not None
@@ -675,7 +806,6 @@ class OperationalMultiProviderSlice:
                     "acceptance_outcome": "passed",
                     "provenance": "operational-slice",
                 }
-                self._result_cache[idempotency_key] = response
                 return response
 
         # Failure paths.
@@ -719,7 +849,6 @@ class OperationalMultiProviderSlice:
                 "execution_mode": context.execution_mode,
                 "reservation_id": context.reservation_id,
             }
-            self._result_cache[idempotency_key] = response
             return response
         if state == LifecycleState.ACCEPTANCE_REJECTED:
             # Execution succeeded but acceptance failed. The actual model
@@ -765,7 +894,6 @@ class OperationalMultiProviderSlice:
             }
             # The Provider side effect completed; cache so a repeated
             # delivery/reporting does not repeat it.
-            self._result_cache[idempotency_key] = response
             return response
         return {
             "status": "failed",
@@ -794,22 +922,68 @@ class OperationalMultiProviderSlice:
         captured from the return value of :meth:`execute_task` and included in
         the parent response, associated with its task ID.
         """
+        errors = parent_request.validate() + validate_dag(parent_request)
+        if errors:
+            raise ValueError("; ".join(errors))
+        limits = parent_request.resource_constraints
+        for count in (limits.max_concurrent_children, limits.max_total_tokens):
+            if count is not None and (type(count) is not int or count < 0):
+                raise ValueError("Invalid resource budget")
+        duration = limits.max_duration_s
+        if duration is not None and (type(duration) not in (float, int) or not math.isfinite(duration) or duration < 0):
+            raise ValueError("Invalid duration")
+        if limits.max_concurrent_children is not None and limits.max_concurrent_children < 1:
+            self.cancel("no available child capacity")
+        if limits.max_duration_s is not None:
+            self.deadline = time.monotonic() + limits.max_duration_s
+        self.token_limit = limits.max_total_tokens
+        artifacts: dict[str, dict] = {}
+        owners = set()
+        for child in parent_request.tasks:
+            for artifact in child.expected_artifacts:
+                key = artifact.artifact_id or artifact.path
+                if not key or key in owners or not normalize_artifact_path(artifact.path or key):
+                    raise ValueError("Invalid or conflicting artifact")
+                if self.artifact_root is not None:
+                    relative(artifact.path or key)
+                owners.add(key)
+        if owners and self.artifact_root is not None and not self.is_cancelled():
+            self.artifact_root = self.artifact_root.absolute()
+            self.artifact_root.mkdir(exist_ok=False)
+            self.artifact_root = self.artifact_root.resolve()
+        tasks = {t.task_id: t for t in parent_request.tasks}
+        succeeded: set[str] = set()
         task_results = []
         task_outputs: dict[str, Any] = {}
         any_executed = False
-        for task in parent_request.tasks:
-            if self._cancelled:
-                from .results import TaskResult
-                task_results.append(TaskResult(
-                    task_id=task.task_id, state=TaskState.CANCELLED,
-                    result_summary=self._cancel_reason or "cancelled"))
+        for task_id in topological_order(parent_request):
+            task = tasks[task_id]
+            metadata = {"dependencies": list(task.dependencies),
+                        "expected_artifacts": [asdict(a) for a in task.expected_artifacts]}
+            if self.is_cancelled() or not succeeded.issuperset(task.dependencies):
+                state = TaskState.CANCELLED if self._cancelled else TaskState.BLOCKED
+                reason = self._cancel_reason if self._cancelled else "prerequisite not accepted"
+                task_results.append(TaskResult(task_id=task_id, state=state, result_summary=reason or "cancelled"))
+                task_outputs[task_id] = {**metadata, "status": state.value.lower(),
+                                         "actual_execution": False, "error_message": reason,
+                                         "attempts": []}
                 continue
+            self.inputs = [a for a in artifacts.values() if a["producer"] in task.dependencies]
             task_response = self.execute_task(task)
+            if task_response["status"] == "success" and task.expected_artifacts:
+                try:
+                    artifacts.update(materialize(task, task_response, self.artifact_root))
+                except (KeyError, ValueError, TypeError, OSError):
+                    task_response.update(status="failed", error_message="Missing artifact content")
             # Preserve the actual task output, associated with its task ID.
             # Includes execution metadata: token usage, invocation provenance,
             # execution outcome, acceptance outcome, content, tool calls.
             invocation_result = task_response.get("invocation_result") or {}
             task_outputs[task.task_id] = {
+                **metadata,
+                "attempts": task_response["attempts"],
+                "recovery_error": task_response.get("recovery_error"),
+                "error_message": task_response.get("error_message"),
                 "status": task_response.get("status"),
                 "content": task_response.get("content"),
                 "finish_reason": task_response.get("finish_reason"),
@@ -830,22 +1004,33 @@ class OperationalMultiProviderSlice:
                 any_executed = True
             # Use the authoritative TaskResult owned by the Lifecycle (it has
             # the valid acceptance evaluation when SUCCEEDED).
-            tr = self.lifecycle.get_task_result(task.task_id)
-            if tr is not None:
-                task_results.append(tr)
+            tr = self._final_results.get(task_id)
+            if tr is None:
+                tr = TaskResult(task_id=task_id, state=TaskState.FAILED,
+                                result_summary=task_response.get("error_message") or "failed")
+            elif tr.state == TaskState.SUCCEEDED and task_response["status"] == "success":
+                succeeded.add(task_id)
             else:
-                from .results import TaskResult
-                task_results.append(TaskResult(
-                    task_id=task.task_id, state=TaskState.FAILED,
-                    result_summary="no task result"))
+                tr.state = TaskState.FAILED
+            task_results.append(tr)
 
-        if self._cancelled:
-            parent_state = ParentState.CANCELLED
-        else:
-            parent_state = aggregate_parent_result(parent_request, task_results)
+        # Cancellation turns the Parent CANCELLED when it was a genuine
+        # user cancellation or deadline exhaustion. A token-limit or unknown-usage
+        # cancellation after the final completed task must not turn a successful
+        # Parent into CANCELLED — UNKNOWN accounting is preserved separately in
+        # the usage field below.
+        genuine_cancellation = (self._cancelled
+                                and self._termination_reason in (
+                                    TerminationReason.USER_CANCELLED,
+                                    TerminationReason.TIMEOUT))
+        parent_state = (ParentState.CANCELLED
+                        if genuine_cancellation
+                        else aggregate_parent_result(parent_request, task_results))
         parent_result = ParentResult(
             parent_request_id=parent_request.parent_request_id,
             state=parent_state,
+            termination_reason=(self._termination_reason
+                                if parent_state == ParentState.CANCELLED else None),
             objective=parent_request.objective,
             task_results=task_results,
         )
@@ -856,6 +1041,10 @@ class OperationalMultiProviderSlice:
             "task_count": len(parent_request.tasks),
             "task_results": parent_result.to_dict(),
             "task_outputs": task_outputs,
+            "artifacts": artifacts,
+            "usage": {"accounting": "UNKNOWN" if self.unknown_usage or not any_executed else "ACTUAL",
+                      "known_tokens": self.known_tokens,
+                      "total_tokens": None if self.unknown_usage or not any_executed else self.known_tokens},
             "actual_execution": any_executed,
             "provenance": "operational-slice",
         }

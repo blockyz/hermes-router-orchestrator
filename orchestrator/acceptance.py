@@ -5,9 +5,12 @@ Uses a module-level registry to prevent fabrication of successful evaluations.
 Registry has bounded retention with explicit lifecycle management.
 """
 
+from contextvars import ContextVar
 from dataclasses import dataclass
 
 from .contracts import AcceptanceCriterion, CriterionResult, VerificationOutcome
+
+_request_scope = ContextVar("acceptance_scope", default="")
 
 # Maximum number of registry entries before eviction
 _MAX_REGISTRY_ENTRIES = 1000
@@ -50,13 +53,13 @@ class AcceptanceEvaluationResult:
         """Check if this evaluation was produced by the authoritative evaluator."""
         if self._registry_key is None:
             return False
-        return self._registry_key in _valid_evaluations
+        return _valid_evaluations.get(self._registry_key) is self
 
 
 def _make_registry_key(task_id: str, criterion_ids: frozenset[str]) -> str:
     """Create a deterministic registry key."""
     sorted_ids = sorted(criterion_ids)
-    return f"{task_id}::{','.join(sorted_ids)}"
+    return repr((_request_scope.get(), task_id, sorted_ids))
 
 
 def evaluate_acceptance(

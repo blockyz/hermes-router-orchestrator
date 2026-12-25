@@ -218,7 +218,10 @@ class ProtectedDispatchBoundaryAdapter(ExecutionAdapter):
     """
 
     def __init__(self, underlying: ExecutionAdapter, db_path: str,
-                 grant_id: str, run_id: str, task_class: str):
+                 grant_id: str, run_id: str, task_class: str,
+                 route_grants: dict[str, str] | None = None):
+        self._default_grant = grant_id
+        self._route_grants = dict(route_grants or {})
         self._underlying = underlying
         self._db_path = db_path
         self._grant_id = grant_id
@@ -288,8 +291,19 @@ class ProtectedDispatchBoundaryAdapter(ExecutionAdapter):
                 evidence={"grant": grant, "route": dict(route)},
             )
 
+    def authorize_tool(self) -> None:
+        if not self._route or self._route["execution_mode"] != "AGENTIC":
+            raise PermissionError("Agentic route required")
+        self._verify_route_identity()
+        consume_grant(self._grant_id, self._run_id, self._route["selected_model"],
+                      self._route["execution_mode"], self._task_class, db_path=self._db_path,
+                      route=(self._route["provider"], self._route["quota_identity"]))
+        self.grant_consumptions += 1
+
     def invoke(self, task: TaskContract, reservation_id: str) -> InvocationResult:
         """Enforce grant authorization, then invoke the underlying Adapter."""
+        self._last_result = None
+        self._task_class = task.task_class
         if not self._route:
             raise DefinitivePreDispatchError(
                 reason="Route identity not established before dispatch",
@@ -297,11 +311,26 @@ class ProtectedDispatchBoundaryAdapter(ExecutionAdapter):
             )
 
         # 1. Independently verify the complete selected Route identity.
+        self._grant_id = self._route_grants.get(self._route["selected_model"], self._default_grant)
         self._verify_route_identity()
 
-        # 2. Consume the grant exactly once at the dispatch boundary.
+        # 2. Validate the mandatory output limit BEFORE consuming the grant, so
+        #    an invalid or unavailable limit cannot consume a Grant without a
+        #    corresponding authorized dispatch attempt.
+        grant = get_grant(self._grant_id, db_path=self._db_path)
+        if grant is None:
+            raise DefinitivePreDispatchError(
+                reason=f"Grant not found: grant_id={self._grant_id}",
+                evidence={"grant_id": self._grant_id},
+            )
+        limit = grant.get("max_output_tokens")
+        if type(limit) is not int or limit <= 0:
+            raise DefinitivePreDispatchError(reason="Unknown grant output limit")
+
+        # 3. Consume the grant exactly once at the dispatch boundary.
         try:
-            consume_grant(
+            budget = consume_grant(
+                route=(self._route["provider"], self._route["quota_identity"]),
                 grant_id=self._grant_id,
                 run_id=self._run_id,
                 model_id=self._route["selected_model"],
@@ -317,9 +346,11 @@ class ProtectedDispatchBoundaryAdapter(ExecutionAdapter):
             )
         self.grant_consumptions += 1
 
-        # 3. Configure the underlying Adapter with the exact selected Route and invoke.
+        # 4. Configure the underlying Adapter with the exact selected Route and invoke.
         if hasattr(self._underlying, "set_route_identity"):
             self._underlying.set_route_identity(self._route["selected_model"], self._route["provider"])
+        if hasattr(self._underlying, "output_limit"):
+            self._underlying.output_limit = limit
         result = self._underlying.invoke(task, reservation_id)
         self._last_result = result
         return result

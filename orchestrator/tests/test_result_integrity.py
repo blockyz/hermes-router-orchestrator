@@ -5,10 +5,12 @@ path: successful execution, acceptance rejection, unknown outcome, and
 repeated delivery. No live provider is touched.
 """
 import sys
+from pathlib import Path as _ProjectPath
 
 import pytest
 
-sys.path.insert(0, "X:/hermes-router-orchestrator")
+_PROJECT = _ProjectPath(__file__).resolve().parents[2].as_posix()
+sys.path.insert(0, _PROJECT)
 
 from orchestrator.cliproxy_adapter import CliProxyApiAdapter
 from orchestrator.contracts import (
