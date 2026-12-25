@@ -653,7 +653,7 @@ class OperationalMultiProviderSlice:
             if self.token_limit is not None:
                 conversation.remaining = self.token_limit - self.known_tokens
             before = self.protected_adapter.grant_consumptions
-            response = self._execute_attempt(task_contract, coordinator, previous)
+            response = self._execute_attempt(task_contract, coordinator, previous, conversation)
             if not response.get("reservation_id"):
                 if prior is not None:
                     prior["recovery_error"] = response["error_message"]
@@ -715,7 +715,7 @@ class OperationalMultiProviderSlice:
 
     def _execute_attempt(self, task_contract: TaskContract,
                          coordinator: ExecutionIntegrationCoordinator,
-                         previous: str | None) -> dict[str, Any]:
+                         previous: str | None, conversation: Conversation) -> dict[str, Any]:
         task_id = task_contract.task_id
         run_id = self.run_id
         try:
@@ -762,14 +762,14 @@ class OperationalMultiProviderSlice:
         acceptance = None
         if state == LifecycleState.EXECUTION_SUCCEEDED and invocation_result is not None:
             over_limit = invocation_result.evidence.get("output_overrun", False)
-            if not over_limit and (invocation_result.tool_calls or invocation_result.finish_reason == "tool_calls"):
+            if not over_limit and conversation.executable(invocation_result):
                 return {"status": "continuation", "actual_execution": True,
                         "execution_outcome": "succeeded", "acceptance_outcome": "not-evaluated",
                         "selected_model": context.selected_model, "provider": context.selected_provider,
                         "execution_mode": context.execution_mode, "quota_identity": context.quota_identity,
                         "reservation_id": context.reservation_id}
             # Genuine acceptance: evaluate criteria against actual evidence.
-            evidence = None if over_limit or invocation_result.finish_reason != "stop" else invocation_result
+            evidence = None if over_limit or invocation_result.tool_calls is not None or invocation_result.finish_reason != "stop" else invocation_result
             criterion_results = self._evaluate_criteria(task_contract, evidence)
             acceptance = coordinator.evaluate_acceptance(task_contract, criterion_results)
 

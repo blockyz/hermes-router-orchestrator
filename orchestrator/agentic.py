@@ -55,7 +55,9 @@ class Conversation:
         self.remaining: int | None = None
         self.seen: set[str] = set()
 
-    def execute(self, result, boundary, stopped, events):
+    def prepare(self, result):
+        """Validate the entire batch without mutating conversation state."""
+        seen = self.seen.copy()
         calls = result.tool_calls
         if not isinstance(calls, list) or not calls or result.finish_reason != "tool_calls":
             raise ValueError("Invalid tool response")
@@ -63,13 +65,26 @@ class Conversation:
         for call in calls:
             ident, fn = call["id"], call["function"]
             if (call["type"] != "function" or not isinstance(ident, str) or not ident.strip()
-                    or ident in self.seen or not isinstance(fn["arguments"], str)):
+                    or ident in seen or not isinstance(fn["arguments"], str)):
                 raise ValueError("Invalid tool call")
-            self.seen.add(ident)
+            seen.add(ident)
             name = fn["name"]
+            if not isinstance(name, str) or not name.strip():
+                raise ValueError("Invalid tool name")
             tool = self.tools[name]
             batch.append((ident, name, tool, tool.parse(fn["arguments"])))
-        self.history.append({"role": "assistant", "content": result.content, "tool_calls": calls})
+        return batch
+
+    def executable(self, result) -> bool:
+        try:
+            return bool(self.prepare(result))
+        except (TypeError, ValueError, KeyError, RecursionError):
+            return False
+
+    def execute(self, result, boundary, stopped, events):
+        batch = self.prepare(result)
+        self.seen.update(item[0] for item in batch)
+        self.history.append({"role": "assistant", "content": result.content, "tool_calls": result.tool_calls})
         for ident, name, tool, args in batch:
             event = {"id": ident, "name": name, "status": "blocked"}
             events.append(event)

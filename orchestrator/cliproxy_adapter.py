@@ -423,27 +423,27 @@ class CliProxyApiAdapter(ExecutionAdapter):
                     content_parts.append(delta["content"])
                 # Accumulate tool-call deltas
                 tc_delta = delta.get("tool_calls")
-                if tc_delta:
+                if tc_delta is not None:
+                    if not isinstance(tc_delta, list):
+                        raise MalformedResponseError("Invalid tool deltas")
                     if tool_calls is None:
                         tool_calls = []
                     for tc in tc_delta:
-                        idx = tc.get("index", len(tool_calls))
+                        idx = tc["index"]
                         if type(idx) is not int or not 0 <= idx <= len(tool_calls):
                             raise MalformedResponseError("Invalid tool index")
-                        # Extend the tool_calls list as needed
-                        while len(tool_calls) <= idx:
+                        if idx == len(tool_calls):
                             tool_calls.append({})
-                        if "id" in tc:
-                            tool_calls[idx]["id"] = tc["id"]
-                        if "type" in tc:
-                            tool_calls[idx]["type"] = tc["type"]
-                        fn = tc.get("function") or {}
-                        if fn:
-                            if "name" in fn:
-                                tool_calls[idx].setdefault("function", {})["name"] = fn["name"]
-                            if "arguments" in fn:
-                                tool_calls[idx].setdefault("function", {})["arguments"] = \
-                                    tool_calls[idx].get("function", {}).get("arguments", "") + fn["arguments"]
+                        call = tool_calls[idx]
+                        fn = tc.get("function", {})
+                        if not isinstance(fn, dict):
+                            raise MalformedResponseError("Invalid function delta")
+                        target = call.setdefault("function", {})
+                        for obj, fragment, key in ((call, tc, "id"), (call, tc, "type"), (target, fn, "name")):
+                            if key in fragment and obj.setdefault(key, fragment[key]) != fragment[key]:
+                                raise MalformedResponseError("Conflicting tool metadata")
+                        if "arguments" in fn:
+                            target["arguments"] = target.get("arguments", "") + fn["arguments"]
         if not done or not (content_parts or tool_calls):
             raise MalformedResponseError("Stream incomplete")
         return "".join(content_parts), usage, chunk_count, finish_reason, tool_calls
@@ -593,17 +593,19 @@ class CliProxyApiAdapter(ExecutionAdapter):
             else:
                 data = response.json()
                 choices = data.get("choices") or []
-                if not choices:
-                    raise MalformedResponseError("Response has no choices")
+                if not isinstance(choices, list) or len(choices) != 1:
+                    raise MalformedResponseError("Expected one choice")
                 choice = choices[0]
                 message = choice.get("message", {})
                 content = message.get("content", "")
                 finish_reason = choice.get("finish_reason")
-                tool_calls = message.get("tool_calls") or None
+                tool_calls = message.get("tool_calls")
                 usage = self._extract_usage(data.get("usage"))
         except (ValueError, KeyError, TypeError, IndexError, AttributeError,
                 MalformedResponseError) as e:
-            return self._result(task, model_id, InvocationOutcome.UNKNOWN if self.stream else InvocationOutcome.FAILED,
+            return self._result(task, model_id, InvocationOutcome.UNKNOWN if self.stream and not any(
+                                    line.strip() in (b"data: [DONE]", b"data:[DONE]")
+                                    for line in response.body.splitlines()) else InvocationOutcome.FAILED,
                                 failure_category=FailureCategory.PROVIDER,
                                 error_message=f"Malformed provider response: {e}",
                                 evidence={"error_class": "malformed_response"},
@@ -614,7 +616,7 @@ class CliProxyApiAdapter(ExecutionAdapter):
                                       and usage.completion_tokens > request["max_tokens"]},
                             usage=usage, content=content,
                             finish_reason=finish_reason,
-                            tool_calls=tool_calls if tool_calls else None,
+                            tool_calls=tool_calls,
                             started_at=started_at)
 
     def confirm_start(self, invocation_id: str) -> ConfirmationResult:

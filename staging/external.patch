@@ -1,0 +1,41 @@
+--- a/scripts/sync_models.py
++++ b/scripts/sync_models.py
+@@ -132,24 +132,9 @@
+ 
+ 
+ def eligible_routes(registry):
++    from staging.projection import sync as filter_options
+     routes = []
+-    for m in registry["models"]:
+-        if m.get("removed"):
+-            continue
+-        if m.get("usage_mode") in ("agentic", "hybrid"):
+-            rpm = m.get("rpm")
+-            rpm_str = ("%s RPM" % rpm) if rpm else "RPM unverified"
+-            routes.append({
+-                "name": m["route_name"],
+-                "description": "Agentic route: %s (%s), multi-turn/tool-calling." % (m["model_id"], rpm_str),
+-                "provider": m.get("provider"),
+-                "model": m["model_id"],
+-            })
+-    # stable order: higher RPM first (more capacity), then name
+-    def _key(r):
+-        m = next((x for x in registry["models"] if x["route_name"] == r["name"]), {})
+-        return (-(m.get("rpm") or 0), r["name"])
+-    routes.sort(key=_key)
++    filter_options(registry, routes.extend)
+     return routes
+ 
+ 
+@@ -159,9 +144,9 @@
+         print("[dry-run] model_map.options -> %s" % opts[:300])
+         return
+     subprocess.run(["hermes", "config", "set", "delegation.backends.model_map.options", opts],
+-                   check=False, capture_output=True)
++                   check=True, capture_output=True)
+     subprocess.run(["hermes", "config", "set", "delegation.backend", "model_map"],
+-                   check=False, capture_output=True)
++                   check=True, capture_output=True)
+ 
+ 
+ def main():
