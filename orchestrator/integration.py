@@ -426,9 +426,15 @@ class ExecutionIntegrationCoordinator:
         }
         
         try:
+            scheduler = getattr(self.scheduler_adapter, "scheduler", None)
+            if scheduler is not None and hasattr(scheduler, "release_unclaimed"):
+                self._preparation_failures[task_id]["reservation_released"] = scheduler.release_unclaimed(reservation_id)
+                return
             self.scheduler_adapter.release_reservation(reservation_id)
             self._preparation_failures[task_id]["reservation_released"] = True
         except Exception:  # noqa: BLE001 - cleanup must not fail silently; mark UNKNOWN
+            if hasattr(getattr(self.scheduler_adapter, "scheduler", None), "release_unclaimed"):
+                return  # CAS failure: never overwrite a concurrent owner.
             try:
                 self.scheduler_adapter.mark_unknown_outcome(reservation_id)
             except Exception:  # noqa: BLE001,S110 - best-effort; outcome already recorded

@@ -25,7 +25,9 @@ class RequestRuntime:
         if not db_path or not run_id or not grant_id or adapter is None:
             raise ValueError("Database, run, grant and adapter are required")
         # Enforce exclusive adapter ownership: one RequestRuntime per adapter.
-        if hasattr(adapter, "claim"):
+        if hasattr(adapter, "bind_runtime"):
+            adapter.bind_runtime(run_id)
+        elif hasattr(adapter, "claim"):
             adapter.claim(run_id)
         self._engine = OperationalMultiProviderSlice(db_path, run_id, grant_id,
                                                      execution_adapter=adapter, route_grants=route_grants)

@@ -115,6 +115,7 @@ class OperationalMultiProviderSlice:
         self.protected_adapter = ProtectedDispatchBoundaryAdapter(
             execution_adapter, db_path, grant_id, run_id, task_class, route_grants
         )
+        self.protected_adapter.cancelled = self.is_cancelled
         self.scheduler = Scheduler(db_path=db_path)
         sched_adapter = SchedulerAdapter(self.scheduler)
         res_api = SchedulerReservationAPI(sched_adapter)
@@ -651,6 +652,7 @@ class OperationalMultiProviderSlice:
         while True:
             if self.token_limit is not None:
                 conversation.remaining = self.token_limit - self.known_tokens
+            before = self.protected_adapter.grant_consumptions
             response = self._execute_attempt(task_contract, coordinator, previous)
             if not response.get("reservation_id"):
                 if prior is not None:
@@ -668,6 +670,9 @@ class OperationalMultiProviderSlice:
                            http_status=invocation.evidence.get("http_status") if invocation else None,
                            invocation_outcome=invocation.outcome.value if invocation else None,
                            token_usage=invocation.token_usage if invocation else None)
+            attempt.update(grant_consumed=self.protected_adapter.grant_consumptions > before,
+                           adapter_invoked=self.protected_adapter.adapter_invoked,
+                           provider_acceptance="UNKNOWN" if self.protected_adapter.adapter_invoked else "NOT_SENT")
             attempts.append(attempt)
             usage = attempt["token_usage"] or {}
             if usage.get("accounting") == "ACTUAL" and type(usage.get("total_tokens")) is int:
@@ -730,30 +735,41 @@ class OperationalMultiProviderSlice:
             context.quota_identity, context.execution_mode
         )
 
+        self.protected_adapter.reset_attempt()
         try:
             coordinator.start_execution(task_contract)
-        except (LifecycleError, sqlite3.Error) as exc:
+            state = coordinator.lifecycle.get_task_state(task_id)
+            invocation_result = None
+            if state == LifecycleState.EXECUTION_STARTED:
+                invocation_result = self.protected_adapter.last_result
+                if invocation_result is not None:
+                    coordinator.complete_execution(task_contract, invocation_result)
+        except (sqlite3.Error, ValueError) as exc:
+            # After invocation, even writing UNKNOWN may fail. The durable claim
+            # still fences dispatch. Never reclassify this as pre-dispatch.
+            return {"status": "failed", "actual_execution": False,
+                    "error_message": f"Dispatch or settlement failed: {exc}",
+                    "failure_category": "settlement" if self.protected_adapter.adapter_invoked else "dispatch-claim",
+                    "execution_outcome": "unknown" if self.protected_adapter.adapter_invoked else "not-started",
+                    "acceptance_outcome": "not-evaluated", "reservation_id": context.reservation_id,
+                    "selected_model": context.selected_model, "provider": context.selected_provider,
+                    "quota_identity": context.quota_identity, "execution_mode": context.execution_mode}
+        except LifecycleError as exc:
             return {"status": "failed", "actual_execution": False,
                     "error_message": str(exc), "failure_category": "dispatch-claim"}
         state = coordinator.lifecycle.get_task_state(task_id)
 
-        invocation_result = None
-        if state == LifecycleState.EXECUTION_STARTED:
-            invocation_result = self.protected_adapter.last_result
-            if invocation_result is not None:
-                coordinator.complete_execution(task_contract, invocation_result)
-            state = coordinator.lifecycle.get_task_state(task_id)
-
         acceptance = None
         if state == LifecycleState.EXECUTION_SUCCEEDED and invocation_result is not None:
-            if invocation_result.tool_calls or invocation_result.finish_reason == "tool_calls":
+            over_limit = invocation_result.evidence.get("output_overrun", False)
+            if not over_limit and (invocation_result.tool_calls or invocation_result.finish_reason == "tool_calls"):
                 return {"status": "continuation", "actual_execution": True,
                         "execution_outcome": "succeeded", "acceptance_outcome": "not-evaluated",
                         "selected_model": context.selected_model, "provider": context.selected_provider,
                         "execution_mode": context.execution_mode, "quota_identity": context.quota_identity,
                         "reservation_id": context.reservation_id}
             # Genuine acceptance: evaluate criteria against actual evidence.
-            evidence = None if invocation_result.finish_reason != "stop" else invocation_result
+            evidence = None if over_limit or invocation_result.finish_reason != "stop" else invocation_result
             criterion_results = self._evaluate_criteria(task_contract, evidence)
             acceptance = coordinator.evaluate_acceptance(task_contract, criterion_results)
 
@@ -1019,7 +1035,7 @@ class OperationalMultiProviderSlice:
         # cancellation after the final completed task must not turn a successful
         # Parent into CANCELLED — UNKNOWN accounting is preserved separately in
         # the usage field below.
-        genuine_cancellation = (self._cancelled
+        genuine_cancellation = any(t.state == TaskState.CANCELLED for t in task_results) or (self._cancelled
                                 and self._termination_reason in (
                                     TerminationReason.USER_CANCELLED,
                                     TerminationReason.TIMEOUT))

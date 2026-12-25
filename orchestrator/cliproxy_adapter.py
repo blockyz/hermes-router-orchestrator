@@ -28,6 +28,7 @@ provider. The default transport uses only the standard library (urllib).
 """
 from __future__ import annotations
 
+import http.client
 import json
 import os
 import threading
@@ -194,8 +195,9 @@ class UrllibHttpClient(HttpClient):
                 body_bytes = b""
             return HttpResponse(e.code, dict(e.headers or {}), body_bytes)
         except urllib.error.URLError as e:
-            # Connection-level failure: the request did not go out.
-            raise NetworkError(str(e.reason))
+            if isinstance(e.reason, ConnectionRefusedError):
+                raise NetworkError("Connection refused") from e
+            raise ProviderTimeoutError("Uncertain transport outcome") from e
         except TimeoutError:
             raise ProviderTimeoutError("request timed out")
 
@@ -235,6 +237,14 @@ class CliProxyApiAdapter(ExecutionAdapter):
         self._started: dict[str, bool] = {}
         self._lock = threading.Lock()
         self._owner_run_id: str | None = None
+        self._bound = False
+
+    def bind_runtime(self, run_id: str) -> None:
+        self.claim(run_id)
+        with self._lock:
+            if self._bound:
+                raise PermissionError("Adapter already assigned to a runtime")
+            self._bound = True
 
     def claim(self, run_id: str) -> None:
         """Assert exclusive ownership for a single RequestRuntime.
@@ -272,7 +282,7 @@ class CliProxyApiAdapter(ExecutionAdapter):
         return headers
 
     def _resolve_model(self, task: Any) -> str:
-        if self.conversation is not None and self.model_id:
+        if (self.conversation is not None or self.provider is not None) and self.model_id:
             return self.model_id
         # Allow a task to override the model (duck typing) for operational use.
         model = getattr(task, "selected_model", None) or getattr(task, "model_id", None)
@@ -381,22 +391,30 @@ class CliProxyApiAdapter(ExecutionAdapter):
         chunk_count = 0
         finish_reason: str | None = None
         tool_calls: list[dict[str, Any]] | None = None
-        for raw_line in body.decode("utf-8").splitlines():
+        done = False
+        for raw_line in body.decode("utf-8").split("\n"):
             line = raw_line.strip()
             if not line.startswith("data:"):
                 continue
             payload = line[len("data:"):].strip()
+            if done:
+                raise MalformedResponseError("Data after stream terminator")
             if payload == "[DONE]":
-                break
+                done = True
+                continue
             chunk_count += 1
             try:
                 data = json.loads(payload)
-            except json.JSONDecodeError:
-                continue
+            except json.JSONDecodeError as exc:
+                raise MalformedResponseError("Invalid data frame") from exc
+            if not isinstance(data, dict) or "error" in data:
+                raise MalformedResponseError("Stream error")
             if data.get("usage"):
                 usage = data["usage"]
             choices = data.get("choices") or []
             if choices:
+                if finish_reason is not None or len(choices) != 1:
+                    raise MalformedResponseError("Unexpected choice sequence")
                 choice = choices[0]
                 if choice.get("finish_reason"):
                     finish_reason = choice["finish_reason"]
@@ -426,6 +444,8 @@ class CliProxyApiAdapter(ExecutionAdapter):
                             if "arguments" in fn:
                                 tool_calls[idx].setdefault("function", {})["arguments"] = \
                                     tool_calls[idx].get("function", {}).get("arguments", "") + fn["arguments"]
+        if not done or not (content_parts or tool_calls):
+            raise MalformedResponseError("Stream incomplete")
         return "".join(content_parts), usage, chunk_count, finish_reason, tool_calls
 
     # -- error classification ----------------------------------------------
@@ -519,7 +539,7 @@ class CliProxyApiAdapter(ExecutionAdapter):
 
         try:
             response = self.http_client.post(url, headers, body, self.timeout_s)
-        except ProviderTimeoutError as e:
+        except (ProviderTimeoutError, OSError, http.client.HTTPException) as e:
             # Ambiguous: the request may or may not have been sent.
             return self._result(task, model_id, InvocationOutcome.UNKNOWN,
                                 failure_category=FailureCategory.PROVIDER,
@@ -583,13 +603,15 @@ class CliProxyApiAdapter(ExecutionAdapter):
                 usage = self._extract_usage(data.get("usage"))
         except (ValueError, KeyError, TypeError, IndexError, AttributeError,
                 MalformedResponseError) as e:
-            return self._result(task, model_id, InvocationOutcome.FAILED,
+            return self._result(task, model_id, InvocationOutcome.UNKNOWN if self.stream else InvocationOutcome.FAILED,
                                 failure_category=FailureCategory.PROVIDER,
                                 error_message=f"Malformed provider response: {e}",
                                 evidence={"error_class": "malformed_response"},
                                 started_at=started_at)
 
         return self._result(task, model_id, InvocationOutcome.COMPLETED_SUCCESSFULLY,
+                            evidence={"output_overrun": usage.completion_tokens is not None
+                                      and usage.completion_tokens > request["max_tokens"]},
                             usage=usage, content=content,
                             finish_reason=finish_reason,
                             tool_calls=tool_calls if tool_calls else None,

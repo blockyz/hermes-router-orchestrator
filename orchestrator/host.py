@@ -35,14 +35,13 @@ def register(registry, resolve):
                     return json.dumps({"error": "Approval already redeemed"})
                 if key in active:
                     return json.dumps({"error": "Already running"})
+                redeemed.add(key)
                 active[key] = runtime
             try:
                 payload = runtime.execute(request)
             finally:
                 with lock:
                     active.pop(key, None)
-            with lock:
-                redeemed.add(key)
             return json.dumps(payload, allow_nan=False)
         except Exception:  # noqa: BLE001 - no exception details across host boundary
             return json.dumps({"error": "Request not completed; check run state before resubmitting"})

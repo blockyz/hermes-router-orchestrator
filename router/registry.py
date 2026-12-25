@@ -339,31 +339,34 @@ def migrate_router_db(db_path: str | None = None):
 def populate_router_db():
     """Populate the router DB from the registry and evidence."""
     init_router_db()
-    conn = sqlite3.connect(ROUTER_DB)
+    from contextlib import closing
 
-    # Catalog
-    for c in build_catalog():
-        conn.execute(
-            "INSERT OR REPLACE INTO catalog VALUES (?,?,?,?,?,?,?,?,?)",
-            (c.model_id, c.provider, c.credential_identity, c.alias,
-             c.upstream_model_id, c.availability, c.live, c.retired,
-             c.retirement_reason))
+    with closing(sqlite3.connect(ROUTER_DB)) as conn, conn:
+        conn.execute("BEGIN IMMEDIATE")
+        # Preserve history, not stale eligibility. Never reset grants or holds.
+        conn.execute("UPDATE catalog SET live=0, availability='UNKNOWN'")
+        conn.execute("UPDATE capability_evidence SET evidence_state='UNVERIFIED'")
+        conn.execute("UPDATE access_policy SET policy='DISABLED'")
+        # Catalog
+        for c in build_catalog():
+            conn.execute(
+                "INSERT OR REPLACE INTO catalog VALUES (?,?,?,?,?,?,?,?,?)",
+                (c.model_id, c.provider, c.credential_identity, c.alias,
+                 c.upstream_model_id, c.availability, c.live, c.retired,
+                 c.retirement_reason))
 
-    # Capability evidence
-    for e in build_capability_evidence():
-        conn.execute(
-            "INSERT OR REPLACE INTO capability_evidence VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
-            (e.model_id, e.capability_group, e.task_class, e.adapter,
-             e.tool_calling, e.coding_score, e.debugging_score,
-             e.architecture_score, e.review_score, e.latency_s,
-             e.token_accounting_confidence, e.evidence_source,
-             e.sample_count, e.evidence_state))
+        # Capability evidence
+        for e in build_capability_evidence():
+            conn.execute(
+                "INSERT OR REPLACE INTO capability_evidence VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                (e.model_id, e.capability_group, e.task_class, e.adapter,
+                 e.tool_calling, e.coding_score, e.debugging_score,
+                 e.architecture_score, e.review_score, e.latency_s,
+                 e.token_accounting_confidence, e.evidence_source,
+                 e.sample_count, e.evidence_state))
 
-    # Access policy
-    for p in build_access_policies():
-        conn.execute(
-            "INSERT OR REPLACE INTO access_policy VALUES (?,?,?)",
-            (p.model_id, p.policy, p.reserved_quota_identity))
-
-    conn.commit()
-    conn.close()
+        # Access policy
+        for p in build_access_policies():
+            conn.execute(
+                "INSERT OR REPLACE INTO access_policy VALUES (?,?,?)",
+                (p.model_id, p.policy, p.reserved_quota_identity))

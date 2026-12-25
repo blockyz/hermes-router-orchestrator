@@ -6,11 +6,12 @@ def recovery_scheduler(db_path, policy, attempt):
     status = attempt["http_status"]
     if type(status) is not int:
         return None
+    if attempt["execution_outcome"] != "failed":
+        return None
     category = classify_failure("", status)
     attempt["failure_category"] = category
     # No same-route retries, implicit opt-in, or guessing from error text.
     if (policy != "on_rejection" or attempt["number"] != 1
-            or attempt["execution_outcome"] != "failed"
             or attempt["invocation_outcome"] != "REJECTED_BEFORE_START"
             or not attempt["quota_identity"] or not attempt["selected_model"]):
         return None

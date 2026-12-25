@@ -36,55 +36,13 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import json
 import os
 import sqlite3
-import sys
+from contextlib import closing
 from datetime import UTC, datetime
 
 ROUTER_DB = os.environ.get('HERMES_ROUTER_DB', str(Path(__file__).resolve().parent.parent.parent / 'data' / 'runtime' / 'router.db'))
-HERMES_CONFIG = os.environ.get('HERMES_CONFIG')
-# sys.path: canonical workspace root already on path
-# sys.path: canonical workspace root already on path
-
 from grants import consume_grant
+from liveness import live, snapshot
 
-
-def _load_model_map_keys():
-    """Resolve model_map option names to model IDs from Hermes config.
-
-    Returns {option_name: model_id}. Empty dict on any error.
-    """
-    try:
-        with open(HERMES_CONFIG, "r", encoding="utf-8") as f:
-            # Minimal YAML parse: find delegation.backends.model_map.options
-            in_model_map = False
-            in_options = False
-            mapping = {}
-            current_name = None
-            for line in f:
-                stripped = line.strip()
-                if "model_map:" in stripped:
-                    in_model_map = True
-                    continue
-                if in_model_map:
-                    if "options:" in stripped:
-                        in_options = True
-                        continue
-                    if in_options:
-                        if stripped.startswith("- name:"):
-                            if current_name:
-                                pass  # previous entry already captured
-                            current_name = stripped.split(":", 1)[1].strip().strip("'\"")
-                            mapping[current_name] = None
-                        elif stripped.startswith("model:") and current_name:
-                            mapping[current_name] = stripped.split(":", 1)[1].strip().strip("'\"")
-                        elif stripped.startswith("name:") and not stripped.startswith("- name:"):
-                            pass
-                    # Leave model_map section on indent change
-                    if stripped and not stripped.startswith("#") and not line.startswith(" ") and not line.startswith("\t"):
-                        in_model_map = False
-                        in_options = False
-        return {k: v for k, v in mapping.items() if v}
-    except Exception:  # noqa: BLE001 - fail-soft: parse errors return empty mapping
-        return {}
 
 def main():
     try:
@@ -101,14 +59,11 @@ def main():
         if not os.path.exists(ROUTER_DB):
             _block(f"ROUTER_DB not found at {ROUTER_DB}")
 
-        conn = sqlite3.connect(ROUTER_DB)
-
-        if tool_name == "delegate_task":
-            _handle_delegate_task(tool_input, conn, session_id)
-        elif tool_name == "ask_model_once":
-            _handle_ask_model_once(tool_input, conn, session_id)
-
-        conn.close()
+        with closing(sqlite3.connect(Path(ROUTER_DB).resolve().as_uri() + "?mode=rw", uri=True)) as conn:
+            if tool_name == "delegate_task":
+                _handle_delegate_task(tool_input, conn, session_id)
+            else:
+                _handle_ask_model_once(tool_input, conn, session_id)
     except PermissionError as e:
         _block(str(e))
     except Exception as e:  # noqa: BLE001 - fail-closed: block on any hook error
@@ -135,113 +90,58 @@ def _validate_policy(policy, model_route):
     if policy not in ("NORMAL", "RESERVED", "DISABLED", "QUARANTINED"):
         _block(f"Model route '{model_route}' has invalid access policy '{policy}'")
 
-def _handle_delegate_task(tool_input, conn, session_id):
-    """Enforce policy on delegate_task calls."""
-    tasks = tool_input.get("tasks", [])
-    # Load model_map key → model_id mapping once per hook invocation
-    model_map_keys = _load_model_map_keys()
-    for task in tasks:
-        option = task.get("option", "")
-        task.get("goal", "")
-
-        # If no specific model option, allow (uses default)
-        if not option:
-            continue
-
-        # Resolve model_map key to registry model ID
-        resolved_model = model_map_keys.get(option, option)
-
-        # Check if the model is in the registry
+def _check(conn, name, state, session_id, mode, task_class):
+    model = state.get("options", {}).get(name)
+    if not model:
+        _block(f"Unresolved model option {name}")
+    rows = conn.execute(
+        "SELECT p.policy,c.model_id,c.provider,c.credential_identity,c.live,c.retired,c.availability "
+        "FROM catalog c JOIN access_policy p USING(model_id) WHERE c.model_id=? OR c.alias=?",
+        (model, model)).fetchall()
+    if len(rows) != 1:
+        _block(f"Missing or ambiguous route {name}")
+    policy, key, provider, pool, active, retired, availability = rows[0]
+    _validate_policy(policy, name)
+    if policy not in ("NORMAL", "RESERVED"):
+        _block(f"Route {name} is {policy.lower()}")
+    if retired != 0 or active != 1 or availability != "AVAILABLE" or not live(state, provider, model):
+        _block(f"Route {name} retired or unavailable")
+    if policy == "RESERVED":
         row = conn.execute(
-            """SELECT p.policy, c.model_id, c.availability, c.retired
-               FROM access_policy p
-               LEFT JOIN catalog c ON p.model_id = c.model_id
-               WHERE c.model_id=? OR c.alias=?""",
-            (resolved_model, resolved_model)).fetchone()
-        if not row:
-            _block(f"Route '{option}' (resolved: '{resolved_model}') not found in registry")
+            "SELECT grant_id FROM grants WHERE run_id=? AND model_id=? AND status='active' "
+            "AND expires_at>? AND calls_used<max_calls ORDER BY expires_at, grant_id LIMIT 1",
+            (session_id, key, datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"))).fetchone()
+        if not row or model != key:
+            _block(f"Reserved route {name} requires an exact grant binding")
+        return {'grant_id': row[0], 'run_id': session_id, 'model_id': key, 'execution_mode': mode,
+                    'task_class': task_class, 'route': (provider, pool or provider), 'reserved_hook': True,
+                    'db_path': conn.execute("PRAGMA database_list").fetchone()[2]}
+    return None
 
-        policy, model_id, availability, retired = row
-        if retired:
-            _block(f"Model '{option}' is retired")
-        if availability == "QUOTA_EXHAUSTED":
-            _block(f"Model '{option}' quota exhausted")
-        
-        # Strict policy validation before any authorization or dispatch
-        _validate_policy(policy, option)
-        
-        if policy == "DISABLED":
-            _block(f"Model '{option}' is disabled")
-        if policy == "QUARANTINED":
-            _block(f"Model '{option}' is quarantined")
-        if policy == "RESERVED":
-            # Check for valid grant AND consume it atomically
-            now = datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
-            grant = conn.execute(
-                "SELECT grant_id FROM grants WHERE model_id=? AND status='active' AND expires_at>=? AND calls_used<max_calls",
-                (model_id, now)).fetchone()
-            if not grant:
-                _block(f"Reserved model '{option}' requires a valid grant")
-            
-            # Extract task_class from the task (validated by consume_grant against grant's allowed_task_classes)
-            task_class = task.get("task_class")
-            
-            # Consume the grant at dispatch boundary using canonical API
-            consume_grant(grant_id=grant[0], run_id=session_id, model_id=model_id, execution_mode="AGENTIC", task_class=task_class)
 
-    # Shadow Observer: evaluate and record without blocking
+def _handle_delegate_task(tool_input, conn, session_id):
+    state = snapshot()
+    pending = []
+    for task in tool_input.get("tasks", []):
+        option = task.get("option")
+        if option is None:  # The default Main path is explicitly exempt.
+            continue
+        grant = _check(conn, option, state, session_id, "AGENTIC", task.get("task_class"))
+        if grant:
+            pending.append(grant)
+    if len(pending) > 1:
+        _block("Submit reserved grants individually")
+    if pending:
+        consume_grant(**pending[0])
     _shadow_observe("delegate_task", tool_input, session_id)
 
 
 def _handle_ask_model_once(tool_input, conn, session_id):
-    """Enforce policy on ask_model_once calls."""
-    model_route = tool_input.get("model_route", "")
-    if not model_route:
-        return
-
-    # Resolve model_map key to registry model ID
-    model_map_keys = _load_model_map_keys()
-    resolved_model = model_map_keys.get(model_route, model_route)
-
-    # Check if the model is in the registry
-    row = conn.execute(
-        """SELECT p.policy, c.model_id, c.availability, c.retired
-           FROM access_policy p
-           LEFT JOIN catalog c ON p.model_id = c.model_id
-           WHERE c.model_id=? OR c.alias=?""",
-        (resolved_model, resolved_model)).fetchone()
-    if not row:
-        _block(f"Model route '{model_route}' (resolved: '{resolved_model}') not found in registry")
-
-    policy, model_id, availability, retired = row
-    if retired:
-        _block(f"Model '{model_route}' is retired")
-    if availability == "QUOTA_EXHAUSTED":
-        _block(f"Model '{model_route}' quota exhausted")
-    
-    # Strict policy validation before any authorization or dispatch
-    _validate_policy(policy, model_route)
-    
-    if policy == "DISABLED":
-        _block(f"Model '{model_route}' is disabled")
-    if policy == "QUARANTINED":
-        _block(f"Model '{model_route}' is quarantined")
-    if policy == "RESERVED":
-        # Check for valid grant AND consume it atomically
-        now = datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
-        grant = conn.execute(
-            "SELECT grant_id FROM grants WHERE model_id=? AND status='active' AND expires_at>=? AND calls_used<max_calls",
-            (model_id, now)).fetchone()
-        if not grant:
-            _block(f"Reserved model '{model_route}' requires a valid grant")
-        
-        # Extract task_class from tool_input (validated by consume_grant against grant's allowed_task_classes)
-        task_class = tool_input.get("task_class")
-        
-        # Consume the grant at dispatch boundary using canonical API
-        consume_grant(grant_id=grant[0], run_id=session_id, model_id=model_id, execution_mode="ONE_SHOT", task_class=task_class)
-
-
+    name = tool_input.get("model_route")
+    if name is not None:
+        grant = _check(conn, name, snapshot(), session_id, "ONE_SHOT", tool_input.get("task_class"))
+        if grant:
+            consume_grant(**grant)
 
 
 def _shadow_observe(tool_name, tool_input, session_id):
@@ -304,7 +204,7 @@ def _run_shadow(task_id, run_id, option, goal, context, exec_mode, shadow_log_pa
         duration = time.time() - start
         
         # Determine predicted route from model_map (same option -> same model)
-        predicted_route = option  # In model_map, option maps directly to a model route
+        predicted_route = snapshot().get("options", {}).get(option)
         
         # Build selection reason from decision
         selection_reason = None

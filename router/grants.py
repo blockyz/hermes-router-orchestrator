@@ -8,10 +8,14 @@ import uuid
 from datetime import UTC, datetime, timedelta
 
 try:
+    from router.liveness import live as route_live
+    from router.liveness import snapshot
     from router.registry import ROUTER_DB
 except ImportError:
     # Router tests import the module top-level with router/ on sys.path,
     # where router/router.py shadows the router package.
+    from liveness import live as route_live  # type: ignore[no-redef]
+    from liveness import snapshot  # type: ignore[no-redef]
     from registry import ROUTER_DB  # type: ignore[no-redef]  # dual-context import fallback
 
 
@@ -57,7 +61,9 @@ def issue_grant(model_id: str, provider: str, quota_identity: str, run_id: str,
 
 def consume_grant(grant_id: str, run_id: str, model_id: str,
                   execution_mode: str = "ONE_SHOT", task_class: str | None = None,
-                  db_path: str | None = None, *, route: tuple[str, str] | None = None) -> dict:
+                  db_path: str | None = None, *, route: tuple[str, str] | None = None,
+                  reserved_hook: bool = False, capability: str | None = None,
+                  tools_required: bool = False, cancelled=None) -> dict:
     """Consume one tool invocation from a grant.
 
     Atomic: uses BEGIN IMMEDIATE to lock the database, then checks status,
@@ -83,8 +89,6 @@ def consume_grant(grant_id: str, run_id: str, model_id: str,
         conn.execute("BEGIN IMMEDIATE")
         transaction_active = True
 
-        now = datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
-
         # Check grant validity (within transaction)
         grant = conn.execute(
             "SELECT * FROM grants WHERE grant_id=? AND run_id=? AND model_id=? AND status='active'",
@@ -102,7 +106,12 @@ def consume_grant(grant_id: str, run_id: str, model_id: str,
         # Check expiration
         if route is not None and route != (_provider, _quota_identity):
             raise PermissionError("Grant route changed")
-        if not expires_at or now >= expires_at:
+        try:
+            expiry = datetime.fromisoformat(expires_at)
+            expired = expiry.utcoffset() is None or expiry <= datetime.now(UTC)
+        except (ValueError, TypeError, OverflowError):
+            expired = True
+        if expired:
             conn.execute("UPDATE grants SET status='expired' WHERE grant_id=?", (grant_id,))
             conn.execute("COMMIT")
             transaction_active = False
@@ -136,6 +145,24 @@ def consume_grant(grant_id: str, run_id: str, model_id: str,
             transaction_active = False  # Commit completed the transaction; do not rollback in finally
             raise PermissionError("Grant tool invocation budget exhausted")
 
+        if route is not None:
+            if type(_max_output_tokens) is not int or _max_output_tokens <= 0:
+                raise PermissionError("Unknown grant output capacity")
+            row = conn.execute(
+                "SELECT c.provider,c.credential_identity FROM catalog c JOIN access_policy p USING(model_id) "
+                "WHERE c.model_id=? AND c.live=1 AND c.retired=0 AND c.availability='AVAILABLE' "
+                "AND p.policy=?", (model_id, "RESERVED" if reserved_hook else "NORMAL")).fetchone()
+            if not row or (row[0], row[1] or row[0]) != route or not route_live(snapshot(), _provider, model_id):
+                raise PermissionError("Route is no longer eligible")
+            if capability is not None:
+                query = ("SELECT 1 FROM capability_evidence WHERE model_id=? AND capability_group=? "
+                         "AND task_class=? AND adapter=? AND evidence_state='VERIFIED'")
+                if tools_required:
+                    query += " AND tool_calling='VERIFIED'"
+                if not conn.execute(query, (model_id, capability, task_class, execution_mode)).fetchone():
+                    raise PermissionError("Route evidence changed")
+            if cancelled is not None and cancelled():
+                raise PermissionError("Request cancelled before admission")
         # Consume one tool invocation (atomic within transaction)
         conn.execute("UPDATE grants SET tool_invocations_used=tool_invocations_used+1, calls_used=calls_used+1 WHERE grant_id=?", (grant_id,))
         conn.execute("COMMIT")

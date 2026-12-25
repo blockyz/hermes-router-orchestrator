@@ -153,7 +153,7 @@ class TestAdapterNetworkError:
         url = mock_server.base_url
         mock_server.stop()
         adapter = CliProxyApiAdapter(base_url=url, api_key="synthetic-test-key",
-                                     model_id="mock-model", timeout_s=2.0)
+                                     model_id="mock-model", timeout_s=10.0)  # Windows refusal can take >2s
         result = adapter.invoke(_task(), reservation_id="res-1")
         assert result.outcome == InvocationOutcome.REJECTED_BEFORE_START
         assert result.failure_category == FailureCategory.PROVIDER

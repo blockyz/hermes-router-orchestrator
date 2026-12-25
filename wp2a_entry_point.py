@@ -229,7 +229,9 @@ class ProtectedDispatchBoundaryAdapter(ExecutionAdapter):
         self._task_class = task_class
         self._route: dict[str, str] | None = None
         self._last_result: InvocationResult | None = None
+        self.cancelled: Any = None
         self.grant_consumptions = 0
+        self.adapter_invoked = False
 
     def set_route_identity(self, selected_model: str, provider: str,
                            quota_identity: str, execution_mode: str) -> None:
@@ -291,6 +293,10 @@ class ProtectedDispatchBoundaryAdapter(ExecutionAdapter):
                 evidence={"grant": grant, "route": dict(route)},
             )
 
+    def reset_attempt(self) -> None:
+        self.adapter_invoked = False
+        self._last_result = None
+
     def authorize_tool(self) -> None:
         if not self._route or self._route["execution_mode"] != "AGENTIC":
             raise PermissionError("Agentic route required")
@@ -303,6 +309,7 @@ class ProtectedDispatchBoundaryAdapter(ExecutionAdapter):
     def invoke(self, task: TaskContract, reservation_id: str) -> InvocationResult:
         """Enforce grant authorization, then invoke the underlying Adapter."""
         self._last_result = None
+        self.adapter_invoked = False
         self._task_class = task.task_class
         if not self._route:
             raise DefinitivePreDispatchError(
@@ -327,10 +334,17 @@ class ProtectedDispatchBoundaryAdapter(ExecutionAdapter):
         if type(limit) is not int or limit <= 0:
             raise DefinitivePreDispatchError(reason="Unknown grant output limit")
 
+        if task.constraints is not None:
+            if not isinstance(task.constraints, dict):
+                raise DefinitivePreDispatchError(reason="Invalid constraints")
+            requested = task.constraints.get("max_output_tokens", limit)
+            if type(requested) is not int or requested <= 0:
+                raise DefinitivePreDispatchError(reason="Invalid output limit")
         # 3. Consume the grant exactly once at the dispatch boundary.
         try:
             budget = consume_grant(
                 route=(self._route["provider"], self._route["quota_identity"]),
+                capability=task.required_capability, tools_required=bool(task.tools), cancelled=self.cancelled,
                 grant_id=self._grant_id,
                 run_id=self._run_id,
                 model_id=self._route["selected_model"],
@@ -350,7 +364,8 @@ class ProtectedDispatchBoundaryAdapter(ExecutionAdapter):
         if hasattr(self._underlying, "set_route_identity"):
             self._underlying.set_route_identity(self._route["selected_model"], self._route["provider"])
         if hasattr(self._underlying, "output_limit"):
-            self._underlying.output_limit = limit
+            self._underlying.output_limit = min(limit, budget["max_output_tokens"])
+        self.adapter_invoked = True
         result = self._underlying.invoke(task, reservation_id)
         self._last_result = result
         return result

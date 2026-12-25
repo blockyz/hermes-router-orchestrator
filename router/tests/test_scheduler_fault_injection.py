@@ -48,7 +48,7 @@ def _seed_reservation(db, res_id, status="RESERVED", dispatched_at=None):
     conn.execute(
         "INSERT INTO quota_reservations (id, quota_identity, run_id, model_id, "
         "estimated_requests, reserved_at, expires_at, status, dispatched_at) "
-        "VALUES (?,?,?,?,1,'2026-01-01T00:00:00Z','2026-12-31T00:00:00Z',?,?)",
+        "VALUES (?,?,?,?,1,'2026-01-01T00:00:00Z','2099-12-31T00:00:00Z',?,?)",
         (res_id, "cred-A", "run-1", "model-1", status, dispatched_at))
     conn.commit()
     conn.close()

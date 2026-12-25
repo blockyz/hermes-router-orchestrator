@@ -10,8 +10,12 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 
 try:  # package-qualified context (repository root on sys.path)
+    from router.liveness import live as route_live
+    from router.liveness import snapshot
     from router.registry import ROUTER_DB
 except ImportError:  # standalone context: router/ directory itself on sys.path
+    from liveness import live as route_live  # type: ignore[no-redef]
+    from liveness import snapshot  # type: ignore[no-redef]
     from registry import ROUTER_DB  # type: ignore[no-redef]  # dual-context import fallback
 
 
@@ -182,11 +186,12 @@ class Scheduler:
     def __init__(self, db_path: str = ROUTER_DB, shadow_mode: bool = False):
         self.db_path = db_path
         self.shadow_mode = shadow_mode
+        self._created: set[str] = set()
         self.excluded: tuple[str, str] | None = None
         self.pinned_route: tuple[str, str, str, str] | None = None
 
     @contextmanager
-    def _transaction(self):
+    def _transaction(self, *, claim: bool = False):
         """Robust SQLite immediate-transaction context manager.
 
         Mirrors the consume_grant() cleanup lifecycle:
@@ -236,6 +241,11 @@ class Scheduler:
                     conn.close()
                 except Exception as ce:  # noqa: BLE001 - cleanup must never fail silently
                     cleanup_exception = ce
+            if claim and primary_exception is None and cleanup_exception is not None:
+                raise sqlite3.OperationalError("Claim committed; cleanup uncertain, hold retained") from cleanup_exception
+            if claim and primary_exception is not None and cleanup_exception is None:
+                # BEGIN never returned or an active transaction rolled back successfully.
+                primary_exception.__dict__["claim_not_committed"] = True
             if primary_exception is not None and cleanup_exception is not None:
                 primary_exception.__cause__ = cleanup_exception
 
@@ -336,10 +346,10 @@ class Scheduler:
                 quota_identity=credential_identity or provider,
                 capability_group=cap_group or "UNKNOWN",
                 task_class=task_class or contract.task_class,
-                execution_mode=adapter or "AGENTIC",
+                execution_mode=adapter or "UNKNOWN",
                 quality_score=q_score if q_score is not None else 0.0,
                 evidence_state=evidence_state or "UNVERIFIED",
-                lifecycle="active" if (live and not retired) else "retired",
+                lifecycle="active" if (live == 1 and retired == 0) else "retired",
                 reserved=(policy == "RESERVED"),
                 disabled=(policy == "DISABLED"),
                 policy=policy,
@@ -352,6 +362,7 @@ class Scheduler:
     def _filter_eligible(self, candidates: list, contract: TaskContract) -> list:
         """Filter candidates by eligibility requirements."""
         eligible = []
+        state = snapshot()
         for c in candidates:
             # 1. Not disabled
             if c.disabled:
@@ -381,6 +392,9 @@ class Scheduler:
             if c.policy not in ("NORMAL", "RESERVED", "DISABLED", "QUARANTINED"):
                 c.rejection_reasons.append("invalid_access_policy")
                 continue
+            if c.execution_mode not in ("AGENTIC", "ONE_SHOT", "MAIN"):
+                c.rejection_reasons.append("unknown_execution_mode")
+                continue
             # 5. Execution mode compatibility
             if contract.allowed_execution_adapters \
                     and c.execution_mode not in contract.allowed_execution_adapters:
@@ -403,6 +417,9 @@ class Scheduler:
             if self.pinned_route and self.pinned_route != (
                     c.model_id, c.provider, c.quota_identity, c.execution_mode):
                 c.rejection_reasons.append("different_continuation_route")
+                continue
+            if not route_live(state, c.provider, c.model_id):
+                c.rejection_reasons.append("no_current_route_evidence")
                 continue
             eligible.append(c)
         return eligible
@@ -560,6 +577,7 @@ class Scheduler:
                      now.strftime("%Y-%m-%dT%H:%M:%SZ"),
                      expires.strftime("%Y-%m-%dT%H:%M:%SZ"), None, "UNKNOWN"))
 
+        self._created.add(reservation_id)
         return {"reservation_id": reservation_id, "quota_identity": quota_identity,
                 "run_id": run_id, "model_id": model_id, "status": "RESERVED",
                 "idempotent": False}
@@ -599,7 +617,7 @@ class Scheduler:
             row = conn.execute("SELECT status FROM quota_reservations WHERE id=?", (reservation_id,)).fetchone()
             if row is None:
                 return None  # Non-existent reservation
-            if row[0] not in ("RESERVED", "UNKNOWN_OUTCOME"):
+            if row[0] != "RESERVED":
                 raise ValueError(f"Cannot consume reservation in state: {row[0]}")
             conn.execute("UPDATE quota_reservations SET status='CONSUMED' WHERE id=?", (reservation_id,))
         return {"reservation_id": reservation_id, "status": "CONSUMED"}
@@ -615,7 +633,7 @@ class Scheduler:
             row = conn.execute("SELECT status FROM quota_reservations WHERE id=?", (reservation_id,)).fetchone()
             if row is None:
                 return None  # Non-existent reservation
-            if row[0] not in ("RESERVED", "UNKNOWN_OUTCOME"):
+            if row[0] != "RESERVED":
                 raise ValueError(f"Cannot release reservation in state: {row[0]}")
             conn.execute("UPDATE quota_reservations SET status='RELEASED' WHERE id=?", (reservation_id,))
         return {"reservation_id": reservation_id, "status": "RELEASED"}
@@ -666,7 +684,24 @@ class Scheduler:
                         RELEASED) or in UNKNOWN_OUTCOME (must be reconciled first).
             None: if the reservation does not exist.
         """
+        try:
+            return self._claim(reservation_id)
+        except sqlite3.Error as exc:
+            if getattr(exc, "claim_not_committed", False) and self.release_unclaimed(reservation_id):
+                raise sqlite3.OperationalError(f"Claim rolled back; released: {exc}") from exc
+            raise sqlite3.OperationalError(f"Claim uncertain or not owned; reconcile: {exc}") from exc
+
+    def release_unclaimed(self, reservation_id: str) -> bool:
+        if reservation_id not in self._created:
+            return False
         with self._transaction() as conn:
+            return conn.execute(
+                "UPDATE quota_reservations SET status='RELEASED' WHERE id=? "
+                "AND status='RESERVED' AND dispatched_at IS NULL", (reservation_id,)
+            ).rowcount == 1
+
+    def _claim(self, reservation_id: str) -> dict | None:
+        with self._transaction(claim=True) as conn:
             row = conn.execute(
                 "SELECT status, dispatched_at, expires_at FROM quota_reservations WHERE id=?",
                 (reservation_id,)
@@ -704,10 +739,11 @@ class Scheduler:
                 }
 
             now = datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
-            conn.execute(
-                "UPDATE quota_reservations SET dispatched_at=? WHERE id=?",
+            if conn.execute(
+                "UPDATE quota_reservations SET dispatched_at=? WHERE id=? AND status='RESERVED' AND dispatched_at IS NULL",
                 (now, reservation_id)
-            )
+            ).rowcount != 1:
+                raise sqlite3.OperationalError("Claim not written")
             return {
                 "reservation_id": reservation_id,
                 "status": status,
@@ -719,7 +755,7 @@ class Scheduler:
         """Clear the dispatched_at marker (used when a dispatch is rolled back)."""
         with self._transaction() as conn:
             conn.execute(
-                "UPDATE quota_reservations SET dispatched_at=NULL WHERE id=? AND dispatched_at IS NOT NULL",
+                "UPDATE quota_reservations SET dispatched_at=NULL WHERE id=? AND status='RELEASED' AND dispatched_at IS NOT NULL",
                 (reservation_id,)
             )
 

@@ -103,7 +103,7 @@ def isolated_db_reserved(tmp_path, monkeypatch):
         allowed_task_classes TEXT, max_tool_invocations INTEGER,
         tool_invocations_used INTEGER DEFAULT 0
     )""")
-    conn.execute("INSERT INTO catalog VALUES ('model-reserved', 'provider', 'cred', 'alias', 'upstream', 'AVAILABLE', 1, 0, NULL)")
+    conn.execute("INSERT INTO catalog VALUES ('model-reserved', 'provider-A', 'cred', 'alias', 'upstream', 'AVAILABLE', 1, 0, NULL)")
     conn.execute("INSERT INTO access_policy VALUES ('model-reserved', 'RESERVED', 'cred')")
     conn.execute("INSERT INTO capability_evidence VALUES ('model-reserved', 'ROUTINE_CODING', 'coding', 'AGENTIC', 'VERIFIED', '85/100', '80/100', '75/100', '70/100', 'test')")
     conn.commit()
@@ -285,7 +285,7 @@ class TestE2EGrantEnforcement:
     def test_e2e_exhausted_grant_blocks(self, isolated_db_reserved):
         """E2E: Exhausted Grant blocks dispatch."""
         grant = grants.issue_grant(
-            model_id="model-reserved", provider="provider",
+            model_id="model-reserved", provider="provider-A",
             quota_identity="cred", run_id="run-1",
             granted_by="user", max_calls=1, max_output_tokens=1000
         )
@@ -352,10 +352,10 @@ class TestE2EGrantEnforcement:
         now = datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
         future = (datetime.now(UTC) + timedelta(hours=1)).strftime("%Y-%m-%dT%H:%M:%SZ")
         
-        conn.execute("INSERT INTO catalog VALUES ('model-reserved', 'provider', 'cred', 'alias', 'upstream', 'AVAILABLE', 1, 0, NULL)")
+        conn.execute("INSERT INTO catalog VALUES ('model-reserved', 'provider-A', 'cred', 'alias', 'upstream', 'AVAILABLE', 1, 0, NULL)")
         conn.execute("INSERT INTO access_policy VALUES ('model-reserved', 'RESERVED', 'cred')")
         conn.execute("""INSERT INTO grants VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
-            ("grant-1", "model-reserved", "provider", "cred", "run-1", "user",
+            ("grant-1", "model-reserved", "provider-A", "cred", "run-1", "user",
              1, 0, 1000, now, future, "active", "ONE_SHOT,AGENTIC", "coding", 1, 0))
         conn.commit()
         conn.close()
