@@ -12,15 +12,24 @@ TOOL = 'advanced_router_run'
 COMMAND = '/advanced-router-orc'
 KEY = 'HERMES_PROVIDER_CLI_PROXY_78966EC8_API_KEY'
 BASE = 'http://127.0.0.1:8317/v1'
+FIELDS = {
+    'root': {'type': 'string'}, 'allowed': {'type': 'array', 'items': {'type': 'string'}, 'minItems': 1, 'maxItems': 2},
+    'prohibited': {'enum': ['all other paths']}, 'command': {'enum': ['python-cases']},
+    'function': {'type': 'string'}, 'cases': {'type': 'array', 'items': {'type': 'array', 'minItems': 2, 'maxItems': 2}, 'minItems': 1, 'maxItems': 32},
+    'constraints': {'enum': ['pure integer function']}, 'evidence': {'enum': ['changes and tests']},
+}
 SCHEMA = {
     'name': TOOL,
-    'description': 'Only for explicit /advanced-router-orc. One bounded coding contract.',
+    'description': 'Only for explicit /advanced-router-orc. Text or disposable Python workspace.',
     'parameters': {'type': 'object', 'additionalProperties': False,
                    'required': ['task', 'contract'], 'properties': {
                        'task': {'type': 'string'},
-                       'contract': {'type': 'object', 'additionalProperties': False,
-                                    'required': ['expected'], 'properties': {
-                                        'expected': {'type': 'string', 'description': 'Exact required output; not sent to model'}}}}}}
+                       'contract': {'oneOf': [
+                           {'type': 'object', 'additionalProperties': False, 'required': ['expected'],
+                            'properties': {'expected': {'type': 'string'}}},
+                           {'type': 'object', 'additionalProperties': False, 'required': list(FIELDS),
+                            'properties': FIELDS}]}}}}
+
 
 
 def register(ctx):

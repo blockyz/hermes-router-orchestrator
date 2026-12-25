@@ -21,7 +21,8 @@ from .operational_slice import OperationalMultiProviderSlice
 class RequestRuntime:
     def __init__(self, *, db_path: str, run_id: str, grant_id: str,
                  adapter: ExecutionAdapter, route_grants: dict[str, str] | None = None,
-                 tools: dict[str, Tool] | None = None, artifact_root: Path | None = None):
+                 tools: dict[str, Tool] | None = None, artifact_root: Path | None = None,
+                 workspace_verifier=None):
         if not db_path or not run_id or not grant_id or adapter is None:
             raise ValueError("Database, run, grant and adapter are required")
         # Enforce exclusive adapter ownership: one RequestRuntime per adapter.
@@ -33,6 +34,7 @@ class RequestRuntime:
                                                      execution_adapter=adapter, route_grants=route_grants)
         self._engine.tools = deepcopy(tools or {})
         self._engine.artifact_root = artifact_root
+        self._engine.workspace_verifier = workspace_verifier
         self._started = Lock()
 
     def cancel(self, reason: str = "user-cancelled") -> None:

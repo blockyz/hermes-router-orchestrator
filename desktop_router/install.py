@@ -7,10 +7,10 @@ home = Path(os.environ['HERMES_HOME']).resolve()
 source = Path(__file__).resolve().parent
 plugin = home / 'plugins/advanced-router-orc'
 skill = home / 'skills/advanced-router-orc'
-if plugin.exists() or skill.exists():
+if (plugin.exists() or skill.exists()) and os.sys.argv[1:] != ['--sync']:
     raise SystemExit('Refusing to overwrite an existing installation')
-plugin.mkdir()
-for name in ('plugin.yaml', '__init__.py', 'worker.py'):
+plugin.mkdir(exist_ok=True)
+for name in ('plugin.yaml', '__init__.py', 'worker.py', 'workspace.py'):
     copyfile(source / name, plugin / name)
 root = source.parent
 for path in [root / 'wp2a_entry_point.py', root / 'wp2a_fixture.py', *(root / 'router').glob('*.py'),
@@ -18,5 +18,5 @@ for path in [root / 'wp2a_entry_point.py', root / 'wp2a_fixture.py', *(root / 'r
     dest = plugin / 'runtime' / path.relative_to(root)
     dest.parent.mkdir(parents=True, exist_ok=True)
     copyfile(path, dest)
-skill.mkdir()
-copyfile(source / 'SKILL.md', skill / 'SKILL.md')
+skill.mkdir(exist_ok=True)
+copyfile(root / 'skills/advanced-router-orc/SKILL.md', skill / 'SKILL.md')

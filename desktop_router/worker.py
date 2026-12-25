@@ -55,16 +55,39 @@ class LocalProxy:
 
 def execute(args, work, catalog, cfg, inventory, wire):
     objective, contract = args['task'], args['contract']
-    if (set(args) != {'task', 'contract'} or set(contract) != {'expected'} or
-            not all(isinstance(v, str) and v.strip() and len(v) <= 8000
-                    for v in (objective, contract['expected']))):
-        raise ValueError('Bounded task and exact acceptance required')
+    if (set(args) != {'task', 'contract'} or not isinstance(contract, dict)
+            or not isinstance(objective, str) or not 0 < len(objective.strip()) <= len(objective) <= 8000):
+        raise ValueError('Invalid task')
+    # Desktop may retain the old strict schema until its gateway restarts.
+    # Require explicit framing on BOTH fields. No inferred workspace from text.
+    marker = 'workspace-v1:'
+    if (objective.startswith(marker) and set(contract) == {'expected'}
+            and isinstance(contract['expected'], str) and contract['expected'].startswith(marker)):
+        objective = objective[len(marker):].strip()
+        contract = json.loads(contract['expected'][len(marker):], object_pairs_hook=_unique)
+        if not objective or not isinstance(contract, dict) or 'expected' in contract:
+            raise ValueError('Invalid workspace envelope')
     run = uuid.uuid4().hex
+    scope = None
+    limits = {'max_output_tokens': 1024, 'max_iterations': 1}
+    if set(contract) == {'expected'}:
+        expected = contract['expected']
+        if not isinstance(expected, str) or not expected.strip() or len(expected) > 8000:
+            raise ValueError('Exact output required')
+        criterion = AcceptanceCriterion('exact', 'Required output', VerificationType.AUTO, expected)
+    else:
+        if __package__:
+            from .workspace import Workspace
+        else:
+            sys.path.insert(0, str(Path(__file__).resolve().parent))
+            from workspace import Workspace
+        scope = Workspace(contract, run)
+        objective = scope.prompt(objective)
+        limits['workspace'] = contract
+        criterion = AcceptanceCriterion('workspace-cases', 'Change and verify', VerificationType.AUTO, contract)
     task = TaskContract(task_id=run, parent_request_id=run, objective=objective,
                         required_capability='ROUTINE_CODING', task_class='coding',
-                        constraints={'max_output_tokens': 1024, 'max_iterations': 1},
-                        acceptance_criteria=[AcceptanceCriterion('exact', 'Required output',
-                                                                 VerificationType.AUTO, contract['expected'])])
+                        constraints=limits, acceptance_criteria=[criterion])
     paths = {'HERMES_CONFIG': cfg, 'ROUTER_PROVIDER_CONFIG': catalog}
     state = {k: hashlib.sha256(v.read_bytes()).hexdigest() for k, v in paths.items()}
     db = registry.ROUTER_DB
@@ -107,7 +130,8 @@ def execute(args, work, catalog, cfg, inventory, wire):
         raise ValueError('No authorized pool')
     adapter = CliProxyApiAdapter(BASE, api_key_env=KEY, http_client=wire, timeout_s=100)
     runtime = RequestRuntime(db_path=db, run_id=run, grant_id='no-default',
-                             route_grants=grants, adapter=adapter)
+                             route_grants=grants, adapter=adapter,
+                             workspace_verifier=scope.verify if scope else None)
     start = time.monotonic()
     result = runtime.execute(ParentRequest(parent_request_id=run, objective=objective, tasks=[task]))
     elapsed = round(time.monotonic() - start, 3)
@@ -115,7 +139,8 @@ def execute(args, work, catalog, cfg, inventory, wire):
         settlement = conn.execute('SELECT status, dispatched_at FROM quota_reservations WHERE run_id=?',
                                   (run,)).fetchall()
     return dict(run_id=run, status=result['status'], duration_s=elapsed, settlement=settlement,
-                output=result['task_outputs'][run], usage=result['usage'])
+                output=result['task_outputs'][run], usage=result['usage'],
+                workspace=scope.report if scope else None)
 
 
 if __name__ == '__main__':

@@ -130,6 +130,7 @@ class OperationalMultiProviderSlice:
         self._result_cache: dict[str, Any] = {}
         self._final_results: dict[str, TaskResult] = {}
         self.tools: dict[str, Tool] = {}
+        self.workspace_verifier: Any = None
         self.artifact_root: Path | None = None
         self.inputs: list[dict] = []
         self.deadline: float | None = None
@@ -199,6 +200,20 @@ class OperationalMultiProviderSlice:
         actual_tool_calls = getattr(invocation_result, "tool_calls", None)
 
         for criterion in task_contract.acceptance_criteria:
+            if (criterion.verification_type == VerificationType.AUTO
+                    and criterion.criterion_id == "workspace-cases"
+                    and self.workspace_verifier is not None):
+                passed = False
+                try:
+                    if not self.is_cancelled():
+                        passed = self.workspace_verifier(task_contract, actual_content) is True
+                except Exception:  # noqa: BLE001 - Never replay uncertain filesystem effects.
+                    passed = False
+                results.append(CriterionResult(
+                    criterion_id=criterion.criterion_id,
+                    verification_outcome=VerificationOutcome.PASSED if passed else VerificationOutcome.FAILED,
+                    verification_provenance="host-workspace-tests"))
+                continue
             if criterion.verification_type == VerificationType.AUTO:
                 if criterion.expected_result is not None:
                     if isinstance(criterion.expected_result, str):
