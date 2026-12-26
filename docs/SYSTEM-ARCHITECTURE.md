@@ -3,6 +3,21 @@
 **Architecture status:** Target architecture; implementation is only partially verified.  
 **Core boundary:** Two systems; one runtime authority.
 
+## Operational decision (2026-12-26)
+
+Preserve the managed lifecycle pending equivalent live evidence. The diagram below is a target, not a list of running services. The actual path is Skill → checked plugin → worker → RequestRuntime → OperationalMultiProviderSlice → integration/lifecycle → protected adapter → local proxy. See [measurements and limits](../note.md).
+
+|Owner|Why keep it; cost or alternative|
+|---|---|
+|Native Hermes, Skill and Desktop guard|Native understanding, decomposition, final prose. Single-use checked arguments prevent a plain turn from authorizing dispatch. Skill text costs prompt space; no second LLM planner.|
+|ParentRequest, DAG, orchestrator|Native can plan and join, but the runtime validates edges, gates children on actual acceptance and checks joined output. Removing this would lose enforcement. Per-request snapshot and topological walk; no durable workflow service.|
+|Registry, liveness, Scheduler|Reviewed bindings, live projection and external evaluations precede selection. Inventory preference is not a score. Hash checks and SQLite reads trade time for drift detection; native labels alone are insufficient.|
+|Resource coordinator, reservations, grants|Admission under SQLite write lock, claim fence and scoped grant consumption are distinct from upstream charges. The added pool record survives rejection even when the reservation is released. More writes, but no separate quota daemon.|
+|Adapter and recovery|One controlled POST per attempt; independent fallback only after classified definitive rejection. No migration of ongoing tool sessions. Native delegation and proxy retries are outside this boundary.|
+|Acceptance, aggregation, accounting, reporting|Executable cases, producer artifacts and exact joins can reject HTTP success. Reuse task attempts and parent rollup; extra verification subprocess and receipt bytes buy testable acceptance and attribution. Hermes still presents the result.|
+
+A thinner alternative would delegate checked edges, acceptance and aggregation back to the host. Native parallel work is demonstrated, but equivalent rejection, settlement and replay guarantees are not. No second orchestrator was added or existing guarantee removed. The common allocation pass replaces per-plan provider-pool checking and runs before provider filtering.
+
 ## 1. System map
 
 ```mermaid

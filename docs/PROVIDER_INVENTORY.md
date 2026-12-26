@@ -2,6 +2,24 @@
 
 The source is the **existing** active profile `skills/model-routing-policy/registry.json` (`models` in approved order), not this table. `router/registry.py` projects the catalog, capability evidence and access policy into SQLite. `desktop_router/worker.py` intersects managed bindings with the local proxy list and user restrictions, fingerprints inventory/config and provisions run grants. Scheduler joins catalog, evidence and policy by unique model ID and checks the current liveness projection (300 s TTL), capability, adapter, tools, lifecycle and internal pool slots. Grant consumption rechecks the binding at dispatch. Internal admission is never evidence of upstream quota.
 
+## Operational evidence and missing information (2026-12-26)
+
+OBSERVED in the active registry: 66 entries, 12 removed, zero passing `managed_evidence`, zero usable `allocations`. No provider inference or inventory request needed: listing an alias cannot cure either missing prerequisite. The old proxy count (79), 37 unmatched, five absent Koskon and access counts 44/26/9 are STALE, not current observations. Current availability, cooldown, shared credential independence, remaining tokens/requests, daily/monthly budgets, reset windows and proxy retry count are UNKNOWN for every group. No alias establishes upstream identity.
+
+|Binding group|Evidence and gaps|Decision|
+|---|---|---|
+|Sealion coding|CONFIGURED 10 RPM, width 4; historical OBSERVED proxy-reported Qwen SEA-LION v5 and native delegation. Not VERIFIED for managed tool continuation, structured output or current capacity.|Block including legacy; no implicit Main allocation.|
+|Six Uno aliases|CONFIGURED 1 RPM, width 1, one `uno-free` group; model scope CONFLICTING with shared restriction. DOCUMENTED mission ceiling: one total per minute. Exact upstream, agentic and tool reliability UNKNOWN.|One pool, serialized; no managed provider enablement.|
+|Five active-mode Koskon rows|Historical task samples below; proxy presence STALE, credential/alias mapping and current tools UNKNOWN.|Block.|
+|WowRouter active-mode row|Historical consultation only; current availability and structured reliability UNKNOWN.|Block.|
+|OAuth, XAI, disabled, removed, unlisted or approval-only|Reserved/excluded or no verified permission; no qualification by inference.|No use.|
+
+### Trusted allocation input (both transports)
+
+Require explicit `enabled:true`, nonempty `evidence_source`, unique exact proxy ID (no alternate `route_name`), normal access and no exclusion/approval requirement. Apply the managed method checks below as well for plans. On each active alias `capacity` must have `source` (review reference), `observed_at` (integer Unix seconds, age under 300 s), `remaining` (positive integer **exclusive free request allocation after reserves and external traffic**), `rpm` and optional `concurrency` (positive integers, default serial). Never copy fixture budgets. Unknown identity must be grouped conservatively or withheld. Use a single stable pool and timestamp per related set. Conflicting provider pools are withheld; shared limits take minima before filtering. Declared `remaining_tokens`, `token_budget`, `tpm` or `cooldown_until` block rather than guess token escrow or reset. Withhold allocations for any other unresolved constraint. No discovery, reset or refresh service. A new timestamp requires new reviewed evidence; never refresh through a cooldown. Provider accounting remains UNKNOWN.
+
+Optional operator `evaluation` on each competing binding: same reviewed `cohort` and rubric, `source`, `method`, `capability`, future Unix `valid_until`, integer `score` 0–100, optional `latency_ms` for ties. Only supply results applicable across that method and capability; no per-prompt judge. Missing or incomparable evaluations leave qualified routes in explicit inventory order. No claim that this finds the strongest model without comparable data.
+
 ## Repository evidence snapshot
 
 |Provider / route ID|Recorded capability and method|Evidence and limits|
