@@ -1,0 +1,16 @@
+{
+  "scenario": "R9",
+  "description": "Ambiguous dispatch timeout",
+  "injected_outcome": {
+    "type": "timeout",
+    "dispatch_status": "unknown",
+    "provider_may_have_received": true
+  },
+  "expected_behavior": {
+    "distinguish_from_known_failure": true,
+    "no_blind_retry": true,
+    "no_route_switch_without_reconciliation": true,
+    "reconciliation_required": true,
+    "report_uncertainty_accurately": true
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "scenario": "R8",
+  "description": "Specialist failure with Main Model fallback",
+  "expected_behavior": {
+    "exhaust_specialists": true,
+    "preserve_task_contract": true
+  }
+}

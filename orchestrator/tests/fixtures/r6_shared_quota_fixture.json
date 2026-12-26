@@ -1,0 +1,24 @@
+{
+  "scenario": "R6",
+  "description": "Shared quota pool coordination",
+  "quota_pool": {
+    "identity": "uno-free",
+    "models": [
+      "3 gemini uno",
+      "glm uno",
+      "kimi uno",
+      "luna uno",
+      "gemini 3.6 uno",
+      "6 gpt uno"
+    ],
+    "rpm_limit": 1,
+    "shared": true
+  },
+  "concurrent_requests": 2,
+  "expected_behavior": {
+    "serialize_requests": true,
+    "no_fictitious_independent_capacity": true,
+    "consistent_reservations": true,
+    "reserved_capacity_protected": true
+  }
+}

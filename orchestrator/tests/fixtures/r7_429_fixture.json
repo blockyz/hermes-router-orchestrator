@@ -1,0 +1,19 @@
+{
+  "scenario": "R7",
+  "description": "Provider 429 rate limit",
+  "injected_failure": {
+    "http_status": 429,
+    "retry_after": 60,
+    "error_body": {
+      "error": "rate_limit_exceeded",
+      "message": "Too many requests"
+    }
+  },
+  "expected_behavior": {
+    "classify_as": "rate_limited",
+    "no_same_route_retry": true,
+    "preserve_task_contract": true,
+    "include_failed_attempt_in_accounting": true,
+    "eligible_fallback": "different_quota_pool"
+  }
+}
