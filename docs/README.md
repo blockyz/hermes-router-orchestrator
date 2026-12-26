@@ -1,6 +1,8 @@
 # Hermes Router & Orchestrator — Canonical Project Reference
 
-[Request runtime and host integration (local branch)](request-runtime.md)
+[Native setup and offline proof](../desktop_router/README.md) · [Runtime](request-runtime.md) · [Route inventory](PROVIDER_INVENTORY.md) · [Product value](PRODUCT_VALUE_AND_DIFFERENTIATION.md) · [Validation](PRODUCT_VALIDATION_PROTOCOL.md) · [Completion evidence](mission-completion/FINAL_REPORT.md)
+
+The authorization and phase record below is historical; this branch does not imply owner acceptance or enable production routing.
 
 **Documentation baseline:** 2026-12-22  
 **Reference set:** Replacement candidate v2  

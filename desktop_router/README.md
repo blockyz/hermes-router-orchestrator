@@ -1,4 +1,12 @@
-# Desktop workspace route — Mission 5
+# Optional managed execution
+
+Try without provider access first. From the repository root, Python 3.14 with pytest and Hypothesis: `python -m pytest -q desktop_router`. With a compatible Hermes Python environment: `python -IB desktop_router/host_smoke.py` (optional final argument: absolute path to the matching bundled `hermes-agent` source). The latter installs in a temporary home, registers the real plugin context and invokes checked dispatch with synthetic HTTP. Expect ordinary denial, accepted hybrid, four calls and one fallback. It is not a Desktop chat. Older hosts lacking `strict_args` or `approval.context.current_tool_call_id` are incompatible; use matching host sources, never remove the guard.
+
+For opt-in use, follow installation below. Review [route evidence and required operator bindings](../docs/PROVIDER_INVENTORY.md) before execution. This is not a generic proxy installer. Requires the original local CLIProxyAPI binding at 127.0.0.1:8317/v1, model.default and configured key environment reference recognized by launch. Use a new host session with the `tasks` schema; a stale tool schema needs reload. Example: `/advanced-router-orc Convert {"x":"a","y":"b,c"} to one CSV row without a header; verify the two cells. No fallback.` Expect one ONE_SHOT child or an explicit block, not a workspace. Inspect task_outputs → attempts → routing and settlement. Verify parent_accepted, not just HTTP. See the [canonical Skill](../skills/advanced-router-orc/SKILL.md) for plan fields.
+
+Up to eight children, two concurrent read-only workers on explicit opt-in, one scratch workspace, four attempts for the iterative tool boundary (fallback attempts also consume iteration headroom), 1024 output tokens per dispatch, 110 s cooperative runtime deadline and 230 s outer process timeout. A hard timeout cannot establish rollback. Reconcile unknown holds before any manual resubmission. Do not send secrets; dependencies transmit accepted response text to the selected downstream provider. No arbitrary repository tests, unrestricted shell, or guarantee that examples express the full objective.
+
+## Installation and legacy workspace
 
 From the repository root with HERMES_HOME set to the intended profile, run `python -B desktop_router/install.py` (add `--sync` to overwrite an existing install after backup). Enable a fresh install with `hermes plugins enable advanced-router-orc --no-allow-tool-override`. Only [the canonical Skill](../skills/advanced-router-orc/SKILL.md) is copied. Compare its SHA-256 to `$HERMES_HOME/skills/advanced-router-orc/SKILL.md`. Use a fresh chat. Requires the existing local proxy and verified Sealion registry used by Mission 4. No configuration is bundled.
 
