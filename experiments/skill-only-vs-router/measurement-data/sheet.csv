@@ -1,0 +1,16 @@
+source,arm,case,paired,outcome,seconds,calls,input,output,known_total,depth,width,continuations
+chain-A:0,A,S3+S4,yes,accepted,30.21,4,14166,909,15075,1,2,1
+chain-B:0,B,S3+S4,yes,accepted,36.662,4,19481,1066,20547,1,2,1
+child:0,B,S2,no,child-only,63.294,3,9630,271,9901,1,1,2
+compat:0,C,S1-compat,no,accepted,4.411,1,?,?,95,1,1,0
+final-direct:0,B,S1,yes,accepted,9.494,1,6612,66,6678,0,1,0
+initial-chain:0,B,S3+S4,no,partial,61.993,2,12326,2714,15040,0,1,1
+live:0,A,S1,no,accepted,9.426,1,3989,61,4050,0,1,0
+live:1,B,S1,no,accepted,11.974,1,6537,231,6768,0,1,0
+live:2,B,ordinary,no,accepted,11.168,1,3989,50,4039,0,1,0
+live:3,B,S1,no,accepted,9.7,1,6537,79,6616,0,1,0
+live:4,A,S1,yes,accepted,8.702,1,3989,50,4039,0,1,0
+live:5,A,decisions,no,accepted,25.508,1,4099,1050,5149,0,1,0
+live:6,B,decisions,no,accepted,27.567,1,6647,1012,7659,0,1,0
+managed:0,C,S1,no,blocked,0.823,0,?,?,?,0,0,0
+router-parent:0,C,S1,no,partial,11.482,1,5399,92,5491,0,1,0

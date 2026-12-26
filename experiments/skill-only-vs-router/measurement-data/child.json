@@ -1,0 +1,50 @@
+{
+  "arm": "B",
+  "case": "S2",
+  "seconds": 63.294,
+  "requests": [
+    {
+      "start": 10.083,
+      "model": "sealion coding",
+      "skill": false,
+      "stream": true,
+      "history": [],
+      "end": 11.303,
+      "status": 200,
+      "reported": "aisingapore/Qwen-SEA-LION-v5-397B-A17B-Plus-NVFP4",
+      "input": 2993,
+      "output": 94
+    },
+    {
+      "start": 53.276,
+      "model": "sealion coding",
+      "skill": false,
+      "stream": true,
+      "history": [
+        "read_file"
+      ],
+      "end": 54.402,
+      "status": 200,
+      "reported": "aisingapore/Qwen-SEA-LION-v5-397B-A17B-Plus-NVFP4",
+      "input": 3157,
+      "output": 132
+    },
+    {
+      "start": 61.44,
+      "model": "sealion coding",
+      "skill": false,
+      "stream": true,
+      "history": [
+        "read_file",
+        "patch"
+      ],
+      "end": 62.335,
+      "status": 200,
+      "reported": "aisingapore/Qwen-SEA-LION-v5-397B-A17B-Plus-NVFP4",
+      "input": 3480,
+      "output": 45
+    }
+  ],
+  "artifact": "def inc(n): return n + 1",
+  "tests": true
+}

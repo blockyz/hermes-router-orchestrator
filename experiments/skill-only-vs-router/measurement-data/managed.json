@@ -1,0 +1,10 @@
+{
+  "seconds": 0.823,
+  "arm": "C",
+  "case": "S1",
+  "status": "BLOCKED",
+  "main_eligibility": "disabled or removed",
+  "parent_accepted": false,
+  "model_calls": 0,
+  "error": "No enabled route in live proxy inventory"
+}

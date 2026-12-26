@@ -1,0 +1,18 @@
+{
+  "seconds": 4.411,
+  "arm": "C",
+  "case": "S1-compat",
+  "status": "SUCCEEDED",
+  "parent_accepted": true,
+  "model_calls": 1,
+  "usage": {
+    "accounting": "ACTUAL",
+    "known_tokens": 95,
+    "total_tokens": 95
+  },
+  "proxy_http": 200,
+  "fallbacks": 0,
+  "duration_s": 3.557,
+  "error": null,
+  "outcome": null
+}

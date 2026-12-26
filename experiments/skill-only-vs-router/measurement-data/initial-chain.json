@@ -1,0 +1,40 @@
+{
+  "epoch": 1798256483.5240283,
+  "arm": "B",
+  "case": "S3+S4",
+  "seconds": 61.993,
+  "requests": [
+    {
+      "start": 6.715,
+      "model": "sealion coding",
+      "skill": true,
+      "stream": true,
+      "history": [],
+      "results": [],
+      "inputs": [],
+      "end": 8.476,
+      "status": 200,
+      "finish": 42.529,
+      "reported": "aisingapore/Qwen-SEA-LION-v5-397B-A17B-Plus-NVFP4",
+      "input": 6146,
+      "output": 1800
+    },
+    {
+      "start": 43.037,
+      "model": "sealion coding",
+      "skill": true,
+      "stream": true,
+      "history": [],
+      "results": [],
+      "inputs": [],
+      "end": 44.045,
+      "status": 200,
+      "finish": 61.705,
+      "reported": "aisingapore/Qwen-SEA-LION-v5-397B-A17B-Plus-NVFP4",
+      "input": 6180,
+      "output": 914
+    }
+  ],
+  "answer": "1739:2581",
+  "steps": []
+}
