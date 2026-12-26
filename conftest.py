@@ -52,6 +52,8 @@ def current_fixture_observation(offline_routes):
     # A full Windows run can exceed the five-minute liveness TTL. Each test
     # starts with fresh synthetic evidence; never refresh during a test.
     state = json.loads(offline_routes.read_bytes())
-    if time.time() - state["observed_at"] >= 60:
-        state["observed_at"] = int(time.time())
+    # Windows wall-clock corrections can also leave a synthetic sample in the future.
+    now = int(time.time())
+    if not 0 <= now - state["observed_at"] < 60:
+        state["observed_at"] = now
         offline_routes.write_text(json.dumps(state))

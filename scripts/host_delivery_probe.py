@@ -41,14 +41,14 @@ spec.loader.exec_module(plugin)
 mgr = plugins._delivery_manager()
 
 
-class Context:
-    register_tool = staticmethod(registry.register)
-
-    def register_hook(self, k, fn):
-        mgr._hooks.setdefault(k, []).append(fn)
-
-
-plugin.register(Context())
+plugin.register(
+    plugins.PluginContext(
+        plugins.PluginManifest(
+            name="advanced-router-orc", source="user", path=str(path.parent)
+        ),
+        mgr,
+    )
+)
 import subprocess
 import time
 
@@ -93,7 +93,7 @@ if not (home / "config.yaml").exists():
     (home / "config.yaml").write_text("{}")
 realrun = subprocess.run
 real_launch = plugin.launch
-BOOT = "import http.client, json, runpy, sys\nfrom unittest.mock import Mock\nclass Wire:\n    def request(self, method, path, body=None, headers=None):\n        self.method = method\n        self.body = body\n    def getresponse(self):\n        data = {'data':[{'id':'z'},{'id':'sealion coding'}]}\n        status = 200\n        if self.method == 'POST':\n            open(sys.argv[2],'a').write(json.loads(self.body)['model']+'\\n')\n            if sys.argv[3]=='unknown':raise TimeoutError('lost')\n            status = 402 if sys.argv[3]=='fallback' and json.loads(self.body)['model'] == 'z' else 200\n            data = {'choices':[{'message':{'content':'17'},'finish_reason':'stop'}]}\n        return Mock(status=status, read=lambda n:json.dumps(data).encode(), getheaders=lambda:[])\n    def close(self): pass\nhttp.client.HTTPConnection = lambda *a, **k: Wire()\nrunpy.run_path(sys.argv[1],run_name='__main__')"
+BOOT = "import http.client, json, runpy, sys\nfrom unittest.mock import Mock\nclass Wire:\n    def request(self, method, path, body=None, headers=None):\n        self.method = method\n        self.body = body\n    def getresponse(self):\n        data = {'data':[{'id':'z'},{'id':'sealion coding'}]}\n        status = 200\n        if self.method == 'POST':\n            open(sys.argv[2],'a').write(json.loads(self.body)['model']+'\\n')\n            if sys.argv[3]=='unknown':raise TimeoutError('lost')\n            status = 402 if sys.argv[3]=='fallback' and json.loads(self.body)['model'] == 'z' else 200\n            data = {'choices':[{'message':{'content':sys.argv[4]},'finish_reason':'stop'}]}\n        return Mock(status=status, read=lambda n:json.dumps(data).encode(), getheaders=lambda:[])\n    def close(self): pass\nhttp.client.HTTPConnection = lambda *a, **k: Wire()\nrunpy.run_path(sys.argv[1],run_name='__main__')"
 ledger = home / "advanced-router-runtime/router.db"
 records: list[dict] = []
 from hermes_state import SessionDB
@@ -104,7 +104,13 @@ sessions = SessionDB(home / "state.db")
 assert build_skill_invocation_message("/model-intelligence", "inspect")
 
 
+REVIEW = "Review def inclusive(n): return sum(range(1,n)) for endpoint errors and suggest a fix."
+FINDING = "range excludes n. Use sum(range(1, n + 1)) and test n=1 and n=3."
+
+
 def check(case):
+    review = case == "review"
+    objective = REVIEW if review else "compute 8+9"
     events = []
     started = []
     calls = []
@@ -146,7 +152,19 @@ def check(case):
         started.append(case)
         if case == "startup":
             raise OSError("controlled startup failure")
-        proc = realrun([*cmd[:-1], "-c", BOOT, cmd[-1], str(log), case], *args, **kw)
+        proc = realrun(
+            [
+                *cmd[:-1],
+                "-c",
+                BOOT,
+                cmd[-1],
+                str(log),
+                case,
+                FINDING if review else "17",
+            ],
+            *args,
+            **kw,
+        )
         assert proc.returncode == 0
         return proc
 
@@ -187,7 +205,10 @@ def check(case):
             pass
         elif n == 1 and case != "ordinary":
             if case in ("removed", "plugin"):
-                registry.deregister(plugin.TOOL)
+                # PluginContext installs into the active profile, not the global map.
+                assert registry.get_entry(plugin.TOOL) is not None
+                registry.deregister(plugin.TOOL, scope=registry.current_scope_key())
+                assert registry.get_entry(plugin.TOOL) is None
                 if case == "plugin":
                     mgr._hooks.pop("pre_tool_call", None)
                     mgr._hooks.pop("pre_llm_call", None)
@@ -201,13 +222,17 @@ def check(case):
                             "name": "advanced_router_run",
                             "arguments": json.dumps(
                                 {
-                                    "task": "compute",
+                                    "task": objective,
                                     "contract": {
                                         "tasks": [
                                             {
                                                 "id": "solve",
-                                                "objective": "compute 8+9",
-                                                "expected": "17",
+                                                "objective": objective,
+                                                **(
+                                                    {"deliverable": "text"}
+                                                    if review
+                                                    else {"expected": "17"}
+                                                ),
                                             }
                                         ],
                                         "recover": True,
@@ -285,7 +310,7 @@ def check(case):
 
     text = build_skill_invocation_message(
         "/advanced-router-orc",
-        "--allow-main compute 8+9" if case == "fallback" else "compute 8+9",
+        "--allow-main compute 8+9" if case == "fallback" else objective,
     )
     assert text
     with (
@@ -382,14 +407,16 @@ def check(case):
         ["z", "sealion coding"]
         if case == "fallback"
         else ["z"]
-        if case in ("available", "parallel", "gate", "ledger", "unknown")
+        if case in ("available", "review", "parallel", "gate", "ledger", "unknown")
         else []
     )
     assert len(started) == int(bool(posts) or case in ("startup", "denied"))
     print(row)
     records.append(row)
     expected = (
-        "17"
+        FINDING
+        if review
+        else "17"
         if case in ("available", "fallback", "parallel")
         else (
             plugin.delivery.UNKNOWN
@@ -405,12 +432,17 @@ def check(case):
     assert len(calls) == 1 and not cl._router_turns
     if case == "removed":
         registry.register(
-            plugin.TOOL, "advanced_router", plugin.SCHEMA, lambda *a, **k: "disabled"
+            plugin.TOOL,
+            "advanced_router",
+            plugin.SCHEMA,
+            lambda *a, **k: "disabled",
+            scope=registry.current_scope_key(),
         )
 
 
 for scenario in [
     "available",
+    "review",
     "fallback",
     "startup",
     "gate",
