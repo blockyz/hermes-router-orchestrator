@@ -679,6 +679,7 @@ class OperationalMultiProviderSlice:
                 conversation.remaining = self.token_limit - self.known_tokens
             before = self.protected_adapter.grant_consumptions
             active_scheduler = coordinator.scheduler_adapter.scheduler
+            started = time.monotonic()
             response = self._execute_attempt(task_contract, coordinator, previous, conversation)
             if not response.get("reservation_id"):
                 if prior is not None:
@@ -700,11 +701,17 @@ class OperationalMultiProviderSlice:
             attempt.update(grant_consumed=self.protected_adapter.grant_consumptions > before,
                            adapter_invoked=self.protected_adapter.adapter_invoked,
                            provider_acceptance="UNKNOWN" if self.protected_adapter.adapter_invoked else "NOT_SENT")
+            attempt.update(duration_s=round(time.monotonic() - started, 6),
+                           dispatched_alias=invocation.requested_model if invocation and
+                           invocation.evidence.get("http_status") else None)
             attempt.update(transport=invocation.evidence.get("error_class") if invocation else None,
                            reported_model=invocation.evidence.get("reported_model") if invocation else None,
                            routing=active_scheduler.receipt,
                            role="main_worker" if attempt["selected_model"] == self.scheduler.main_model else "specialist",
                            kind="initial" if not attempts else "continuation" if "tools" in attempts[-1] else "fallback")
+            if active_scheduler.inventory_order:
+                active_scheduler.finish_call(attempt["reservation_id"], attempt["http_status"],
+                                             attempt["adapter_invoked"])
             attempts.append(attempt)
             usage = attempt["token_usage"] or {}
             if usage.get("accounting") == "ACTUAL" and type(usage.get("total_tokens")) is int:

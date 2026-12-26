@@ -6,6 +6,7 @@ import os
 import subprocess
 import sys
 import tempfile
+import time
 from pathlib import Path
 from unittest.mock import patch
 
@@ -63,6 +64,13 @@ def main(home):
             "provider": p,
             "shared_quota_group": p,
             "verification_status": "verified",
+            "capacity": {
+                "observed_at": int(time.time()),
+                "remaining": 10,
+                "rpm": 10,
+                "concurrency": 2,
+                "source": "fixture",
+            },
             "enabled": True,
             "managed_worker": True,
             "usage_mode": "active",

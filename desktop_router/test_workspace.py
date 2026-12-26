@@ -1,5 +1,6 @@
 import json
 import os
+import time
 from pathlib import Path
 from unittest.mock import Mock
 
@@ -28,6 +29,15 @@ def job(tmp_path, monkeypatch):
         "provider": "sealion",
         "usage_mode": "agentic",
         "verification_status": "verified",
+        "capacity": {
+            "observed_at": int(time.time()),
+            "remaining": 10,
+            "rpm": 10,
+            "concurrency": 2,
+            "source": "fixture",
+        },
+        "enabled": True,
+        "evidence_source": "fixture",
         "agentic": True,
         "shared_quota_group": "sealion",
     }

@@ -10,10 +10,12 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 
 try:  # package-qualified context (repository root on sys.path)
+    from router.capacity import available, finish
     from router.liveness import live as route_live
     from router.liveness import snapshot
     from router.registry import ROUTER_DB
 except ImportError:  # standalone context: router/ directory itself on sys.path
+    from capacity import available, finish  # type: ignore[no-redef]
     from liveness import live as route_live  # type: ignore[no-redef]
     from liveness import snapshot  # type: ignore[no-redef]
     from registry import ROUTER_DB  # type: ignore[no-redef]  # dual-context import fallback
@@ -267,13 +269,9 @@ class Scheduler:
         # Step 2: Filter eligibility
         eligible = self._filter_eligible(candidates, contract)
 
-        # Step 3: Rank by quality
-        ranked = self._rank_by_quality(eligible, contract)
-
-        # Step 4: Check quota and capacity
-        quota_ok = self._check_quota(ranked, contract)
-
-        # Step 5: Select best
+        # Rank only routes that can compete for this dispatch. Held Main and
+        # exhausted pools must not invalidate comparable specialist evidence.
+        quota_ok = self._check_quota(eligible, contract)
         if self.main_model:
             specialists = [c for c in quota_ok if c.model_id != self.main_model]
             if specialists:
@@ -281,6 +279,7 @@ class Scheduler:
                     if c.model_id == self.main_model:
                         c.rejection_reasons.append("main_held_in_reserve")
                 quota_ok = specialists
+        quota_ok = self._rank_by_quality(quota_ok, contract)
         selected = quota_ok[0] if quota_ok else None
 
         # Step 6: Build decision record
@@ -320,6 +319,7 @@ class Scheduler:
                         "upstream_quota": decision.provider_quota_state,
                         "capability": decision.capability_evidence,
                         "tool_calling": selected.tool_calling if selected else None,
+                        "quality_source": selected.quality_provenance if selected and selected.quality_comparable else None,
                         "access": selected.policy if selected else None,
                         "capacity": decision.quota_state}
         return decision
@@ -450,6 +450,31 @@ class Scheduler:
             eligible.append(c)
         return eligible
 
+    @staticmethod
+    def _apply_evaluations(eligible, evaluations):
+        """Use only external, like-for-like results; never derive scores here."""
+        cohort = None
+        for candidate in eligible:
+            item = evaluations.get(candidate.model_id)
+            if (not isinstance(item, dict) or not isinstance(item.get("source"), str)
+                    or not item["source"].strip() or not isinstance(item.get("cohort"), str)
+                    or not item["cohort"].strip() or item.get("method") != candidate.execution_mode
+                    or item.get("capability") != candidate.capability_group
+                    or type(item.get("valid_until")) is not int
+                    or item["valid_until"] <= datetime.now(UTC).timestamp()
+                    or type(item.get("score")) is not int or not 0 <= item["score"] <= 100
+                    or (cohort is not None and cohort != item["cohort"])):
+                return
+            cohort = item["cohort"]
+        for candidate in eligible:
+            item = evaluations[candidate.model_id]
+            candidate.quality_comparable = True
+            candidate.quality_score = item["score"]
+            candidate.quality_provenance = item["source"]
+            latency = item.get("latency_ms")
+            if type(latency) is int and 0 <= latency <= 3600000:
+                candidate.latency_p50_s = latency / 1000
+
     def _rank_by_quality(self, eligible: list, contract: TaskContract) -> list:
         """Rank eligible candidates by quality.
 
@@ -471,6 +496,8 @@ class Scheduler:
         def order(c):
             return self.inventory_order.index(c.model_id) if self.inventory_order else c.model_id
 
+        if self.inventory_order:
+            self._apply_evaluations(eligible, snapshot().get("evaluations", {}))
         # Check comparability
         comparable = [c for c in eligible if c.quality_comparable]
         all_comparable = len(comparable) == len(eligible) and len(eligible) > 0
@@ -497,37 +524,27 @@ class Scheduler:
             "OR status='UNKNOWN_OUTCOME')", (pool, now.strftime("%Y-%m-%dT%H:%M:%SZ"))
         ).fetchone()[0]
 
+    def _pool_open(self, conn, pool, now):
+        active = self._active_count(conn, pool, now)
+        if self.inventory_order:
+            return available(conn, pool, snapshot().get("allocations", {}).get(pool), active)
+        if pool == "uno-free":
+            # Low-level reservation API: never turn six aliases into six slots.
+            cutoff = (now - timedelta(seconds=60)).strftime("%Y-%m-%dT%H:%M:%SZ")
+            return not active and not conn.execute(
+                "SELECT 1 FROM quota_reservations WHERE quota_identity=? AND dispatched_at>=?",
+                (pool, cutoff)).fetchone()
+        return active < 10  # Legacy internal harness ceiling, not provider permission.
+
     def _check_quota(self, ranked: list, contract: TaskContract) -> list:
-        """Check internal concurrency capacity for ranked candidates.
-
-        This is an INTERNAL concurrency safeguard, NOT Provider quota
-        enforcement. It prevents the system from overloading itself by
-        limiting concurrent reservations per quota identity. It does NOT
-        represent, confirm, or deduct Provider RPM/TPM/daily/monthly quotas.
-
-        Shared quota identities: models sharing the same credential identity
-        (i.e., the same Provider quota pool) share the same internal capacity
-        ceiling. This prevents independent over-consumption of the same pool.
-
-        The internal ceiling is an operator-defined safety limit. It is NOT
-        a Provider-reported limit. Provider capacity remains UNKNOWN unless
-        the Provider explicitly reports it.
-        """
+        """Advisory filter; reservation repeats the check under BEGIN IMMEDIATE."""
         eligible = []
-
         with self._transaction() as conn:
             for candidate in ranked:
-                active = self._active_count(conn, candidate.quota_identity, datetime.now(UTC))
-
-                # Internal concurrency ceiling: 10 concurrent requests per
-                # quota identity. This is an operator-defined safety ceiling,
-                # NOT a Provider limit. Provider quota remains UNKNOWN.
-                internal_ceiling = 10
-                if active < internal_ceiling:
+                if self._pool_open(conn, candidate.quota_identity, datetime.now(UTC)):
                     eligible.append(candidate)
                 else:
                     candidate.rejection_reasons.append("internal_capacity_exceeded")
-
         return eligible
 
     def create_reservation(self, quota_identity: str, run_id: str, model_id: str,
@@ -577,13 +594,7 @@ class Scheduler:
                         "idempotent": True
                     }
 
-            active = self._active_count(conn, quota_identity, now)
-
-            # Internal concurrency ceiling: 10 concurrent requests per
-            # quota identity. This is an operator-defined safety ceiling,
-            # NOT a Provider limit.
-            internal_ceiling = 10
-            if active >= internal_ceiling:
+            if not self._pool_open(conn, quota_identity, datetime.now(UTC)):
                 raise PermissionError(
                     f"Internal capacity exceeded for quota identity: "
                     f"{quota_identity} (internal ceiling, NOT Provider quota)")
@@ -717,10 +728,18 @@ class Scheduler:
         """
         try:
             return self._claim(reservation_id)
+        except ValueError:
+            if self.inventory_order:
+                self.release_unclaimed(reservation_id)
+            raise
         except sqlite3.Error as exc:
             if getattr(exc, "claim_not_committed", False) and self.release_unclaimed(reservation_id):
                 raise sqlite3.OperationalError(f"Claim rolled back; released: {exc}") from exc
             raise sqlite3.OperationalError(f"Claim uncertain or not owned; reconcile: {exc}") from exc
+
+    def finish_call(self, reservation_id, status, sent):
+        with self._transaction() as conn:
+            finish(conn, reservation_id, status, sent)
 
     def release_unclaimed(self, reservation_id: str) -> bool:
         if reservation_id not in self._created:
@@ -769,6 +788,13 @@ class Scheduler:
                     "already_dispatched": True,
                 }
 
+            if self.inventory_order:
+                pool = conn.execute("SELECT quota_identity FROM quota_reservations WHERE id=?",
+                                    (reservation_id,)).fetchone()[0]
+                limit = snapshot().get("allocations", {}).get(pool)
+                if not available(conn, pool, limit, 0):
+                    raise ValueError("Pool allocation no longer available")
+                conn.execute("INSERT INTO pool_calls(reservation,pool) VALUES (?,?)", (reservation_id, pool))
             now = datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
             if conn.execute(
                 "UPDATE quota_reservations SET dispatched_at=? WHERE id=? AND status='RESERVED' AND dispatched_at IS NULL",

@@ -50,6 +50,11 @@ def snapshot() -> dict[str, Any]:
 
 
 def live(state, provider, model) -> bool:
+    if "allocations" in state:
+        pool = state.get("bindings", {}).get(model)
+        limit = state["allocations"].get(pool)
+        if not limit or not 0 <= time.time() - limit["observed_at"] < 300:
+            return False
     return bool(
         provider
         and model

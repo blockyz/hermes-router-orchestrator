@@ -244,6 +244,8 @@ def init_router_db():
         reserved_at TEXT, expires_at TEXT, actual_usage TEXT,
         accounting_confidence TEXT, status TEXT, idempotency_key TEXT UNIQUE,
         dispatched_at TEXT)""")
+    conn.execute("""CREATE TABLE IF NOT EXISTS pool_calls (
+        reservation TEXT PRIMARY KEY, pool TEXT NOT NULL, finished REAL, rejected INTEGER DEFAULT 0)""")
     conn.execute("""CREATE TABLE IF NOT EXISTS grants (
         grant_id TEXT PRIMARY KEY, model_id TEXT, provider TEXT,
         quota_identity TEXT, run_id TEXT, granted_by TEXT, max_calls INTEGER,

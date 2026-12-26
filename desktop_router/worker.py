@@ -31,6 +31,7 @@ from orchestrator.contracts import (
 from orchestrator.dag import validate_dag
 from orchestrator.runtime import RequestRuntime
 from router import registry
+from router.capacity import allocations
 from router.grants import issue_grant
 from router.liveness import _unique
 
@@ -278,11 +279,26 @@ def execute(args, work, catalog, cfg, inventory, wire):
     rows = json.loads(catalog.read_bytes(), object_pairs_hook=_unique)["models"]
     main_state = "not in inventory" if managed else "legacy"
     models = {}
+    bindings = {}
     evidence = []
-    pools = {}
+    limits_by_pool = allocations(rows)
     for row in rows:
         model = row.get("model_id")
         provider = row.get("provider")
+        if (
+            row.get("shared_quota_group") not in limits_by_pool
+            or row.get("enabled") is not True
+            or row.get("access_policy", "NORMAL") != "NORMAL"
+            or row.get("approval_required", False) is not False
+            or row.get("excluded", False) is not False
+            or row.get("route_name", model) != model
+            or not isinstance(row.get("evidence_source"), str)
+            or not row["evidence_source"].strip()
+        ):
+            if managed and model == main:
+                main_state = "missing capacity or authorization"
+            continue
+        bindings[model] = row["shared_quota_group"]
         if managed and provider not in contract.get("providers", [provider]):
             if model == main:
                 main_state = "excluded by request"
@@ -309,9 +325,6 @@ def execute(args, work, catalog, cfg, inventory, wire):
             if model == main and not contract.get("recover"):
                 continue
             if entry and model in inventory:
-                pool = row["shared_quota_group"]
-                if pools.setdefault(provider, pool) != pool:
-                    raise ValueError("Conflicting provider pools")
                 if (
                     sum(r.get("model_id", r.get("route_name")) == model for r in rows)
                     != 1
@@ -328,7 +341,6 @@ def execute(args, work, catalog, cfg, inventory, wire):
             and row.get("agentic") is True
             and row.get("shared_quota_group") == provider
             and not row.get("removed")
-            and row.get("enabled", True) is True
             and not row.get("reserved")
         ):
             if sum(r.get("model_id", r.get("route_name")) == model for r in rows) != 1:
@@ -341,15 +353,22 @@ def execute(args, work, catalog, cfg, inventory, wire):
                 "status": "BLOCKED",
                 "parent_accepted": False,
                 "main_eligibility": main_state,
-                "error": "No enabled route in live proxy inventory",
+                "error": "No authorized route with current capacity and verified binding",
+                "objective": objective,
+                "usage": {"accounting": "UNKNOWN", "total_tokens": None},
                 "model_calls": 0,
                 "duration_s": time.monotonic() - start,
                 "settlement": [],
                 "task_outputs": {
-                    t.task_id: {"status": "blocked", "attempts": []} for t in tasks
+                    t.task_id: {
+                        "objective": t.objective,
+                        "status": "blocked",
+                        "attempts": [],
+                    }
+                    for t in tasks
                 },
             }
-        raise ValueError("No enabled route in live proxy inventory")
+        raise ValueError("No authorized legacy route with current capacity")
     projection = work / "routes.json"
     os.environ.update(
         {k: str(v) for k, v in paths.items()},
@@ -358,6 +377,13 @@ def execute(args, work, catalog, cfg, inventory, wire):
     )
     state.update(
         observed_at=int(time.time()),
+        allocations=limits_by_pool,
+        bindings=bindings,
+        evaluations={
+            row["model_id"]: row["evaluation"]
+            for row in rows
+            if row.get("model_id") in models and "evaluation" in row
+        },
         providers=dict.fromkeys(models.values(), True),
         models=models,
         options={},
@@ -379,7 +405,7 @@ def execute(args, work, catalog, cfg, inventory, wire):
             grants[model] = issue_grant(
                 model,
                 provider,
-                pools.get(provider, provider),
+                bindings[model],
                 run,
                 "advanced-router-orc",
                 sum(2 * t.constraints["max_iterations"] - 1 for t in tasks),
@@ -441,8 +467,21 @@ def execute(args, work, catalog, cfg, inventory, wire):
     ]
     for attempt in attempts:
         attempt["settlement"] = statuses.get(attempt["reservation_id"])
+    measured = [
+        a["token_usage"]
+        for a in attempts
+        if (a["token_usage"] or {}).get("accounting") == "ACTUAL"
+    ]
     return {
         **result,
+        "coverage": {
+            "observed": len(measured),
+            "attempted": len(attempts),
+            "input": sum(u["prompt_tokens"] for u in measured) if measured else None,
+            "output": sum(u["completion_tokens"] for u in measured)
+            if measured
+            else None,
+        },
         "main_eligibility": main_state,
         "duration_s": elapsed,
         "settlement": settlement,

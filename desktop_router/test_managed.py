@@ -1,5 +1,6 @@
 import json
 import os
+import time
 from unittest.mock import Mock
 
 import pytest
@@ -15,6 +16,13 @@ def route(name, provider, mode="ONE_SHOT"):
         "model_id": name,
         "usage_mode": "active",
         "verification_status": "verified",
+        "capacity": {
+            "observed_at": int(time.time()),
+            "remaining": 10,
+            "rpm": 10,
+            "concurrency": 2,
+            "source": "fixture",
+        },
         "shared_quota_group": provider,
         "managed_worker": True,
         "enabled": True,
