@@ -1,0 +1,2 @@
+# Native baseline · 2026-12-26
+Fetched experiment at ea2144d8c1d07b4caabd703295b324fa0fa2169a into new worktree. Remote and local main e1c1540815bd740be42e38b4c322a209fb3d299d (untracked work left alone); C 8af9c27203ea8e82dd3c2991f7ceffc6a6f7e60d. No production edits. Use disposable homes. Configured Main cli-proxy/sealion coding differs from outer session astra xi; never infer inherited route. Koskon prior disabled report; withhold shared pool. No managed Main opt-in in policy. Next: schema variants, isolated execution and measurement.

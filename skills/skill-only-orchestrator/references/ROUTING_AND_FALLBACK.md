@@ -76,10 +76,10 @@ A safe fallback sequence is:
 1. Attempt the best eligible non-Main route.
 2. Inspect its actual outcome. Distinguish a known model/provider failure from a task-quality/acceptance failure and from an ambiguous execution outcome.
 3. If the outcome is a known failure and another eligible non-Main route exists, try the next route once, preserving the exact Task Contract.
-4. After all eligible non-Main routes have failed with known outcomes, use `main-fallback` only if a configured child route exists and the live schema exposes it. It must map to the user's current Main Model, not merely a model with a similar display name.
-5. Do not fallback again after `main-fallback`.
+4. After all eligible non-Main routes have failed with known outcomes, use the designated Main alias only if a configured child route exists and the live schema exposes it. It must map to the user's current Main Model, not merely a model with a similar display name.
+5. Do not fallback again after the designated Main alias.
 
-The fallback route is a normal child route in the native delegation provider; it is not the parent's direct answer. A recommended setup is an Advanced Delegation `model_map` entry whose label is exactly `main-fallback` and whose provider/model pair matches the configured Main Model. Preserve the Main Model's normal default configuration; this named route is only for explicit child fallback.
+The fallback route is a normal child route in the native delegation provider; it is not the parent's direct answer. A recommended setup is an Advanced Delegation `model_map` entry whose provider/model pair matches the configured Main Model. Preserve the Main Model's normal default configuration; this named route is only for explicit child fallback.
 
 Do not treat all failures alike:
 
@@ -101,8 +101,8 @@ Before claiming that the fallback is configured, verify all of the following:
 
 - Advanced Delegation `model_map` (or an explicitly supported equivalent) is active.
 - The live `delegate_task` schema exposes the per-task route selector.
-- The exact `main-fallback` label appears in the allowed options.
-- The route label's user-visible description identifies it as the reserved final fallback.
+- The exact designated Main alias appears in the allowed options.
+- The approved mapping identifies the alias as Main; an ordinary alias may serve this role without renaming it.
 - Its configured provider/model pair matches the current Main Model.
 - The user has authorized use of that capacity for task fallback.
 

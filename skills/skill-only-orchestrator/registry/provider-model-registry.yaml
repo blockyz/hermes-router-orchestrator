@@ -1,0 +1,582 @@
+{
+  "observed_at": "2026-12-26",
+  "freshness": "Invalidate on profile, schema, policy or gateway change; never cache quota. Missing or null = UNKNOWN.",
+  "source": {
+    "CONFIGURED": "default model_map, local model-routing-policy registry (nonremoved only)",
+    "OBSERVED": "local catalog metadata, not inference; coding evidence from 8af9c27 docs/PROVIDER_INVENTORY and hybrid-orchestration (historical; dates, raw oracles and usage unknown)",
+    "DOCUMENTED": "local restrictions in hybrid-orchestration and owner policy, not provider SLA",
+    "VERIFIED": "schema only: see readiness report"
+  },
+  "main": "cli-proxy/sealion coding",
+  "fallback": "sealion-coding only with current exact binding and explicit permission; not automatic",
+  "routes": [
+    {
+      "option": "sealion-coding",
+      "provider": "cli-proxy",
+      "model": "sealion coding",
+      "pool": "sealion",
+      "main_match": true,
+      "binding": "CONFIGURED",
+      "catalog_observed": true,
+      "mode": "agentic",
+      "tools": "registry reports verified; current execution UNKNOWN",
+      "historical": "routine coding n=7; debugging listed, outcome unknown",
+      "remaining": null,
+      "policy": "conditional normal free"
+    },
+    {
+      "option": "fast-code",
+      "provider": "cli-proxy",
+      "model": "coder flash koskon",
+      "pool": "koskon",
+      "main_match": false,
+      "binding": "CONFIGURED",
+      "catalog_observed": false,
+      "mode": "agentic",
+      "tools": "registry reports verified; current execution UNKNOWN",
+      "historical": "coding 7/7, 2.7s reported",
+      "remaining": null,
+      "policy": "withhold"
+    },
+    {
+      "option": "deep-debug",
+      "provider": "cli-proxy",
+      "model": "nemo 3 ulrta koskon",
+      "pool": "koskon",
+      "main_match": false,
+      "binding": "CONFIGURED",
+      "catalog_observed": false,
+      "mode": "agentic",
+      "tools": "registry reports verified; current execution UNKNOWN",
+      "historical": "debugging/review; 7/7 aggregate reported",
+      "remaining": null,
+      "policy": "withhold"
+    },
+    {
+      "option": "deep-reasoning",
+      "provider": "cli-proxy",
+      "model": "nemo 3 ulrta koskon",
+      "pool": "koskon",
+      "main_match": false,
+      "binding": "CONFIGURED",
+      "catalog_observed": false,
+      "mode": "agentic",
+      "tools": "registry reports verified; current execution UNKNOWN",
+      "historical": "architecture/reasoning; same model evidence as deep-debug, not independent",
+      "remaining": null,
+      "policy": "withhold"
+    }
+  ],
+  "restrictions": {
+    "reserved_approval_required": [
+      "codex-oauth",
+      "copilot-oauth"
+    ],
+    "excluded": [
+      "xai-oauth",
+      "PiRouter",
+      "FreeAI",
+      "auto deepsick orc"
+    ],
+    "disabled": [
+      "aether",
+      "merkium"
+    ],
+    "other": "No child dispatch outside approved schema; active in historical catalog does not grant access."
+  },
+  "pools": {
+    "koskon": "12 RPM shared, concurrency 3 historical, internal UTC 300000 tokens with 100000 reserve. STALE access; absent from proxy list.",
+    "sealion": "10 RPM coding; count parent and children together conservatively; wider pool UNKNOWN",
+    "uno": "1 RPM per model, advisory only, no retries",
+    "wowrouter": "1000 registry claim unverified; internal conservative 20 RPM, no selectable route",
+    "gemini-oauth": "flash lite 15 RPM documented locally, disabled"
+  },
+  "inventory": [
+    {
+      "provider": "codex-oauth",
+      "model_id": "gpt-5.6-luna",
+      "upstream_model_id": "gpt-5.6-luna",
+      "usage_mode": "disabled",
+      "rpm": null,
+      "max_concurrency": 1,
+      "tool_calling": "unverified"
+    },
+    {
+      "provider": "codex-oauth",
+      "model_id": "gpt-image-2.5-flare",
+      "upstream_model_id": "gpt-image-2.5-flare",
+      "usage_mode": "disabled",
+      "rpm": null,
+      "max_concurrency": 1,
+      "tool_calling": "unverified"
+    },
+    {
+      "provider": "codex-oauth",
+      "model_id": "gpt-image-2.5-sunburst",
+      "upstream_model_id": "gpt-image-2.5-sunburst",
+      "usage_mode": "disabled",
+      "rpm": null,
+      "max_concurrency": 1,
+      "tool_calling": "unverified"
+    },
+    {
+      "provider": "copilot-oauth",
+      "model_id": "copilot/fusion-standard",
+      "upstream_model_id": "copilot/fusion-standard",
+      "usage_mode": "disabled",
+      "rpm": null,
+      "max_concurrency": 1,
+      "tool_calling": "unverified"
+    },
+    {
+      "provider": "xai-oauth",
+      "model_id": "grok-4.3",
+      "upstream_model_id": "grok-4.3",
+      "usage_mode": "disabled",
+      "rpm": null,
+      "max_concurrency": 1,
+      "tool_calling": "unverified"
+    },
+    {
+      "provider": "codex-oauth",
+      "model_id": "gpt-image-2",
+      "upstream_model_id": "gpt-image-2",
+      "usage_mode": "disabled",
+      "rpm": null,
+      "max_concurrency": 1,
+      "tool_calling": "unverified"
+    },
+    {
+      "provider": "uno",
+      "model_id": "3 gemini uno",
+      "upstream_model_id": "gemini-3-flash:free",
+      "usage_mode": "oneshot",
+      "rpm": 1,
+      "max_concurrency": 1,
+      "tool_calling": "unverified"
+    },
+    {
+      "provider": "xai-oauth",
+      "model_id": "grok-4.7",
+      "upstream_model_id": "grok-4.7",
+      "usage_mode": "disabled",
+      "rpm": null,
+      "max_concurrency": 1,
+      "tool_calling": "unverified"
+    },
+    {
+      "provider": "xai-oauth",
+      "model_id": "grok-4.20-multi-agent-0309",
+      "upstream_model_id": "grok-4.20-multi-agent-0309",
+      "usage_mode": "disabled",
+      "rpm": null,
+      "max_concurrency": 1,
+      "tool_calling": "unverified"
+    },
+    {
+      "provider": "uno",
+      "model_id": "glm uno",
+      "upstream_model_id": "glm-5.3-flash:free",
+      "usage_mode": "oneshot",
+      "rpm": 1,
+      "max_concurrency": 1,
+      "tool_calling": "unverified"
+    },
+    {
+      "provider": "sealion",
+      "model_id": "sealion documenting chat",
+      "upstream_model_id": "aisingapore/Qwen-SEA-LION-v5-27B",
+      "usage_mode": "disabled",
+      "rpm": 10,
+      "max_concurrency": 1,
+      "tool_calling": "unverified"
+    },
+    {
+      "provider": "xai-oauth",
+      "model_id": "grok-build-0.1",
+      "upstream_model_id": "grok-build-0.1",
+      "usage_mode": "disabled",
+      "rpm": null,
+      "max_concurrency": 1,
+      "tool_calling": "unverified"
+    },
+    {
+      "provider": "codex-oauth",
+      "model_id": "gpt-image-2.6",
+      "upstream_model_id": "gpt-image-2.6",
+      "usage_mode": "disabled",
+      "rpm": null,
+      "max_concurrency": 1,
+      "tool_calling": "unverified"
+    },
+    {
+      "provider": "codex-oauth",
+      "model_id": "gpt-6-chat-thinking",
+      "upstream_model_id": "gpt-6-chat-thinking",
+      "usage_mode": "disabled",
+      "rpm": null,
+      "max_concurrency": 1,
+      "tool_calling": "unverified"
+    },
+    {
+      "provider": "codex-oauth",
+      "model_id": "codex-auto-review",
+      "upstream_model_id": "codex-auto-review",
+      "usage_mode": "disabled",
+      "rpm": null,
+      "max_concurrency": 1,
+      "tool_calling": "unverified"
+    },
+    {
+      "provider": "codex-oauth",
+      "model_id": "gpt-image-2.5",
+      "upstream_model_id": "gpt-image-2.5",
+      "usage_mode": "disabled",
+      "rpm": null,
+      "max_concurrency": 1,
+      "tool_calling": "unverified"
+    },
+    {
+      "provider": "xai-oauth",
+      "model_id": "grok-4.20-0309-reasoning",
+      "upstream_model_id": "grok-4.20-0309-reasoning",
+      "usage_mode": "disabled",
+      "rpm": null,
+      "max_concurrency": 1,
+      "tool_calling": "unverified"
+    },
+    {
+      "provider": "codex-oauth",
+      "model_id": "gpt-5.6-terra",
+      "upstream_model_id": "gpt-5.6-terra",
+      "usage_mode": "disabled",
+      "rpm": null,
+      "max_concurrency": 1,
+      "tool_calling": "unverified"
+    },
+    {
+      "provider": "codex-oauth",
+      "model_id": "gpt-image-2.6-sunburst",
+      "upstream_model_id": "gpt-image-2.6-sunburst",
+      "usage_mode": "disabled",
+      "rpm": null,
+      "max_concurrency": 1,
+      "tool_calling": "unverified"
+    },
+    {
+      "provider": "aether",
+      "model_id": "mimo aether",
+      "upstream_model_id": "mimo-2.6-flash",
+      "usage_mode": "disabled",
+      "rpm": null,
+      "max_concurrency": 1,
+      "tool_calling": "unverified"
+    },
+    {
+      "provider": "xai-oauth",
+      "model_id": "grok-4.7-build-fast",
+      "upstream_model_id": "grok-4.7-build-fast",
+      "usage_mode": "disabled",
+      "rpm": null,
+      "max_concurrency": 1,
+      "tool_calling": "unverified"
+    },
+    {
+      "provider": "xai-oauth",
+      "model_id": "grok-composer-2.5-fast",
+      "upstream_model_id": "grok-composer-2.5-fast",
+      "usage_mode": "disabled",
+      "rpm": null,
+      "max_concurrency": 1,
+      "tool_calling": "unverified"
+    },
+    {
+      "provider": "codex-oauth",
+      "model_id": "luna 6 oAuth",
+      "upstream_model_id": "gpt-6-luna",
+      "usage_mode": "disabled",
+      "rpm": null,
+      "max_concurrency": 1,
+      "tool_calling": "unverified"
+    },
+    {
+      "provider": "sealion",
+      "model_id": "sealion coding",
+      "upstream_model_id": "aisingapore/Qwen-SEA-LION-v5-397B-A17B-Plus-NVFP4",
+      "usage_mode": "agentic",
+      "rpm": 10,
+      "max_concurrency": 4,
+      "tool_calling": "verified"
+    },
+    {
+      "provider": "codex-oauth",
+      "model_id": "gpt-image-1.5",
+      "upstream_model_id": "gpt-image-1.5",
+      "usage_mode": "disabled",
+      "rpm": null,
+      "max_concurrency": 1,
+      "tool_calling": "unverified"
+    },
+    {
+      "provider": "xai-oauth",
+      "model_id": "grok-3-mini-fast",
+      "upstream_model_id": "grok-3-mini-fast",
+      "usage_mode": "disabled",
+      "rpm": null,
+      "max_concurrency": 1,
+      "tool_calling": "unverified"
+    },
+    {
+      "provider": "codex-oauth",
+      "model_id": "gpt-image-2.6-flare",
+      "upstream_model_id": "gpt-image-2.6-flare",
+      "usage_mode": "disabled",
+      "rpm": null,
+      "max_concurrency": 1,
+      "tool_calling": "unverified"
+    },
+    {
+      "provider": "uno",
+      "model_id": "kimi uno",
+      "upstream_model_id": "kimi-k3.1-pro:free",
+      "usage_mode": "oneshot",
+      "rpm": 1,
+      "max_concurrency": 1,
+      "tool_calling": "unverified"
+    },
+    {
+      "provider": "uno",
+      "model_id": "luna uno",
+      "upstream_model_id": "gpt-6-luna:free",
+      "usage_mode": "oneshot",
+      "rpm": 1,
+      "max_concurrency": 1,
+      "tool_calling": "unverified"
+    },
+    {
+      "provider": "uno",
+      "model_id": "gemini 3.6 uno",
+      "upstream_model_id": "gemini-3.6-flash:free",
+      "usage_mode": "oneshot",
+      "rpm": 1,
+      "max_concurrency": 1,
+      "tool_calling": "unverified"
+    },
+    {
+      "provider": "xai-oauth",
+      "model_id": "grok-4.6",
+      "upstream_model_id": "grok-4.6",
+      "usage_mode": "disabled",
+      "rpm": null,
+      "max_concurrency": 1,
+      "tool_calling": "unverified"
+    },
+    {
+      "provider": "xai-oauth",
+      "model_id": "grok-4.5",
+      "upstream_model_id": "grok-4.5",
+      "usage_mode": "disabled",
+      "rpm": null,
+      "max_concurrency": 1,
+      "tool_calling": "unverified"
+    },
+    {
+      "provider": "uno",
+      "model_id": "6 gpt uno",
+      "upstream_model_id": "gpt-6:free",
+      "usage_mode": "oneshot",
+      "rpm": 1,
+      "max_concurrency": 1,
+      "tool_calling": "unverified"
+    },
+    {
+      "provider": "xai-oauth",
+      "model_id": "grok-4.20-0309-non-reasoning",
+      "upstream_model_id": "grok-4.20-0309-non-reasoning",
+      "usage_mode": "disabled",
+      "rpm": null,
+      "max_concurrency": 1,
+      "tool_calling": "unverified"
+    },
+    {
+      "provider": "xai-oauth",
+      "model_id": "grok-3-mini",
+      "upstream_model_id": "grok-3-mini",
+      "usage_mode": "disabled",
+      "rpm": null,
+      "max_concurrency": 1,
+      "tool_calling": "unverified"
+    },
+    {
+      "provider": "orc",
+      "model_id": "glm orc",
+      "upstream_model_id": "z-ai/glm-5.3-flash-free",
+      "usage_mode": "disabled",
+      "rpm": 50,
+      "max_concurrency": 1,
+      "tool_calling": "unverified"
+    },
+    {
+      "provider": "agens",
+      "model_id": "agnes middle code",
+      "upstream_model_id": "agnes-3.0-flash",
+      "usage_mode": "disabled",
+      "rpm": null,
+      "max_concurrency": 1,
+      "tool_calling": "unverified"
+    },
+    {
+      "provider": "orc",
+      "model_id": "auto deepsick orc",
+      "upstream_model_id": "orcarouter/free",
+      "usage_mode": "disabled",
+      "rpm": 50,
+      "max_concurrency": 1,
+      "tool_calling": "unverified"
+    },
+    {
+      "provider": "gemini-oauth",
+      "model_id": "g 3.6 flash 5 rpm",
+      "upstream_model_id": "gemini-3.6-flash",
+      "usage_mode": "disabled",
+      "rpm": 5,
+      "max_concurrency": 1,
+      "tool_calling": "unverified"
+    },
+    {
+      "provider": "gemini-oauth",
+      "model_id": "g 3.8 flash 5 rpm",
+      "upstream_model_id": "gemini-3.8-flash",
+      "usage_mode": "disabled",
+      "rpm": 5,
+      "max_concurrency": 1,
+      "tool_calling": "unverified"
+    },
+    {
+      "provider": "gemini-oauth",
+      "model_id": "g 4 hydrogen 5 rpm",
+      "upstream_model_id": "gemini-4-hydrogen",
+      "usage_mode": "disabled",
+      "rpm": 5,
+      "max_concurrency": 1,
+      "tool_calling": "unverified"
+    },
+    {
+      "provider": "gemini-oauth",
+      "model_id": "g flash lite 15 rpm",
+      "upstream_model_id": "gemini-3.1-flash-lite",
+      "usage_mode": "disabled",
+      "rpm": 15,
+      "max_concurrency": 1,
+      "tool_calling": "unverified"
+    },
+    {
+      "provider": "koskon",
+      "model_id": "gemma 4 koskon",
+      "upstream_model_id": "gemma-4-31b-it:free",
+      "usage_mode": "active",
+      "rpm": 12,
+      "max_concurrency": 1,
+      "tool_calling": "unverified"
+    },
+    {
+      "provider": "koskon",
+      "model_id": "coder flash koskon",
+      "upstream_model_id": "koskon-coder-flash",
+      "usage_mode": "active",
+      "rpm": 12,
+      "max_concurrency": 1,
+      "tool_calling": "verified"
+    },
+    {
+      "provider": "koskon",
+      "model_id": "nemo 3 ulrta koskon",
+      "upstream_model_id": "nemotron-3-ultra-550b-a55b:free",
+      "usage_mode": "active",
+      "rpm": 12,
+      "max_concurrency": 1,
+      "tool_calling": "verified"
+    },
+    {
+      "provider": "koskon",
+      "model_id": "semo super koskon",
+      "upstream_model_id": "nemotron-3.5-super-vl:free",
+      "usage_mode": "active",
+      "rpm": 12,
+      "max_concurrency": 1,
+      "tool_calling": "unverified"
+    },
+    {
+      "provider": "koskon",
+      "model_id": "nemo light koskon",
+      "upstream_model_id": "nemotron-3.5-lightning:free",
+      "usage_mode": "active",
+      "rpm": 12,
+      "max_concurrency": 1,
+      "tool_calling": "unverified"
+    },
+    {
+      "provider": "merkium",
+      "model_id": "charon-1.2",
+      "upstream_model_id": "charon-1.2",
+      "usage_mode": "disabled",
+      "rpm": 30,
+      "max_concurrency": null,
+      "tool_calling": null
+    },
+    {
+      "provider": "merkium",
+      "model_id": "neptune-1.1",
+      "upstream_model_id": "neptune-1.1",
+      "usage_mode": "disabled",
+      "rpm": 30,
+      "max_concurrency": null,
+      "tool_calling": null
+    },
+    {
+      "provider": "wowrouter",
+      "model_id": "moonshotai/kimi-k3.1-pro:free",
+      "upstream_model_id": "moonshotai/kimi-k3.1-pro:free",
+      "usage_mode": "disabled",
+      "rpm": 1000,
+      "max_concurrency": null,
+      "tool_calling": null
+    },
+    {
+      "provider": "wowrouter",
+      "model_id": "meta/muse-ember-1.1:free",
+      "upstream_model_id": "meta/muse-ember-1.1:free",
+      "usage_mode": "disabled",
+      "rpm": 1000,
+      "max_concurrency": null,
+      "tool_calling": null
+    },
+    {
+      "provider": "wowrouter",
+      "model_id": "nvidia/nemotron-3-ultra-550b-a55b:free",
+      "upstream_model_id": "nvidia/nemotron-3-ultra-550b-a55b:free",
+      "usage_mode": "active",
+      "rpm": 1000,
+      "max_concurrency": null,
+      "tool_calling": null
+    },
+    {
+      "provider": "wowrouter",
+      "model_id": "z-ai/glm-latest:free",
+      "upstream_model_id": "z-ai/glm-latest:free",
+      "usage_mode": "disabled",
+      "rpm": 1000,
+      "max_concurrency": null,
+      "tool_calling": null
+    },
+    {
+      "provider": "wowrouter",
+      "model_id": "openrouter/free",
+      "upstream_model_id": "openrouter/free",
+      "usage_mode": "disabled",
+      "rpm": 1000,
+      "max_concurrency": null,
+      "tool_calling": null
+    }
+  ]
+}
