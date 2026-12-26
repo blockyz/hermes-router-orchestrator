@@ -1,0 +1,109 @@
+schema_version: 1
+updated_at: null
+updated_by: null
+notes:
+  - "Template only. Populate using user-provided documentation and already-available evidence."
+  - "Never store API keys, tokens, cookies, or secret environment values."
+  - "Unknown is not zero or unlimited. Use null for unknown values."
+
+evidence_states:
+  - DOCUMENTED
+  - CONFIGURED
+  - OBSERVED
+  - VERIFIED
+  - ESTIMATED
+  - UNKNOWN
+  - STALE
+
+providers: []
+# Example shape (copy and replace; do not treat these values as real):
+# providers:
+#   - id: provider-example
+#     name: Example Provider
+#     status: CONFIGURED
+#     quota_identity: shared-pool-example
+#     authentication:
+#       configured: true
+#       evidence_state: CONFIGURED
+#       source: "User-reviewed local config"
+#       observed_at: null
+#     limits:
+#       rpm: null
+#       daily_tokens: null
+#       monthly_tokens: null
+#       concurrency: null
+#       reset_window: null
+#       evidence_state: UNKNOWN
+#       source: null
+#       observed_at: null
+#     restrictions:
+#       enabled: true
+#       excluded: false
+#       reserved: false
+#       requires_user_approval: false
+#       notes: []
+#     shared_pool_members: []
+#     last_known_availability:
+#       state: UNKNOWN
+#       source: null
+#       observed_at: null
+
+models: []
+# - id: exact-model-id
+#   display_name: Human-readable model name
+#   documented_context_window: null
+#   modalities: []
+#   general_capabilities: []
+#   task_class_evidence: []
+
+routes: []
+# - id: stable-route-id
+#   label: exact-advanced-delegation-option-label
+#   provider_id: provider-example
+#   model_id: exact-model-id
+#   profile: null
+#   route_state: CONFIGURED
+#   exposed_in_live_schema: UNKNOWN
+#   task_classes: []
+#   execution_modes: []
+#   tool_capabilities: []
+#   quota_identity: shared-pool-example
+#   priority: normal
+#   reserved: false
+#   excluded: false
+#   approval_required: false
+#   latency_ms:
+#     value: null
+#     sample_count: 0
+#     evidence_state: UNKNOWN
+#     source: null
+#     observed_at: null
+#   token_usage:
+#     input_tokens: null
+#     output_tokens: null
+#     total_tokens: null
+#     evidence_state: UNKNOWN
+#     source: null
+#     observed_at: null
+#   evidence: []
+#   notes: []
+
+fallback_policy:
+  ordered_non_main_routes: []
+  main_fallback:
+    enabled: false
+    route_label: main-fallback
+    provider_id: null
+    model_id: null
+    must_match_current_main_model: true
+    user_authorized: false
+  max_attempts_per_task: null
+  no_blind_retry: true
+
+# Record each evidence item with:
+# - state: DOCUMENTED | CONFIGURED | OBSERVED | VERIFIED | ESTIMATED | UNKNOWN | STALE
+#   source: exact document, config location, run id, or user statement
+#   observed_at: ISO-8601 timestamp or null
+#   sample_count: integer or null
+#   scope: what the evidence actually covers
+#   notes: limitations and caveats
