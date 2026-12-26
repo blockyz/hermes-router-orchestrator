@@ -239,6 +239,13 @@ class CliProxyApiAdapter(ExecutionAdapter):
         self._owner_run_id: str | None = None
         self._bound = False
 
+    def fork(self, run_id: str):
+        """Separate route and conversation state; host transport must support concurrent POSTs."""
+        child = CliProxyApiAdapter(self.base_url, self._api_key, self.model_id, self.timeout_s,
+                                   self.stream, self.http_client, self.default_max_tokens, self._api_key_env)
+        child.bind_runtime(run_id)
+        return child
+
     def bind_runtime(self, run_id: str) -> None:
         self.claim(run_id)
         with self._lock:
@@ -543,11 +550,13 @@ class CliProxyApiAdapter(ExecutionAdapter):
             # Ambiguous: the request may or may not have been sent.
             return self._result(task, model_id, InvocationOutcome.UNKNOWN,
                                 failure_category=FailureCategory.PROVIDER,
+                                evidence={"error_class": "timeout" if isinstance(e, (TimeoutError, ProviderTimeoutError)) else "transport"},
                                 error_message=str(e), started_at=started_at)
         except NetworkError as e:
             # Definitive pre-dispatch failure: the request did not go out.
             return self._result(task, model_id, InvocationOutcome.REJECTED_BEFORE_START,
                                 failure_category=FailureCategory.PROVIDER,
+                                evidence={"error_class": "not_sent"},
                                 error_message=str(e), started_at=started_at)
 
         # Classify non-2xx responses.
@@ -561,7 +570,10 @@ class CliProxyApiAdapter(ExecutionAdapter):
             if isinstance(error, AuthenticationError):
                 outcome = InvocationOutcome.REJECTED_BEFORE_START
                 category = FailureCategory.PROVIDER
-            elif isinstance(error, QuotaExhaustedError):
+            elif isinstance(error, QuotaExhaustedError) or (
+                    isinstance(error, RateLimitError) and not self.stream
+                    and getattr(task, "fallback_policy", None) == "exhaust"
+                    and not getattr(self.conversation, "seen", None)):
                 outcome = InvocationOutcome.REJECTED_BEFORE_START
                 category = FailureCategory.QUOTA
             elif isinstance(error, ContextOverflowError):
@@ -612,7 +624,8 @@ class CliProxyApiAdapter(ExecutionAdapter):
                                 started_at=started_at)
 
         return self._result(task, model_id, InvocationOutcome.COMPLETED_SUCCESSFULLY,
-                            evidence={"output_overrun": usage.completion_tokens is not None
+                            evidence={"http_status": 200, "reported_model": None if self.stream else data.get("model"),
+                                      "output_overrun": usage.completion_tokens is not None
                                       and usage.completion_tokens > request["max_tokens"]},
                             usage=usage, content=content,
                             finish_reason=finish_reason,

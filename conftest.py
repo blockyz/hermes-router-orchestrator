@@ -45,3 +45,13 @@ def offline_routes(tmp_path_factory):
         patch.setenv("HERMES_ROUTE_STATE", str(source))
         patch.setenv("HERMES_SHADOW_LOG", str(directory / "shadow.json"))
         yield source
+
+
+@pytest.fixture(autouse=True)
+def current_fixture_observation(offline_routes):
+    # A full Windows run can exceed the five-minute liveness TTL. Each test
+    # starts with fresh synthetic evidence; never refresh during a test.
+    state = json.loads(offline_routes.read_bytes())
+    if time.time() - state["observed_at"] >= 60:
+        state["observed_at"] = int(time.time())
+        offline_routes.write_text(json.dumps(state))

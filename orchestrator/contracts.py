@@ -128,6 +128,7 @@ class ParentRequest:
     parent_completion_policy: CompletionPolicy = CompletionPolicy.ALL_REQUIRED
     resource_constraints: ResourceConstraints = field(default_factory=ResourceConstraints)
     created_at: str | None = None
+    expected_joined: str | None = None
 
     def __post_init__(self):
         # Validate policy value

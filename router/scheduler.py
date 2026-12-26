@@ -187,6 +187,10 @@ class Scheduler:
         self.db_path = db_path
         self.shadow_mode = shadow_mode
         self._created: set[str] = set()
+        self.main_model: str | None = None
+        self.rejected_pools: set[str] = set()
+        self.inventory_order: tuple[str, ...] = ()
+        self.receipt: dict = {}
         self.excluded: tuple[str, str] | None = None
         self.pinned_route: tuple[str, str, str, str] | None = None
 
@@ -270,6 +274,13 @@ class Scheduler:
         quota_ok = self._check_quota(ranked, contract)
 
         # Step 5: Select best
+        if self.main_model:
+            specialists = [c for c in quota_ok if c.model_id != self.main_model]
+            if specialists:
+                for c in quota_ok:
+                    if c.model_id == self.main_model:
+                        c.rejection_reasons.append("main_held_in_reserve")
+                quota_ok = specialists
         selected = quota_ok[0] if quota_ok else None
 
         # Step 6: Build decision record
@@ -280,7 +291,7 @@ class Scheduler:
             execution_mode=selected.execution_mode if selected else "AGENTIC",
             candidates=[self._candidate_to_dict(c) for c in candidates],
             rejected=[{"model_id": c.model_id, "reasons": c.rejection_reasons}
-                      for c in candidates if c not in eligible],
+                      for c in candidates if c.rejection_reasons],
             selected_model=selected.model_id if selected else None,
             provider=selected.provider if selected else None,
             quota_identity=selected.quota_identity if selected else None,
@@ -290,7 +301,7 @@ class Scheduler:
                               f"available={[c.capability_group for c in candidates]}"
                               if candidates and getattr(contract, "capability", None) and
                               all(c.capability_group != contract.capability for c in candidates)
-                              else self._selection_reason(selected, contract, ranked)),
+                              else self._selection_reason(selected, contract, quota_ok)),
             quota_state="INTERNAL_CAPACITY_OK" if selected else "NO_ELIGIBLE_MODEL",
             budget_reservations={},
             usage_state="UNKNOWN",
@@ -305,6 +316,12 @@ class Scheduler:
             provider_quota_source="none",
         )
 
+        self.receipt = {"reason": decision.selection_reason, "rejected": decision.rejected,
+                        "upstream_quota": decision.provider_quota_state,
+                        "capability": decision.capability_evidence,
+                        "tool_calling": selected.tool_calling if selected else None,
+                        "access": selected.policy if selected else None,
+                        "capacity": decision.quota_state}
         return decision
 
     def _discover_candidates(self, contract: TaskContract) -> list:
@@ -411,6 +428,15 @@ class Scheduler:
                     c.tool_calling != "VERIFIED" or c.execution_mode != "AGENTIC"):
                 c.rejection_reasons.append("unverified_tool_route")
                 continue
+            if self.inventory_order and c.model_id not in self.inventory_order:
+                c.rejection_reasons.append("outside_host_inventory")
+                continue
+            if c.quota_identity in self.rejected_pools:
+                c.rejection_reasons.append("previously_rejected_pool")
+                continue
+            if c.model_id == self.main_model and contract.fallback_policy != "exhaust":
+                c.rejection_reasons.append("main_fallback_not_authorized")
+                continue
             if self.excluded and (c.model_id == self.excluded[0] or c.quota_identity == self.excluded[1]):
                 c.rejection_reasons.append("previously_rejected_route_or_pool")
                 continue
@@ -440,6 +466,11 @@ class Scheduler:
         Fallback priority (when incomparable):
         1. Model ID alphabetical (deterministic, NOT quality)
         """
+        # Host inventory order is explicit, not inferred quality. Legacy callers
+        # without ordered inventory retain their deterministic ID tie break.
+        def order(c):
+            return self.inventory_order.index(c.model_id) if self.inventory_order else c.model_id
+
         # Check comparability
         comparable = [c for c in eligible if c.quality_comparable]
         all_comparable = len(comparable) == len(eligible) and len(eligible) > 0
@@ -448,11 +479,11 @@ class Scheduler:
             # Rule 1: All candidates have comparable evidence
             return sorted(eligible, key=lambda c: (-c.quality_score,
                                                    c.latency_p50_s if c.latency_p50_s is not None else float('inf'),
-                                                   c.model_id))
+                                                   order(c)))
         else:
             # Rule 2: Incomparable or unknown evidence
             # Fall back to deterministic model_id ordering (NOT quality-based)
-            return sorted(eligible, key=lambda c: c.model_id)
+            return sorted(eligible, key=order)
 
     @staticmethod
     def _active_count(conn, pool, now):
@@ -785,6 +816,11 @@ class Scheduler:
                           ranked: list | None = None) -> str:
         if not selected:
             return "No eligible model found"
+        if self.inventory_order:
+            role = "final Main worker" if selected.model_id == self.main_model else "specialist"
+            comparable = all(c.quality_comparable for c in ranked or [])
+            rule = "comparable quality then latency then inventory" if comparable else "inventory order; no quality comparison"
+            return f"{role}: {rule}; eligible in order: {[c.model_id for c in ranked or []]}"
 
         # Determine quality comparability
         if ranked is None:

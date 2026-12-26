@@ -1,5 +1,6 @@
 import unittest
 
+
 class Native(unittest.TestCase):
     def test_destination(self):
         from staging.m3.run import Local
@@ -12,15 +13,15 @@ class Native(unittest.TestCase):
     def test_disposable_payload(self):
         import json
         import os
-        from pathlib import Path
         import subprocess
         import sys
         import tempfile
+        from pathlib import Path
         with tempfile.TemporaryDirectory() as folder:
             env = {k:os.environ[k] for k in ('SYSTEMROOT','WINDIR','COMSPEC','PATHEXT') if k in os.environ}
-            env.update(dict.fromkeys('HOME USERPROFILE HERMES_HOME APPDATA LOCALAPPDATA TMP TEMP TMPDIR'.split(), folder))
+            env.update(dict.fromkeys(['HOME', 'USERPROFILE', 'HERMES_HOME', 'APPDATA', 'LOCALAPPDATA', 'TMP', 'TEMP', 'TMPDIR'], folder))
             result = subprocess.run([sys.executable, '-IB', str(Path(__file__).resolve().with_name('run.py'))],
-                                    cwd=folder, env=env, text=True, capture_output=True, timeout=25)
+                                    cwd=folder, env=env, text=True, capture_output=True, check=False, timeout=25)
             self.assertEqual(result.returncode, 0, result.stderr)
             data = json.loads(result.stdout)
             self.assertEqual(data['receipt']['http'], 200)

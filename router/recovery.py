@@ -1,4 +1,5 @@
-"""Router-owned, opt-in single fallback after a definitive rejection only."""
+"""Router-owned, opt-in bounded fallback after a definitive rejection only."""
+
 from .scheduler import Scheduler, classify_failure, get_fallback_policy
 
 
@@ -11,9 +12,13 @@ def recovery_scheduler(db_path, policy, attempt):
     category = classify_failure("", status)
     attempt["failure_category"] = category
     # No same-route retries, implicit opt-in, or guessing from error text.
-    if (policy != "on_rejection" or attempt["number"] != 1
-            or attempt["invocation_outcome"] != "REJECTED_BEFORE_START"
-            or not attempt["quota_identity"] or not attempt["selected_model"]):
+    if (
+        (policy != "exhaust" and (policy != "on_rejection" or attempt["number"] != 1))
+        or attempt.get("role") == "main_worker"
+        or attempt["invocation_outcome"] != "REJECTED_BEFORE_START"
+        or not attempt["quota_identity"]
+        or not attempt["selected_model"]
+    ):
         return None
     if status not in (401, 402, 403, 429):
         return None

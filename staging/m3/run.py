@@ -2,11 +2,12 @@
 import http.client
 import json
 import os
-from pathlib import Path
 import sqlite3
 import sys
 import time
 from contextlib import closing
+from pathlib import Path
+
 
 class Local:
     def __init__(self, port):
@@ -38,7 +39,12 @@ def execute(root):
     os.environ.update(bind(root))
     from orchestrator.approvals import ApprovalInbox
     from orchestrator.cliproxy_adapter import CliProxyApiAdapter
-    from orchestrator.contracts import AcceptanceCriterion, ParentRequest, TaskContract, VerificationType
+    from orchestrator.contracts import (
+        AcceptanceCriterion,
+        ParentRequest,
+        TaskContract,
+        VerificationType,
+    )
     from orchestrator.runtime import RequestRuntime
     from orchestrator.tests.mock_provider import MockProviderServer
     from wp2a_fixture import create_isolated_test_db
@@ -58,9 +64,9 @@ def execute(root):
     server = MockProviderServer()
     url = server.start()
     try:
-        option = dict(name='local', model='fixture', provider='loopback')
+        option = {'name': 'local', 'model': 'fixture', 'provider': 'loopback'}
         atomic(root/'config.yaml', {'model':{'default':'sealion coding'}, 'delegation':{'backend':'model_map','backends':{'model_map':{'options':[option]}}}})
-        atomic(root/'provider.json', dict(provider='loopback',enabled=True,models=['fixture'],url=url))
+        atomic(root/'provider.json', {'provider': 'loopback','enabled': True,'models': ['fixture'],'url': url})
         publish(root)
         transport = Local(int(url.split(':')[-1].split('/')[0]))
         peer = ('127.0.0.1', transport.port)
@@ -88,7 +94,7 @@ def execute(root):
         assert spent == grant == receipt['grant'] == [(1,)] and len(rows)==1 and rows[0][0]=='CONSUMED'
         assert receipt['reservation']==[('RESERVED',*rows[0][1:3])] and all(rows[0][1:3])
         assert [e[1] for e in events if e[0]=='socket.connect']==[peer]
-        return dict(result=result, receipt=receipt, settlement=rows, approval=spent, grant=grant, network=events, pid=os.getpid())
+        return {'result': result, 'receipt': receipt, 'settlement': rows, 'approval': spent, 'grant': grant, 'network': events, 'pid': os.getpid()}
     finally:
         server.stop()
 

@@ -125,7 +125,7 @@ def build_catalog() -> list[CatalogEntry]:
         entries.append(CatalogEntry(
             model_id=model_id,
             provider=provider,
-            credential_identity=provider,
+            credential_identity=m.get("shared_quota_group") or provider,
             alias=alias,
             upstream_model_id=upstream,
             availability=availability,
@@ -336,7 +336,28 @@ def migrate_router_db(db_path: str | None = None):
     conn.close()
 
 
-def populate_router_db():
+def managed_evidence(row):
+    """Operator-reviewed local proxy bindings, never supplied by the planner."""
+    mode = row.get("verified_method")
+    source = row.get("evidence_source")
+    if not (row.get("managed_worker") is True and row.get("enabled") is True
+            and row.get("provider") in ("koskon", "sealion", "wowrouter")
+            and row.get("usage_mode") == "active" and row.get("verification_status") == "verified"
+            and isinstance(source, str) and source.strip() and not row.get("removed")
+            and not row.get("reserved") and isinstance(row.get("shared_quota_group"), str)
+            and row["shared_quota_group"].strip() == row["shared_quota_group"] != ""
+            and isinstance(row.get("model_id"), str) and row["model_id"].strip()
+            and mode in (ADAPTER_AGENTIC, ADAPTER_ONE_SHOT)
+            and row.get("verified_capability") == (CAP_ROUTINE_CODING if mode == ADAPTER_AGENTIC else CAP_ONE_SHOT_TEXT)):
+        return None
+    agent = mode == ADAPTER_AGENTIC
+    return CapabilityEvidence(row["model_id"], CAP_ROUTINE_CODING if agent else CAP_ONE_SHOT_TEXT,
+                              "coding" if agent else "consultation", mode,
+                              tool_calling=VERIFIED if agent and row.get("tool_calling") is True else UNVERIFIED,
+                              evidence_source=source, evidence_state=VERIFIED)
+
+
+def populate_router_db(managed=()):
     """Populate the router DB from the registry and evidence."""
     init_router_db()
     from contextlib import closing
@@ -356,7 +377,9 @@ def populate_router_db():
                  c.retirement_reason))
 
         # Capability evidence
-        for e in build_capability_evidence():
+        for e in [*build_capability_evidence(), *managed]:
+            if e not in managed and any(item.model_id == e.model_id for item in managed):
+                continue
             conn.execute(
                 "INSERT OR REPLACE INTO capability_evidence VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                 (e.model_id, e.capability_group, e.task_class, e.adapter,

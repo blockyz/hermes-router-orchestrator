@@ -107,6 +107,7 @@ class OperationalMultiProviderSlice:
                  execution_adapter: ExecutionAdapter | None = None,
                  trace_store: ExecutionTraceStore | None = None,
                  route_grants: dict[str, str] | None = None):
+        self.route_grants = dict(route_grants or {})
         self.db_path = db_path
         self.run_id = run_id
         self.grant_id = grant_id
@@ -231,6 +232,15 @@ class OperationalMultiProviderSlice:
                         }
                         passed = self._compare_structured(
                             criterion.expected_result, actual_data)
+                    elif criterion.criterion_id == "csv-row" and isinstance(criterion.expected_result, list):
+                        import csv
+                        import io
+
+                        try:
+                            passed = isinstance(actual_content, str) and list(csv.reader(
+                                io.StringIO(actual_content, newline=""), strict=True)) == [criterion.expected_result]
+                        except csv.Error:
+                            passed = False
                     elif isinstance(criterion.expected_result, list):
                         # Lists are not supported for structured comparison.
                         passed = False
@@ -668,9 +678,11 @@ class OperationalMultiProviderSlice:
             if self.token_limit is not None:
                 conversation.remaining = self.token_limit - self.known_tokens
             before = self.protected_adapter.grant_consumptions
+            active_scheduler = coordinator.scheduler_adapter.scheduler
             response = self._execute_attempt(task_contract, coordinator, previous, conversation)
             if not response.get("reservation_id"):
                 if prior is not None:
+                    prior["recovery_routing"] = active_scheduler.receipt
                     prior["recovery_error"] = response["error_message"]
                     response = prior
                 break
@@ -688,6 +700,11 @@ class OperationalMultiProviderSlice:
             attempt.update(grant_consumed=self.protected_adapter.grant_consumptions > before,
                            adapter_invoked=self.protected_adapter.adapter_invoked,
                            provider_acceptance="UNKNOWN" if self.protected_adapter.adapter_invoked else "NOT_SENT")
+            attempt.update(transport=invocation.evidence.get("error_class") if invocation else None,
+                           reported_model=invocation.evidence.get("reported_model") if invocation else None,
+                           routing=active_scheduler.receipt,
+                           role="main_worker" if attempt["selected_model"] == self.scheduler.main_model else "specialist",
+                           kind="initial" if not attempts else "continuation" if "tools" in attempts[-1] else "fallback")
             attempts.append(attempt)
             usage = attempt["token_usage"] or {}
             if usage.get("accounting") == "ACTUAL" and type(usage.get("total_tokens")) is int:
@@ -695,6 +712,7 @@ class OperationalMultiProviderSlice:
             else:
                 self.unknown_usage = True
             if response["status"] == "continuation":
+                attempt["failure_category"] = "tool-blocked"
                 events: list[dict] = []
                 attempt["tools"] = events
                 response.update(status="failed", error_message="Tool execution blocked or failed")
@@ -705,15 +723,23 @@ class OperationalMultiProviderSlice:
                     conversation.execute(invocation, self.protected_adapter, self.is_cancelled, events)
                 except Exception:  # noqa: BLE001 - A failed tool may have had effects; never replay it.
                     break
+                attempt["failure_category"] = None
                 scheduler = Scheduler(db_path=self.db_path)
                 scheduler.pinned_route = (attempt["selected_model"], attempt["provider"],
                                           attempt["quota_identity"], attempt["execution_mode"])
             else:
                 scheduler = recovery_scheduler(self.db_path, task_contract.fallback_policy, attempt)
+                if conversation.seen:
+                    scheduler = None  # Never migrate an active tool session across providers.
             if scheduler is None or self.is_cancelled():
                 break
             # Terminal lifecycle records stay immutable. A fresh attempt shares the
             # original task, run, trace store, protected boundary and reservation DB.
+            scheduler.main_model = self.scheduler.main_model
+            scheduler.inventory_order = self.scheduler.inventory_order
+            if task_contract.fallback_policy == "exhaust" and attempt["failure_category"] in ("quota_exhausted", "rpm_rate_limit"):
+                self.scheduler.rejected_pools.add(attempt["quota_identity"])
+            scheduler.rejected_pools = self.scheduler.rejected_pools | {a["quota_identity"] for a in attempts if a["execution_outcome"] == "failed"}
             prior = response
             previous = response["reservation_id"]
             adapter = SchedulerAdapter(scheduler)
@@ -740,6 +766,7 @@ class OperationalMultiProviderSlice:
                 "status": "failed",
                 "error_message": str(e),
                 "failure_category": "no-qualified-candidate",
+                "routing": coordinator.scheduler_adapter.scheduler.receipt,
                 "task_id": task_id,
                 "actual_execution": False,
             }
@@ -987,11 +1014,32 @@ class OperationalMultiProviderSlice:
         task_results = []
         task_outputs: dict[str, Any] = {}
         any_executed = False
-        for task_id in topological_order(parent_request):
+        from concurrent.futures import ThreadPoolExecutor
+        from contextvars import copy_context
+
+        order = topological_order(parent_request)
+        width = 1
+        prepared: dict[str, dict] = {}
+        fork = getattr(self.underlying_adapter, "fork", None)
+        slots = min(8, limits.max_concurrent_children or 1) if (
+            callable(fork) and self.token_limit is None and self.artifact_root is None
+            and parent_request.execution_strategy in ("PARALLEL", "HYBRID")) else 1
+
+        def isolated(t):
+            engine = OperationalMultiProviderSlice(self.db_path, self.run_id, self.grant_id,
+                execution_adapter=fork(self.run_id), route_grants=self.route_grants)
+            engine.scheduler.main_model = self.scheduler.main_model
+            engine.scheduler.inventory_order = self.scheduler.inventory_order
+            engine.scheduler.rejected_pools = self.scheduler.rejected_pools.copy()
+            engine.protected_adapter.cancelled = self.is_cancelled
+            engine.inputs = [a for a in artifacts.values() if a["producer"] in t.dependencies]
+            return engine, engine.execute_task(t)
+
+        for index, task_id in enumerate(order):
             task = tasks[task_id]
-            metadata = {"dependencies": list(task.dependencies),
+            metadata = {"objective": task.objective, "dependencies": list(task.dependencies),
                         "expected_artifacts": [asdict(a) for a in task.expected_artifacts]}
-            if self.is_cancelled() or not succeeded.issuperset(task.dependencies):
+            if task_id not in prepared and (self.is_cancelled() or not succeeded.issuperset(task.dependencies)):
                 state = TaskState.CANCELLED if self._cancelled else TaskState.BLOCKED
                 reason = self._cancel_reason if self._cancelled else "prerequisite not accepted"
                 task_results.append(TaskResult(task_id=task_id, state=state, result_summary=reason or "cancelled"))
@@ -1000,7 +1048,26 @@ class OperationalMultiProviderSlice:
                                          "attempts": []}
                 continue
             self.inputs = [a for a in artifacts.values() if a["producer"] in task.dependencies]
-            task_response = self.execute_task(task)
+            if slots > 1 and task_id not in prepared:
+                batch = []
+                for key in order[index:index+slots]:
+                    candidate = tasks[key]
+                    if (candidate.tools or candidate.execution_mode_requirement != "ONE_SHOT"
+                            or not succeeded.issuperset(candidate.dependencies)
+                            or (candidate.constraints or {}).get("workspace") is not None):
+                        break
+                    batch.append(candidate)
+                if len(batch) > 1:
+                    width = max(width, len(batch))
+                    with ThreadPoolExecutor(len(batch)) as pool:
+                        futures = {t.task_id: pool.submit(copy_context().run, isolated, t) for t in batch}
+                        for key, future in futures.items():
+                            engine, prepared[key] = future.result()
+                            self.scheduler.rejected_pools.update(engine.scheduler.rejected_pools)
+                            self._final_results.update(engine._final_results)
+                            self.known_tokens += engine.known_tokens
+                            self.unknown_usage |= engine.unknown_usage
+            task_response = prepared.pop(task_id) if task_id in prepared else self.execute_task(task)
             if task_response["status"] == "success" and task.expected_artifacts:
                 try:
                     artifacts.update(materialize(task, task_response, self.artifact_root))
@@ -1013,6 +1080,9 @@ class OperationalMultiProviderSlice:
             task_outputs[task.task_id] = {
                 **metadata,
                 "attempts": task_response["attempts"],
+                "recovery_routing": task_response.get("recovery_routing"),
+                "failure_category": task_response.get("failure_category"),
+                "routing": task_response.get("routing"),
                 "recovery_error": task_response.get("recovery_error"),
                 "error_message": task_response.get("error_message"),
                 "status": task_response.get("status"),
@@ -1050,6 +1120,7 @@ class OperationalMultiProviderSlice:
         # cancellation after the final completed task must not turn a successful
         # Parent into CANCELLED — UNKNOWN accounting is preserved separately in
         # the usage field below.
+        self.is_cancelled()
         genuine_cancellation = any(t.state == TaskState.CANCELLED for t in task_results) or (self._cancelled
                                 and self._termination_reason in (
                                     TerminationReason.USER_CANCELLED,
@@ -1057,6 +1128,10 @@ class OperationalMultiProviderSlice:
         parent_state = (ParentState.CANCELLED
                         if genuine_cancellation
                         else aggregate_parent_result(parent_request, task_results))
+        if parent_state == ParentState.SUCCEEDED and parent_request.expected_joined is not None:
+            combined = "\n".join(task_outputs[t.task_id]["content"] for t in parent_request.tasks)
+            if combined != parent_request.expected_joined:
+                parent_state = ParentState.FAILED
         parent_result = ParentResult(
             parent_request_id=parent_request.parent_request_id,
             state=parent_state,
@@ -1067,6 +1142,8 @@ class OperationalMultiProviderSlice:
         )
         return {
             "status": parent_state.value,
+            "parallel_width": width,
+            "parent_accepted": parent_state == ParentState.SUCCEEDED,
             "parent_request_id": parent_request.parent_request_id,
             "objective": parent_request.objective,
             "task_count": len(parent_request.tasks),

@@ -1,22 +1,22 @@
 """Disposable m3proof profile only. Load via a sessionless Desktop command."""
 import json
 import os
-from pathlib import Path
 import subprocess
 import sys
 import tempfile
 import traceback
 import uuid
+from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 WORK = Path('X:/hermes-native-m3/staging/m3')
 TOOL = 'm3proof_checked'
 
 def register(ctx):
-    from tools.calls import handle_function_call
-    from tools.registry import registry
     from hermes_cli.plugins import get_plugin_command_handler, iter_hook_callbacks
     from hermes_constants import get_hermes_home
+    from tools.calls import handle_function_call
+    from tools.registry import registry
     if ROOT.name != 'm3proof' or get_hermes_home().resolve() != ROOT:
         raise RuntimeError('wrong scope')
     trace = ROOT/'trace.jsonl'
@@ -41,8 +41,8 @@ def register(ctx):
         log('handler',call=state['id'],stack=stack())
         with tempfile.TemporaryDirectory(dir=ROOT) as tmp:
             env={k:os.environ[k] for k in ('SYSTEMROOT','WINDIR','COMSPEC','PATHEXT') if k in os.environ}
-            env.update(dict.fromkeys('HOME USERPROFILE HERMES_HOME APPDATA LOCALAPPDATA TMP TEMP TMPDIR'.split(),tmp))
-            proc=subprocess.run([sys.executable,'-IB',str(WORK/'run.py')],env=env,cwd=tmp,text=True,capture_output=True,timeout=20)
+            env.update(dict.fromkeys(['HOME', 'USERPROFILE', 'HERMES_HOME', 'APPDATA', 'LOCALAPPDATA', 'TMP', 'TEMP', 'TMPDIR'],tmp))
+            proc=subprocess.run([sys.executable,'-IB',str(WORK/'run.py')],env=env,cwd=tmp,text=True,capture_output=True,check=False,timeout=20)
             log('worker',code=proc.returncode, data=json.loads(proc.stdout) if not proc.returncode else proc.stderr[-450:])
             return json.dumps({'ok':proc.returncode==0})
     def command(arg):
@@ -56,7 +56,7 @@ def register(ctx):
             log('checked_return',value=str(raw)[:250])
             if json.loads(raw).get('ok') is True:
                 result='M3 OK fixture mock-ok consumed '+call[:8]
-        except Exception as exc:
+        except (ValueError, TypeError, OSError, RuntimeError, subprocess.SubprocessError) as exc:
             log('exception',kind=type(exc).__name__,stack=stack())
             result='M3 Error '+type(exc).__name__
         finally:
