@@ -15,6 +15,7 @@ __pycache__/
 
 # Runtime data
 data/runtime/
+/data/verification/
 router/data/
 router/formal/
 *.db-wal

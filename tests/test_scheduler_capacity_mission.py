@@ -10,6 +10,11 @@ import pytest
 from router.scheduler import Scheduler
 
 
+def _required(row: dict | None) -> dict:
+    assert row is not None
+    return row
+
+
 def _schema(path: Path) -> None:
     conn = sqlite3.connect(path)
     conn.executescript(
@@ -57,10 +62,15 @@ def test_two_reserved_calls_at_width_two_each_claim_once(
     second = scheduler.create_reservation("shared", "run-b", "model")
 
     assert (
-        scheduler.claim_dispatch(first["reservation_id"])["already_dispatched"] is False
+        _required(scheduler.claim_dispatch(first["reservation_id"]))[
+            "already_dispatched"
+        ]
+        is False
     )
     assert (
-        scheduler.claim_dispatch(second["reservation_id"])["already_dispatched"]
+        _required(scheduler.claim_dispatch(second["reservation_id"]))[
+            "already_dispatched"
+        ]
         is False
     )
 
@@ -95,7 +105,10 @@ def test_claim_revalidates_lowered_concurrency_without_double_counting(
     second = scheduler.create_reservation("shared", "run-b", "model")
 
     assert (
-        scheduler.claim_dispatch(first["reservation_id"])["already_dispatched"] is False
+        _required(scheduler.claim_dispatch(first["reservation_id"]))[
+            "already_dispatched"
+        ]
+        is False
     )
     state["width"] = 1
     with pytest.raises(ValueError, match="Pool allocation no longer available"):
@@ -128,15 +141,19 @@ def test_unknown_reconciliation_is_idempotent_and_releases_held_capacity(
     scheduler.mark_unknown_outcome(reservation["reservation_id"])
 
     assert (
-        scheduler.reconcile_unknown_outcome(
-            reservation["reservation_id"], "RELEASED", evidence="confirmed not sent"
+        _required(
+            scheduler.reconcile_unknown_outcome(
+                reservation["reservation_id"], "RELEASED", evidence="confirmed not sent"
+            )
         )["status"]
         == "RELEASED"
     )
     assert (
-        scheduler.reconcile_unknown_outcome(reservation["reservation_id"], "RELEASED")[
-            "reconciled"
-        ]
+        _required(
+            scheduler.reconcile_unknown_outcome(
+                reservation["reservation_id"], "RELEASED"
+            )
+        )["reconciled"]
         is True
     )
 

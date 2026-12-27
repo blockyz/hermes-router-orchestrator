@@ -11,8 +11,6 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO_ROOT))
 
-from router import registry
-from router.scheduler import Scheduler
 
 
 def _init_db(db_path):
@@ -107,7 +105,7 @@ scheduler = Scheduler(db_path=r'{db_path}')
 result = scheduler.{operation}({args})
 print(json.dumps(result))
 """
-    result = subprocess.run([sys.executable, "-c", script], capture_output=True, text=True)
+    result = subprocess.run([sys.executable, "-c", script], capture_output=True, text=True, check=False)
     if result.returncode != 0:
         return {"error": result.stderr}
     return json.loads(result.stdout)
@@ -120,7 +118,7 @@ def reconstruct_report(db_path, run_id):
         run = conn.execute("SELECT * FROM runs WHERE run_id = ?", (run_id,)).fetchone()
         if not run:
             return {"error": f"Run not found: {run_id}"}
-        
+
         tasks = conn.execute("SELECT * FROM tasks WHERE parent_request_id = ?", (run_id,)).fetchall()
         report = {
             "run_id": run_id,
@@ -128,7 +126,7 @@ def reconstruct_report(db_path, run_id):
             "created_at": run[3],
             "tasks": []
         }
-        
+
         for t in tasks:
             task_id = t[0]
             attempts = conn.execute("SELECT * FROM attempts WHERE task_id = ?", (task_id,)).fetchall()
@@ -136,20 +134,20 @@ def reconstruct_report(db_path, run_id):
             for a in attempts:
                 invs = conn.execute("SELECT * FROM model_invocations WHERE attempt_id = ?", (a[0],)).fetchall()
                 invocations.extend(invs)
-            
+
             acceptance = conn.execute("SELECT status FROM acceptances WHERE task_id = ?", (task_id,)).fetchone()
             reservations = conn.execute("""
-                SELECT id, quota_identity, status, dispatched_at 
-                FROM quota_reservations 
+                SELECT id, quota_identity, status, dispatched_at
+                FROM quota_reservations
                 WHERE run_id = ?
             """, (run_id,)).fetchall()
             pool_calls = conn.execute("""
-                SELECT pc.id, pc.reservation, pc.pool 
+                SELECT pc.id, pc.reservation, pc.pool
                 FROM pool_calls pc
                 JOIN quota_reservations qr ON pc.reservation = qr.id
                 WHERE qr.run_id = ?
             """, (run_id,)).fetchall()
-            
+
             report["tasks"].append({
                 "task_id": task_id,
                 "state": t[2],
@@ -159,7 +157,7 @@ def reconstruct_report(db_path, run_id):
                 "reservations": [{"id": r[0], "pool": r[1], "status": r[2], "dispatched": r[3]} for r in reservations],
                 "pool_calls": [{"id": p[0], "reservation": p[1], "pool": p[2]} for p in pool_calls]
             })
-        
+
         return report
     finally:
         conn.close()
@@ -168,9 +166,9 @@ def reconstruct_report(db_path, run_id):
 def main():
     db_path = tempfile.mktemp(suffix=".db")
     _init_db(db_path)
-    
+
     run_id = "test-restart-run"
-    
+
     # Create run record first
     conn = sqlite3.connect(db_path)
     conn.execute("INSERT INTO runs (run_id, objective, state, created_at) VALUES (?, ?, ?, ?)",
@@ -180,35 +178,35 @@ def main():
                  (task_id, run_id, "RUNNING", datetime.now(UTC).isoformat()))
     conn.commit()
     conn.close()
-    
+
     # Process 1: Create reservation
     print("Process 1: Creating reservation...")
     result1 = run_scheduler_operation(db_path, "create_reservation", "'test-pool', 'test-restart-run', 'model-1'")
     print(f"  Reservation: {json.dumps(result1, indent=2)}")
-    
+
     # Simulate process termination
     print("Simulating process termination...")
-    
+
     # Process 2: Claim dispatch (after "restart")
     print("Process 2: Claiming dispatch...")
     res_id = result1.get("reservation_id")
     result2 = run_scheduler_operation(db_path, "claim_dispatch", f"'{res_id}'")
     print(f"  Claim: {json.dumps(result2, indent=2)}")
-    
+
     # Process 3: Reconstruct report (after "restart")
     print("Process 3: Reconstructing report from durable Ledger...")
     report = reconstruct_report(db_path, run_id)
     print(f"  Report: {json.dumps(report, indent=2)}")
-    
+
     # Verify reconstruction
     conn = sqlite3.connect(db_path)
     reservation_status = conn.execute("SELECT status FROM quota_reservations WHERE id=?", (res_id,)).fetchone()
     dispatched_at = conn.execute("SELECT dispatched_at FROM quota_reservations WHERE id=?", (res_id,)).fetchone()
     pool_call_count = conn.execute("SELECT COUNT(*) FROM pool_calls WHERE reservation=?", (res_id,)).fetchone()[0]
     conn.close()
-    
+
     os.unlink(db_path)
-    
+
     # Verify (pool_calls may be 0 without inventory_order)
     pass_conditions = [
         reservation_status is not None,
@@ -216,7 +214,7 @@ def main():
         len(report["tasks"]) > 0,
         report["tasks"][0]["reservations"][0]["dispatched"] is not None
     ]
-    
+
     result = {
         "test": "process_termination_restart_reconstruction",
         "run_id": run_id,
@@ -227,7 +225,7 @@ def main():
         "report_reconstructed": len(report.get("tasks", [])) > 0,
         "pass": all(pass_conditions)
     }
-    
+
     print(f"\nOverall: {'PASS' if result['pass'] else 'FAIL'}")
     print(json.dumps(result, indent=2))
     return 0 if result["pass"] else 1

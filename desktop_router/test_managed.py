@@ -65,6 +65,7 @@ def job(tmp_path, monkeypatch):
     monkeypatch.setattr(os, "environ", os.environ.copy())
     monkeypatch.setenv("HERMES_HOME", str(tmp_path))
     monkeypatch.setenv("ROUTER_MAIN_MODEL", "sealion coding")
+    monkeypatch.setenv("ROUTER_ALLOW_MAIN", "1")
     catalog = tmp_path / "registry.json"
     cfg = tmp_path / "config.yaml"
     cfg.write_text("{}")
@@ -261,6 +262,7 @@ def test_installed_handler(tmp_path, monkeypatch):
         "installed_router", plugin / "__init__.py"
     )
     native = importlib.util.module_from_spec(spec)
+    monkeypatch.setitem(sys.modules, spec.name, native)
     spec.loader.exec_module(native)
     ctx = Mock()
     native.register(ctx)
@@ -275,7 +277,7 @@ def test_installed_handler(tmp_path, monkeypatch):
             "recover": True,
         },
     }
-    hooks["pre_llm_call"]("/advanced-router-orc convert and check", **ids)
+    hooks["pre_llm_call"]("/advanced-router-orc --allow-main convert and check", **ids)
     assert hooks["pre_tool_call"](tool["name"], args, **ids) is None
     config = Mock()
     config.load_config.return_value = {

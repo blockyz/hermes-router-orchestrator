@@ -28,6 +28,8 @@ from desktop_router.worker import execute
         "gate",
         "missing_db",
         "duplicate",
+        "grant_overcount",
+        "route_mismatch",
     ],
 )
 def test_durable_delivery(job, tmp_path, monkeypatch, fault):  # noqa: F811
@@ -60,6 +62,7 @@ def test_durable_delivery(job, tmp_path, monkeypatch, fault):  # noqa: F811
         monkeypatch.setattr(gate, "validate", lambda *a: 1 / 0)
     updates = {
         "lost_record": "DELETE FROM host_runs",
+        "grant_overcount": "UPDATE grants SET calls_used=2,max_calls=2 WHERE calls_used=1",
         "grant": "UPDATE grants SET calls_used=0",
         "send": "DELETE FROM managed_sends",
         "claim": "UPDATE quota_reservations SET dispatched_at=NULL",
@@ -69,6 +72,9 @@ def test_durable_delivery(job, tmp_path, monkeypatch, fault):  # noqa: F811
     with closing(sqlite3.connect(path)) as db, db:
         if fault in updates:
             db.execute(updates[fault])
+        if fault == "route_mismatch":
+            turn.receipt["task_outputs"]["build"]["selected_model"] = "other"
+            db.execute("UPDATE host_runs SET report=?", (json.dumps(turn.receipt),))
         if fault in ("unverified", "empty"):
             out = turn.receipt["task_outputs"]["build"]
             if fault == "unverified":

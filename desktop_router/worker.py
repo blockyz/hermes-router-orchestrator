@@ -64,13 +64,22 @@ def plan(spec, run):
         if (
             not isinstance(item, dict)
             or item.keys()
-            - {"id", "objective", "expected", "workspace", "dependencies", "csv_row"}
+            - {
+                "id",
+                "objective",
+                "expected",
+                "workspace",
+                "dependencies",
+                "csv_row",
+                "deliverable",
+            }
             or not all(
                 isinstance(item.get(k), str)
                 and 0 < len(item[k].strip()) <= len(item[k]) <= 8000
                 for k in ("id", "objective")
             )
-            or len(item.keys() & {"workspace", "csv_row", "expected"}) != 1
+            or len(item.keys() & {"workspace", "csv_row", "expected", "deliverable"})
+            != 1
             or (
                 "csv_row" in item
                 and (
@@ -96,6 +105,16 @@ def plan(spec, run):
         ):
             raise ValueError("Invalid child")
         name = item["id"]
+        if "deliverable" in item and (
+            item["deliverable"] not in ("text", "json-object")
+            or any(
+                name in child.get("dependencies", [])
+                for child in spec["tasks"]
+                if isinstance(child, dict)
+            )
+            or "joined" in spec
+        ):
+            raise ValueError("Unverified deliverables must be terminal")
         if "workspace" in item:
             if scope is not None:
                 raise ValueError("Only one mutable scope per request")
@@ -135,10 +154,14 @@ def plan(spec, run):
             )
             continue
         criterion = AcceptanceCriterion(
-            "csv-row" if "csv_row" in item else "exact",
+            "output-shape"
+            if "deliverable" in item
+            else "csv-row"
+            if "csv_row" in item
+            else "exact",
             "Required output",
             VerificationType.AUTO,
-            item.get("csv_row", item.get("expected")),
+            item.get("deliverable", item.get("csv_row", item.get("expected"))),
         )
         tasks.append(
             TaskContract(
@@ -231,6 +254,12 @@ def execute(args, work, catalog, cfg, inventory, wire, *, origin=None):
             "INSERT INTO host_runs(run,fingerprint) VALUES(?,?)", (run, fingerprint)
         )
     result = _execute(args, work, catalog, cfg, inventory, wire, run)
+    # Keep output artifacts, not planner prompts or injected workspace source.
+    result.pop("objective", None)
+    if isinstance(result.get("task_results"), dict):
+        result["task_results"].pop("objective", None)
+    for out in result.get("task_outputs", {}).values():
+        out.pop("objective", None)
     report = json.dumps(result, allow_nan=False)
     with closing(sqlite3.connect(db)) as conn, conn:
         conn.execute("UPDATE host_runs SET report=? WHERE run=?", (report, run))
@@ -356,6 +385,9 @@ def _execute(args, work, catalog, cfg, inventory, wire, run):
         c.execute(
             "UPDATE host_runs SET context=? WHERE run=?", (json.dumps(context), run)
         )
+    main_allowed = (
+        contract.get("recover") and os.environ.get("ROUTER_ALLOW_MAIN", "0") == "1"
+    )
     main_state = "not in inventory" if managed else "legacy"
     models = {}
     bindings = {}
@@ -396,13 +428,13 @@ def _execute(args, work, catalog, cfg, inventory, wire, run):
                 main_state = "absent from proxy"
             elif not registry.managed_evidence(row):
                 main_state = "unsupported binding or insufficient evidence"
-            elif not contract.get("recover"):
+            elif not main_allowed:
                 main_state = "recovery not authorized"
             else:
                 main_state = "subject to per-task Scheduler and grant checks"
         if managed:
             entry = registry.managed_evidence(row)
-            if model == main and not contract.get("recover"):
+            if model == main and not main_allowed:
                 continue
             if entry and model in inventory:
                 if (
@@ -539,6 +571,14 @@ def _execute(args, work, catalog, cfg, inventory, wire, run):
             ),
         )
     )
+    if managed:
+        for child in contract["tasks"]:
+            if "deliverable" in child:
+                out = result["task_outputs"][child["id"]]
+                if out.get("acceptance_outcome") == "passed":
+                    out["shape_verified"] = child["deliverable"]
+                    out["acceptance_outcome"] = "UNVERIFIED"
+                    result["parent_accepted"] = False
     elapsed = round(time.monotonic() - start, 3)
     with closing(sqlite3.connect(db)) as conn:
         statuses = dict(

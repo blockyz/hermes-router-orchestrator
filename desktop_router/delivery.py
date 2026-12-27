@@ -52,8 +52,12 @@ def validate(path, run, fingerprint, receipt):
             return UNAVAILABLE
         if report.get("parent_request_id") != run:
             return UNKNOWN
+        # A managed grant is debited for model calls AND authorized tools.
+        remaining = dict(
+            db.execute("SELECT grant_id,calls_used FROM grants WHERE run_id=?", (run,))
+        )
         sends = db.execute(
-            "SELECT s.reservation,s.task,q.model_id,g.provider,q.quota_identity,q.status,p.rejected,q.dispatched_at FROM managed_sends s\n JOIN quota_reservations q ON s.reservation=q.id AND q.run_id=s.run\n JOIN grants g ON s.grant_id=g.grant_id AND g.run_id=s.run AND g.model_id=q.model_id AND g.quota_identity=q.quota_identity\n JOIN pool_calls p ON p.reservation=q.id AND p.pool=q.quota_identity\n WHERE s.run=? AND g.calls_used BETWEEN 1 AND g.max_calls AND p.finished IS NOT NULL",
+            "SELECT s.reservation,s.task,q.model_id,g.provider,q.quota_identity,q.status,p.rejected,q.dispatched_at,s.grant_id FROM managed_sends s\n JOIN quota_reservations q ON s.reservation=q.id AND q.run_id=s.run\n JOIN grants g ON s.grant_id=g.grant_id AND g.run_id=s.run AND g.model_id=q.model_id AND g.quota_identity=q.quota_identity\n JOIN pool_calls p ON p.reservation=q.id AND p.pool=q.quota_identity\n WHERE s.run=? AND g.calls_used BETWEEN 1 AND g.max_calls AND p.finished IS NOT NULL",
             (run,),
         ).fetchall()
         total = db.execute(
@@ -88,7 +92,8 @@ def validate(path, run, fingerprint, receipt):
                 attempt["quota_identity"],
             ]:
                 return UNKNOWN
-            status, rejected, dispatched = data[4:]
+            status, rejected, dispatched, grant = data[4:]
+            remaining[grant] -= 1 + len(attempt.get("tools", []))
             if status == "RELEASED":
                 if (
                     not rejected
@@ -106,7 +111,16 @@ def validate(path, run, fingerprint, receipt):
         if (
             not last["adapter_invoked"]
             or last["invocation_outcome"] != "COMPLETED_SUCCESSFULLY"
-            or out["reservation_id"] != last["reservation_id"]
+            or any(
+                out[k] != last[k]
+                for k in (
+                    "reservation_id",
+                    "selected_model",
+                    "provider",
+                    "quota_identity",
+                    "execution_mode",
+                )
+            )
             or last["execution_outcome"] != "succeeded"
         ):
             return UNKNOWN
@@ -114,7 +128,7 @@ def validate(path, run, fingerprint, receipt):
         if not isinstance(content, str) or not content.strip():
             return UNKNOWN
         results.append(content)
-    return UNKNOWN if evidence else "\n".join(results)
+    return UNKNOWN if evidence or any(remaining.values()) else "\n".join(results)
 
 
 class Turn:
@@ -137,10 +151,38 @@ class Turn:
                 elif self.receipt and monotonic() < self.deadline:
                     value = validate(self.db, self.run, self.fingerprint, self.receipt)
                     if isinstance(value, str) and value.strip():
+                        if value not in (UNKNOWN, UNAVAILABLE):
+                            # Record eligibility, not an unobservable UI acknowledgement.
+                            with (
+                                closing(
+                                    sqlite3.connect(
+                                        self.db.as_uri() + "?mode=rw",
+                                        uri=True,
+                                        timeout=1,
+                                    )
+                                ) as db,
+                                db,
+                            ):
+                                db.execute(
+                                    "CREATE TABLE IF NOT EXISTS host_delivery(run TEXT PRIMARY KEY, output_hash TEXT, validated_at TEXT)"
+                                )
+                                db.execute(
+                                    "INSERT OR IGNORE INTO host_delivery VALUES(?,?,CURRENT_TIMESTAMP)",
+                                    (self.run, digest(value)),
+                                )
+                                if db.execute(
+                                    "SELECT output_hash FROM host_delivery WHERE run=?",
+                                    (self.run,),
+                                ).fetchone() != (digest(value),):
+                                    return UNKNOWN
                         self.answer = value
             except Exception:  # noqa: BLE001 -- no exception may restore the Host text
                 self.answer = UNKNOWN
         return self.answer
+
+
+def main_allowed(text):
+    return isinstance(text, str) and text.split(maxsplit=2)[:2] == [COMMAND, "--allow-main"]
 
 
 def explicit(value):
@@ -259,6 +301,7 @@ def install(loop):
             get_hermes_home().resolve() / "advanced-router-runtime/router.db",
         )
         turn.bare = bare
+        turn.allow_main = main_allowed(text)
         with lock:
             if turn.key in turns:
                 return {"final_response": UNKNOWN, "messages": [], "failed": True}

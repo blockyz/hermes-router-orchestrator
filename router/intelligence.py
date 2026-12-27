@@ -16,11 +16,19 @@ def initialize(c):
     )
 
 
+def checked(version, base, body):
+    if not (version == "initial" and base is None and body == "{}") and (
+        not base or hashlib.sha256((base + body).encode()).hexdigest() != version
+    ):
+        raise ValueError("Policy version integrity failure")
+    return validate(json.loads(body))
+
+
 def current(c):
-    v, body = c.execute(
-        "SELECT version,body FROM overlays WHERE active=1 AND approved=1"
+    v, base, body = c.execute(
+        "SELECT version,base,body FROM overlays WHERE active=1 AND approved=1"
     ).fetchone()
-    return v, validate(json.loads(body))
+    return v, checked(v, base, body)
 
 
 def validate(body):
@@ -98,13 +106,40 @@ def query(db, request, *, operator=False):
                     "SELECT model_id,provider,availability,live,retired FROM catalog"
                 ).fetchall()
             return {"pending": pending, "catalog": rows}
+        if op in ("latest_run", "inspect_run", "evidence_review"):
+            exists = c.execute(
+                "SELECT 1 FROM sqlite_master WHERE name='host_runs'"
+            ).fetchone()
+            if not exists:
+                return {"history": "EMPTY", "samples": 0, "comparative_change": False}
+        if op == "latest_run":
+            latest = c.execute(
+                "SELECT run FROM host_runs ORDER BY rowid DESC LIMIT 1"
+            ).fetchone()
+            if not latest:
+                return {"history": "EMPTY"}
+            op, arg = "inspect_run", latest[0]
         if op == "inspect_run":
             row = c.execute(
                 "SELECT context,report FROM host_runs WHERE run=?", (arg,)
             ).fetchone()
             if not row:
                 raise ValueError("Unknown run")
+            eligibility = None
+            if c.execute(
+                "SELECT 1 FROM sqlite_master WHERE name='host_delivery'"
+            ).fetchone():
+                eligibility = c.execute(
+                    "SELECT output_hash,validated_at FROM host_delivery WHERE run=?",
+                    (arg,),
+                ).fetchone()
             return {
+                "delivery": {
+                    "output_hash": eligibility[0] if eligibility else None,
+                    "validated_at": eligibility[1] if eligibility else None,
+                    "ui_acknowledged": "UNKNOWN",
+                },
+                "run_id": arg,
                 "context": json.loads(row[0] or "null"),
                 "report": json.loads(row[1] or "null"),
             }
@@ -114,7 +149,7 @@ def query(db, request, *, operator=False):
                 "SELECT run,context,report FROM host_runs WHERE report IS NOT NULL AND context IS NOT NULL"
             ):
                 ctx = json.loads(context)
-                for name, out in json.loads(report)["task_outputs"].items():
+                for name, out in json.loads(report).get("task_outputs", {}).items():
                     for a in out["attempts"]:
                         if a["selected_model"] == arg and a["adapter_invoked"]:
                             samples.append(
@@ -124,6 +159,9 @@ def query(db, request, *, operator=False):
                                     "task_class": ctx["classes"].get(name),
                                     "complexity": "UNKNOWN",
                                     "task_status": out["status"],
+                                    "task_acceptance": out.get(
+                                        "acceptance_outcome", "UNKNOWN"
+                                    ),
                                     "provider": ctx["providers"].get(arg),
                                     "attempt": a,
                                 }
@@ -149,7 +187,7 @@ def query(db, request, *, operator=False):
         if not row:
             raise ValueError("Unknown version")
         base, body, approved = row
-        validate(json.loads(body))
+        checked(arg, base, body)
         if op == "validate_version":
             return {
                 "valid": True,

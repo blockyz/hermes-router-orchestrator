@@ -91,26 +91,33 @@ def perform(home):
     before = Workspace(spec, "before")
     assert before.run_cases(before.original).returncode != 0
     wire = Search()
-    result = execute(
-        {
-            "task": "Correct endpoint handling",
-            "contract": {
-                "tasks": [
-                    {
-                        "id": "fix",
-                        "objective": "Repair the inclusive sequence",
-                        "workspace": spec,
-                    }
-                ]
-            },
+    args = {
+        "task": "Correct endpoint handling",
+        "contract": {
+            "tasks": [
+                {
+                    "id": "fix",
+                    "objective": "Repair the inclusive sequence",
+                    "workspace": spec,
+                }
+            ]
         },
+    }
+    result = execute(
+        args,
         home,
         catalog,
         cfg,
         {"z"},
         wire,
-        origin="slice",
+        origin=json.dumps(["session", "turn"]),
     )
+    from desktop_router.delivery import Turn, digest
+
+    turn = Turn(None, "session", "turn", home / "ledger.db")
+    turn.receipt = result
+    turn.fingerprint = digest(json.dumps(args, sort_keys=True))
+    assert turn.finish() == result["task_outputs"]["fix"]["content"], result
     (home / "trace.json").write_text(json.dumps(wire.trace, indent=2))
     print(json.dumps(result))
     assert result["parent_accepted"] and result["workspace"]["passed"] == len(cases), (

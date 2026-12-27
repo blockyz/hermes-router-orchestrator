@@ -35,7 +35,7 @@ FIELDS = {
 }
 SCHEMA: dict = {
     "name": TOOL,
-    "description": "Only for explicit /advanced-router-orc. Managed tasks with dependencies, exact text or disposable Python workspace.",
+    "description": "Only for explicit /advanced-router-orc. Managed tasks with dependencies, open text, JSON, exact text or disposable Python workspace.",
     "parameters": {
         "type": "object",
         "additionalProperties": False,
@@ -72,12 +72,14 @@ CHILD = {
         {"required": ["expected"]},
         {"required": ["workspace"]},
         {"required": ["csv_row"]},
+        {"required": ["deliverable"]},
     ],
     "properties": {
         "id": {"type": "string"},
         "objective": {"type": "string"},
         "dependencies": {"type": "array", "items": {"type": "string"}},
         "expected": {"type": "string"},
+        "deliverable": {"enum": ["text", "json-object"]},
         "csv_row": {
             "type": "array",
             "minItems": 1,
@@ -104,6 +106,8 @@ SCHEMA["parameters"]["properties"]["contract"]["oneOf"].append(
 
 
 def register(ctx):
+    from .delivery import main_allowed
+
     turns = {}
     host = False
     try:
@@ -137,27 +141,31 @@ def register(ctx):
             text = describe_skill_invocation(text, separator=" ") or ""
         with lock:
             checked.pop(session_id, None)
-            previous, expiry = pending.pop(session_id, (None, 0))
+            previous, expiry, _ = pending.pop(session_id, (None, 0, False))
             if host:
                 active_turn = turns.get((session_id, turn_id))
                 if active_turn and not active_turn.bare:
-                    pending[session_id] = (turn_id, active_turn.deadline)
+                    pending[session_id] = (
+                        turn_id,
+                        active_turn.deadline,
+                        active_turn.allow_main,
+                    )
                 return
             if text == COMMAND:
-                pending[session_id] = ("waiting", monotonic() + 300)
+                pending[session_id] = ("waiting", monotonic() + 300, False)
             elif text.startswith(COMMAND + " ") or (
                 previous == "waiting"
                 and expiry > monotonic()
                 and text
                 and not text.startswith("/")
             ):
-                pending[session_id] = (turn_id, monotonic() + 300)
+                pending[session_id] = (turn_id, monotonic() + 300, main_allowed(text))
 
     def check(tool_name, args, session_id="", turn_id="", tool_call_id="", **kw):
         if tool_name != TOOL:
             return
         with lock:
-            active, expiry = pending.pop(session_id, (None, 0))
+            active, expiry, allow_main = pending.pop(session_id, (None, 0, False))
             if (
                 not tool_call_id
                 or not turn_id
@@ -173,6 +181,7 @@ def register(ctx):
                 json.dumps(args, sort_keys=True),
                 expiry,
                 turn_id,
+                allow_main,
             )
 
     def handle(args, session_id="", **kw):
@@ -193,10 +202,16 @@ def register(ctx):
             if turn is None:
                 if host:
                     return json.dumps({"error": "No active Host turn"})
-                return launch(args, json.dumps([session_id, claim[3]]))
+                return launch(
+                    args, json.dumps([session_id, claim[3]]), allow_main=claim[4]
+                )
+            if "tasks" not in args.get("contract", {}):
+                return json.dumps({"error": "Managed Host requires tasks schema"})
             turn.fingerprint = delivery.digest(claim[1])
             try:
-                result = launch(args, json.dumps([session_id, claim[3]]))
+                result = launch(
+                    args, json.dumps([session_id, claim[3]]), allow_main=turn.allow_main
+                )
             except OSError:
                 turn.receipt = delivery.UNAVAILABLE
                 raise
@@ -225,7 +240,7 @@ def register(ctx):
     )
 
 
-def launch(args, origin):
+def launch(args, origin, *, allow_main=False):
     from hermes_cli.config import get_env_value, load_config
     from hermes_constants import get_hermes_home
 
@@ -243,6 +258,7 @@ def launch(args, origin):
     env = {k: os.environ[k] for k in ("SYSTEMROOT", "WINDIR") if k in os.environ}
     if isinstance(model.get("default"), str):
         env["ROUTER_MAIN_MODEL"] = model["default"]
+    env["ROUTER_ALLOW_MAIN"] = "1" if allow_main else "0"
     env["ROUTER_ORIGIN"] = origin
     env[KEY] = get_env_value(KEY)
     env["HERMES_HOME"] = str(home)

@@ -19,11 +19,12 @@ def offline(s, addr):
     raise RuntimeError("offline")
 
 
-socket.socket.connect = offline
-socket.socket.connect_ex = offline
+from unittest.mock import patch
+
+patch.object(socket.socket, "connect", offline).start()
+patch.object(socket.socket, "connect_ex", offline).start()
 import importlib.util
 import json
-from unittest.mock import patch
 
 from agent.skill_commands import build_skill_invocation_message
 from hermes_cli import plugins
@@ -33,6 +34,7 @@ from tools.registry import registry
 home = Path(os.environ["HERMES_HOME"])
 path = home / "plugins/advanced-router-orc/__init__.py"
 spec = importlib.util.spec_from_file_location("p0plugin", path)
+assert spec and spec.loader
 plugin = importlib.util.module_from_spec(spec)
 sys.modules["p0plugin"] = plugin
 spec.loader.exec_module(plugin)
@@ -93,7 +95,13 @@ realrun = subprocess.run
 real_launch = plugin.launch
 BOOT = "import http.client, json, runpy, sys\nfrom unittest.mock import Mock\nclass Wire:\n    def request(self, method, path, body=None, headers=None):\n        self.method = method\n        self.body = body\n    def getresponse(self):\n        data = {'data':[{'id':'z'},{'id':'sealion coding'}]}\n        status = 200\n        if self.method == 'POST':\n            open(sys.argv[2],'a').write(json.loads(self.body)['model']+'\\n')\n            if sys.argv[3]=='unknown':raise TimeoutError('lost')\n            status = 402 if sys.argv[3]=='fallback' and json.loads(self.body)['model'] == 'z' else 200\n            data = {'choices':[{'message':{'content':'17'},'finish_reason':'stop'}]}\n        return Mock(status=status, read=lambda n:json.dumps(data).encode(), getheaders=lambda:[])\n    def close(self): pass\nhttp.client.HTTPConnection = lambda *a, **k: Wire()\nrunpy.run_path(sys.argv[1],run_name='__main__')"
 ledger = home / "advanced-router-runtime/router.db"
-records = []
+records: list[dict] = []
+from hermes_state import SessionDB
+
+# Title synthesis is unrelated auxiliary inference. Keep it out of offline turns.
+patch("agent.title_generator._auto_title_enabled", return_value=False).start()
+sessions = SessionDB(home / "state.db")
+assert build_skill_invocation_message("/model-intelligence", "inspect")
 
 
 def check(case):
@@ -127,6 +135,7 @@ def check(case):
         skip_context_files=True,
         skip_background_review=True,
         platform="cli",
+        session_db=sessions,
         session_id="isolate-" + case,
         fallback_model=[],
     )
@@ -141,7 +150,7 @@ def check(case):
         assert proc.returncode == 0
         return proc
 
-    def launch(args, origin):
+    def launch(args, origin, **options):
         origins.append(hashlib.sha256(origin.encode()).hexdigest())
         with (
             patch.object(
@@ -159,7 +168,7 @@ def check(case):
             patch.object(config, "get_env_value", return_value="fixture"),
             patch.object(subprocess, "run", start),
         ):
-            return real_launch(args, origin)
+            return real_launch(args, origin, **options)
 
     def send(self, request, **kw):
         assert request.url.host == "127.0.0.1" and request.url.port == 1
@@ -274,7 +283,11 @@ def check(case):
             barrier.wait(15)
         return original_turn(agent, *args, **kw)
 
-    text = build_skill_invocation_message("/advanced-router-orc", "compute 8+9")
+    text = build_skill_invocation_message(
+        "/advanced-router-orc",
+        "--allow-main compute 8+9" if case == "fallback" else "compute 8+9",
+    )
+    assert text
     with (
         patch.object(httpx.Client, "send", send),
         patch.object(cl, "_run_conversation_turn", concurrent_turn),
@@ -296,7 +309,10 @@ def check(case):
                 skip_context_files=True,
                 skip_background_review=True,
                 platform="cli",
-                session_id="isolate-startup" if case == "resume" else "normal-" + case,
+                session_db=sessions,
+                session_id="isolate-available"
+                if case == "resume"
+                else "normal-" + case,
                 fallback_model=[],
             )
             if case == "parallel":
@@ -306,7 +322,17 @@ def check(case):
                     ordinary = future.result()
                     assert len(set(joined)) == 2
             else:
-                ordinary = other.run_conversation("normal")
+                history = None
+                if case == "resume":
+                    sessions.reopen_session(other.session_id)
+                    history = sessions.get_messages_as_conversation(other.session_id)
+                    assert history and history[-1]["content"] == "17", str(history)[
+                        -200:
+                    ]
+                    assert "HOST-SUBSTITUTE" not in str(history)
+                ordinary = other.run_conversation(
+                    "normal", conversation_history=history
+                )
             print("control", case, ordinary.get("final_response"), normal_events[:3])
             assert ordinary["final_response"] == "ordinary answer"
             assert len(normal_calls) == 1 and "ordinary answer" in "".join(
@@ -327,6 +353,8 @@ def check(case):
                 return
         else:
             result = a.run_conversation(text, stream_callback=events.append)
+    if case == "available":
+        sessions.end_session(a.session_id, "shutdown")
     answer = result["final_response"]
     posts = log.read_text().splitlines() if log.exists() else []
     run = origins[0] if origins and case != "startup" else None

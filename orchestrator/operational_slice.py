@@ -217,7 +217,22 @@ class OperationalMultiProviderSlice:
                 continue
             if criterion.verification_type == VerificationType.AUTO:
                 if criterion.expected_result is not None:
-                    if isinstance(criterion.expected_result, str):
+                    if criterion.criterion_id == "output-shape":
+                        passed = isinstance(actual_content, str) and bool(actual_content.strip())
+                        if passed and isinstance(actual_content, str) and criterion.expected_result == "json-object":
+                            import json
+
+                            from router.liveness import _unique
+
+                            try:
+                                value = json.loads(actual_content, object_pairs_hook=_unique)
+                                json.dumps(value, allow_nan=False)
+                                passed = isinstance(value, dict) and bool(value)
+                            except (ValueError, RecursionError):
+                                passed = False
+                        elif criterion.expected_result != "text":
+                            passed = False
+                    elif isinstance(criterion.expected_result, str):
                         # Missing actual content is not a pass.
                         if actual_content is None:
                             passed = False

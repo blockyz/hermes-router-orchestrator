@@ -3,5 +3,5 @@
 
 def inclusive(n):
     """Return list of integers from 1 to n inclusive."""
-    # BUG: range(1, n + 1) excludes n
-    return list(range(1, n + 1))
+    # BUG: range(1, n) excludes n
+    return list(range(1, n))
