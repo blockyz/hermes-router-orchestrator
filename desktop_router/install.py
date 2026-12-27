@@ -9,10 +9,11 @@ home = Path(os.environ["HERMES_HOME"]).resolve()
 source = Path(__file__).resolve().parent
 plugin = home / "plugins/advanced-router-orc"
 skill = home / "skills/advanced-router-orc"
-if (plugin.exists() or skill.exists()) and sys.argv[1:] != ["--sync"]:
+mi = home / "skills/model-intelligence"
+if (plugin.exists() or skill.exists() or mi.exists()) and sys.argv[1:] != ["--sync"]:
     raise SystemExit("Refusing to overwrite an existing installation")
 plugin.mkdir(parents=True, exist_ok=True)
-for name in ("plugin.yaml", "__init__.py", "worker.py", "workspace.py"):
+for name in ("plugin.yaml", "__init__.py", "worker.py", "workspace.py", "delivery.py"):
     copyfile(source / name, plugin / name)
 root = source.parent
 for path in [
@@ -26,3 +27,6 @@ for path in [
     copyfile(path, dest)
 skill.mkdir(parents=True, exist_ok=True)
 copyfile(root / "skills/advanced-router-orc/SKILL.md", skill / "SKILL.md")
+mi.mkdir(parents=True, exist_ok=True)
+for name in ("SKILL.md", "worker.py"):
+    copyfile(root / "skills/model-intelligence" / name, mi / name)

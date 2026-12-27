@@ -1,24 +1,30 @@
 --------------------------- MODULE DispatchFence ---------------------------
 EXTENDS Naturals, FiniteSets
 CONSTANT Requests, Slots
-VARIABLES phase, sent
-vars == <<phase, sent>>
+VARIABLES phase, sent, width
+vars == <<phase, sent, width>>
 Holding == {r \in Requests : phase[r] \in {"held", "sent", "unknown"}}
-Init == /\ phase = [r \in Requests |-> "new"]
+Init == /\ width = Slots
+        /\ phase = [r \in Requests |-> "new"]
         /\ sent = [r \in Requests |-> 0]
 Move(r, dest) == phase' = [phase EXCEPT ![r] = dest]
 Step(r) ==
     \/ /\ phase[r] \in {"new", "rejected"}
-       /\ Cardinality(Holding) < Slots
+       /\ Cardinality(Holding) < width
        /\ Move(r, "held") /\ UNCHANGED sent
     \/ /\ phase[r] = "held"
+       /\ Cardinality(Holding) <= width
        /\ Move(r, "sent") /\ sent' = [sent EXCEPT ![r] = @ + 1]
     \/ /\ phase[r] = "held" /\ Move(r, "released") /\ UNCHANGED sent
     \/ /\ phase[r] = "sent"
        /\ \E dest \in {"consumed", "unknown", IF sent[r] = 1 THEN "rejected" ELSE "released"} : Move(r, dest)
        /\ UNCHANGED sent
     \/ /\ phase[r] = "unknown" /\ Move(r, "reconciled") /\ UNCHANGED sent
-Next == (\E r \in Requests : Step(r)) \/ (Holding = {} /\ UNCHANGED vars)
+Next == \/ /\ (\E r \in Requests : Step(r))
+           /\ UNCHANGED width
+        \/ /\ width' \in 1..Slots
+           /\ UNCHANGED <<phase,sent>>
+ClaimSafe == [][(sent' # sent) => Cardinality(Holding) <= width]_vars
 Spec == Init /\ [][Next]_vars
 Capacity == Cardinality(Holding) <= Slots
 Bounded == \A r \in Requests : sent[r] <= 2

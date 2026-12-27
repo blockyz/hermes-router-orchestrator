@@ -1,0 +1,313 @@
+"""Hermes 1.1.1 Host bridge. Never import the Worker into the Host."""
+
+import hashlib
+import json
+import sqlite3
+from contextlib import closing
+from contextvars import ContextVar
+from functools import wraps
+from threading import Lock
+from time import monotonic
+
+UNAVAILABLE = "MANAGED_EXECUTION_UNAVAILABLE"
+UNKNOWN = "MANAGED_EXECUTION_UNKNOWN"
+COMMAND = "/advanced-router-orc"
+TOOL = "advanced_router_run"
+
+
+def digest(text):
+    return hashlib.sha256(text.encode()).hexdigest()
+
+
+def validate(path, run, fingerprint, receipt):
+    """One read snapshot. No creation, recovery, approval, or retry here."""
+    with closing(
+        sqlite3.connect(path.as_uri() + "?mode=ro", uri=True, timeout=1)
+    ) as db:
+        db.execute("BEGIN")
+        row = db.execute(
+            "SELECT fingerprint,report FROM host_runs WHERE run=?", (run,)
+        ).fetchone()
+        if not row or row[0] != fingerprint or not row[1]:
+            return UNKNOWN
+        report = json.loads(row[1])
+        if (
+            report
+            != {
+                k: v
+                for k, v in receipt.items()
+                if k not in ("proxy_http", "proxy_model")
+            }
+            or report["run_id"] != run
+        ):
+            return UNKNOWN
+        if db.execute(
+            "SELECT 1 FROM quota_reservations WHERE run_id=? AND status NOT IN ('RELEASED','CONSUMED')",
+            (run,),
+        ).fetchone():
+            return UNKNOWN
+        if report["status"] == "UNKNOWN":
+            return UNKNOWN
+        if report["status"] != "SUCCEEDED":
+            return UNAVAILABLE
+        if report.get("parent_request_id") != run:
+            return UNKNOWN
+        sends = db.execute(
+            "SELECT s.reservation,s.task,q.model_id,g.provider,q.quota_identity,q.status,p.rejected,q.dispatched_at FROM managed_sends s\n JOIN quota_reservations q ON s.reservation=q.id AND q.run_id=s.run\n JOIN grants g ON s.grant_id=g.grant_id AND g.run_id=s.run AND g.model_id=q.model_id AND g.quota_identity=q.quota_identity\n JOIN pool_calls p ON p.reservation=q.id AND p.pool=q.quota_identity\n WHERE s.run=? AND g.calls_used BETWEEN 1 AND g.max_calls AND p.finished IS NOT NULL",
+            (run,),
+        ).fetchall()
+        total = db.execute(
+            "SELECT count(*) FROM managed_sends WHERE run=?", (run,)
+        ).fetchone()[0]
+    outputs = report["task_outputs"]
+    if (
+        not outputs
+        or len(outputs) != report["task_count"]
+        or len(sends) != total
+        or total != report["model_calls"]
+    ):
+        return UNKNOWN
+    evidence = {rid: rest for rid, *rest in sends}
+    results = []
+    for task, out in outputs.items():
+        attempts = out["attempts"]
+        for attempt in attempts:
+            if not attempt["adapter_invoked"]:
+                continue
+            if (
+                attempt["run_id"] != run
+                or attempt["task_id"] != task
+                or attempt["grant_consumed"] is not True
+            ):
+                return UNKNOWN
+            data = evidence.pop(attempt["reservation_id"])
+            if data[:4] != [
+                task,
+                attempt["selected_model"],
+                attempt["provider"],
+                attempt["quota_identity"],
+            ]:
+                return UNKNOWN
+            status, rejected, dispatched = data[4:]
+            if status == "RELEASED":
+                if (
+                    not rejected
+                    or attempt["invocation_outcome"] != "REJECTED_BEFORE_START"
+                ):
+                    return UNKNOWN
+            elif (
+                status != "CONSUMED"
+                or rejected
+                or not dispatched
+                or attempt["invocation_outcome"] != "COMPLETED_SUCCESSFULLY"
+            ):
+                return UNKNOWN
+        last = attempts[-1]
+        if (
+            not last["adapter_invoked"]
+            or last["invocation_outcome"] != "COMPLETED_SUCCESSFULLY"
+            or out["reservation_id"] != last["reservation_id"]
+            or last["execution_outcome"] != "succeeded"
+        ):
+            return UNKNOWN
+        content = out["content"]
+        if not isinstance(content, str) or not content.strip():
+            return UNKNOWN
+        results.append(content)
+    return UNKNOWN if evidence else "\n".join(results)
+
+
+class Turn:
+    def __init__(self, agent, sid, tid, db):
+        self.agent = agent
+        self.key = (sid, tid)
+        self.run = digest(json.dumps([sid, tid]))
+        self.db = db
+        self.fingerprint = None
+        self.receipt = None
+        self.answer = None
+        self.deadline = monotonic() + 300
+
+    def finish(self, **kw):
+        if self.answer is None:
+            self.answer = UNKNOWN
+            try:
+                if self.fingerprint is None or self.receipt == UNAVAILABLE:
+                    self.answer = UNAVAILABLE
+                elif self.receipt and monotonic() < self.deadline:
+                    value = validate(self.db, self.run, self.fingerprint, self.receipt)
+                    if isinstance(value, str) and value.strip():
+                        self.answer = value
+            except Exception:  # noqa: BLE001 -- no exception may restore the Host text
+                self.answer = UNKNOWN
+        return self.answer
+
+
+def explicit(value):
+    if not isinstance(value, str):
+        return False
+    value = value.strip()
+    return value.split(maxsplit=1)[:1] == [COMMAND] or value.startswith(
+        '[IMPORTANT: The user has invoked the "advanced-router-orc" skill,'
+    )
+
+
+def install(loop):
+    """Bind once to the leased conversation, not to a disposable ToolRegistry entry."""
+    # Re-registering the tool does not replace an in-flight gate.
+    if hasattr(loop, "_router_turns"):
+        return loop._router_turns
+    from agent.message_metadata import append_message
+    from hermes_constants import get_hermes_home
+
+    active = ContextVar("advanced_router_turn", default=None)
+    turns = {}
+    lock = Lock()
+    original = loop.run_conversation
+    held = loop.held_stream_transforms
+    tools = loop.run_tool_round
+
+    def snapshot():
+        turn = active.get()
+        return (turn.finish, *held()) if turn else held()
+
+    @wraps(tools)
+    def tool_round(agent, **kw):
+        turn = active.get()
+        if not turn or agent is not turn.agent:
+            return tools(agent, **kw)
+        msg = kw["assistant_message"]
+        msg.content = ""
+        # Only one managed call. No implicit delegation or mixed batches.
+        names = [call.function.name for call in msg.tool_calls]
+        if names == ["tool_call"]:
+            try:
+                args = msg.tool_calls[0].function.arguments
+                data = json.loads(args) if isinstance(args, str) else args
+                if set(data) == {"calls"} and [
+                    entry["name"] for entry in data["calls"]
+                ] == [TOOL]:
+                    names = [TOOL]
+            except (ValueError, TypeError, KeyError):
+                pass
+        if names != [TOOL]:
+            from agent.turn_tool_round import ToolRoundVerdict
+
+            verdict = ToolRoundVerdict(
+                action="break",
+                **{
+                    k: kw[k]
+                    for k in (
+                        "messages",
+                        "conversation_history",
+                        "active_system_prompt",
+                        "compression_attempts",
+                        "final_response",
+                        "failed",
+                        "_turn_exit_reason",
+                        "truncated_tool_call_retries",
+                        "current_turn_user_idx",
+                    )
+                },
+            )
+        else:
+            verdict = tools(agent, **kw)
+        verdict.action = "break"
+        verdict.final_response = turn.finish()
+        append_message(
+            verdict.messages, {"role": "assistant", "content": verdict.final_response}
+        )
+        return verdict
+
+    # A bare activation belongs only to the same cached agent, never a re-opened session.
+    @wraps(original)
+    def bound(agent, user_message, *args, **kw):
+        sid = agent.session_id
+        prior = getattr(agent, "_router_waiting", None)
+        agent._router_waiting = None
+        text = kw.get("persist_user_message") or user_message
+        follow = (
+            prior
+            and prior[0] == sid
+            and monotonic() < prior[1]
+            and isinstance(text, str)
+            and text.strip()
+            and not text.strip().startswith("/")
+        )
+        if not (explicit(user_message) or explicit(text) or follow):
+            clear = active.set(None)
+            try:
+                return original(agent, user_message, *args, **kw)
+            finally:
+                active.reset(clear)
+        if isinstance(text, str) and text.strip().startswith(
+            '[IMPORTANT: The user has invoked the "advanced-router-orc" skill,'
+        ):
+            from session_rules.turns import describe_skill_invocation
+
+            text = describe_skill_invocation(text, separator=" ") or ""
+        bare = isinstance(text, str) and text.strip() == COMMAND
+        if bare:
+            agent._router_waiting = (sid, monotonic() + 300)
+        tid = getattr(agent, "_relay_pending_turn_id", None)
+        if not sid or not tid:
+            return {"final_response": UNAVAILABLE, "messages": [], "failed": True}
+        turn = Turn(
+            agent,
+            sid,
+            tid,
+            get_hermes_home().resolve() / "advanced-router-runtime/router.db",
+        )
+        turn.bare = bare
+        with lock:
+            if turn.key in turns:
+                return {"final_response": UNKNOWN, "messages": [], "failed": True}
+            turns[turn.key] = turn
+        token = active.set(turn)
+        # Disable unsolicited commentary and TTS; native held-stream guards durable text.
+        muted = {
+            name: getattr(agent, name)
+            for name in (
+                "stream_delta_callback",
+                "interim_assistant_callback",
+                "reasoning_callback",
+                "thinking_callback",
+                "step_callback",
+            )
+            if hasattr(agent, name)
+        }
+        for name in muted:
+            setattr(agent, name, None)
+        if len(args) > 3:
+            args = (*args[:3], None, *args[4:])
+        else:
+            kw["stream_callback"] = None
+        try:
+            result = original(agent, user_message, *args, **kw)
+            answer = turn.finish()
+            result.update(
+                final_response=answer,
+                pre_transform_response=None,
+                response_transformed=True,
+            )
+            if answer in (UNKNOWN, UNAVAILABLE):
+                result["failed"] = True
+            if result.get("error"):
+                result["error"] = answer
+            return result
+        except Exception:  # noqa: BLE001 -- adapter failure must terminate this turn
+            return {"final_response": UNKNOWN, "messages": [], "failed": True}
+        finally:
+            for name, callback in muted.items():
+                setattr(agent, name, callback)
+            agent._held_transforms = ()
+            agent._hold_stream = False
+            active.reset(token)
+            with lock:
+                turns.pop(turn.key, None)
+
+    loop.held_stream_transforms = snapshot
+    loop.run_tool_round = tool_round
+    loop.run_conversation = bound
+    loop._router_turns = turns
+    return turns

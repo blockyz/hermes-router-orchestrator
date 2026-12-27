@@ -280,6 +280,11 @@ class Scheduler:
                         c.rejection_reasons.append("main_held_in_reserve")
                 quota_ok = specialists
         quota_ok = self._rank_by_quality(quota_ok, contract)
+        overlay = snapshot().get("overlay", {}) if self.inventory_order else {}
+        priority = overlay.get("tasks", {}).get(contract.task_class, overlay.get("priority", []))
+        if priority:
+            quota_ok.sort(key=lambda c: next((i for i, key in enumerate(priority)
+                          if key in ("model:" + c.model_id, "provider:" + c.provider)), len(priority)))
         selected = quota_ok[0] if quota_ok else None
 
         # Step 6: Build decision record
@@ -315,6 +320,8 @@ class Scheduler:
             provider_quota_source="none",
         )
 
+        if priority:
+            decision.selection_reason += f"; operator priority {priority}"
         self.receipt = {"reason": decision.selection_reason, "rejected": decision.rejected,
                         "upstream_quota": decision.provider_quota_state,
                         "capability": decision.capability_evidence,
@@ -517,10 +524,16 @@ class Scheduler:
         # TTL applies only before dispatch. A crash or slow response after
         # claiming must not make capacity available without settlement.
         columns = {row[1] for row in conn.execute("PRAGMA table_info(quota_reservations)")}
-        claimed = " OR dispatched_at IS NOT NULL" if "dispatched_at" in columns else ""
+        claimed = ""
+        if "dispatched_at" in columns:
+            claimed = " OR dispatched_at IS NOT NULL"
+            if conn.execute("SELECT 1 FROM sqlite_master WHERE name='pool_calls'").fetchone():
+                claimed = (" OR (dispatched_at IS NOT NULL AND NOT EXISTS "
+                           "(SELECT 1 FROM pool_calls WHERE reservation=quota_reservations.id))")
+        pending = "dispatched_at IS NULL AND " if claimed else ""
         return conn.execute(
             "SELECT COUNT(*) FROM quota_reservations WHERE quota_identity=? AND ("
-            f"(status='RESERVED' AND (expires_at IS NULL OR expires_at > ?{claimed})) "
+            f"(status='RESERVED' AND (({pending}(expires_at IS NULL OR expires_at>?)){claimed})) "
             "OR status='UNKNOWN_OUTCOME')", (pool, now.strftime("%Y-%m-%dT%H:%M:%SZ"))
         ).fetchone()[0]
 
@@ -689,7 +702,7 @@ class Scheduler:
                 raise ValueError("Cannot hold missing or settled reservation")
         return {"reservation_id": reservation_id, "status": "UNKNOWN_OUTCOME"}
 
-    def reconcile_unknown_outcome(self, reservation_id: str, final_status: str) -> dict | None:
+    def reconcile_unknown_outcome(self, reservation_id: str, final_status: str, *, evidence: str = "") -> dict | None:
         """Reconcile an UNKNOWN_OUTCOME reservation to CONSUMED or RELEASED.
         
         Requires authoritative evidence for the final status.
@@ -705,9 +718,24 @@ class Scheduler:
             row = conn.execute("SELECT status FROM quota_reservations WHERE id=?", (reservation_id,)).fetchone()
             if row is None:
                 return None  # Non-existent reservation
+            if row[0] == final_status:
+                return {"reservation_id": reservation_id, "status": final_status, "reconciled": True, "idempotent": True}
             if row[0] != "UNKNOWN_OUTCOME":
                 raise ValueError(f"Cannot reconcile reservation in state: {row[0]}")
             conn.execute("UPDATE quota_reservations SET status=? WHERE id=?", (final_status, reservation_id))
+            if conn.execute("SELECT 1 FROM sqlite_master WHERE name='pool_calls'").fetchone():
+                call = conn.execute("SELECT finished FROM pool_calls WHERE reservation=?", (reservation_id,)).fetchone()
+                if call:
+                    if not isinstance(evidence, str) or not evidence.strip():
+                        raise ValueError("Operator settlement evidence required")
+                    conn.execute("CREATE TABLE IF NOT EXISTS settlements(reservation TEXT PRIMARY KEY, outcome TEXT, evidence TEXT)")
+                    conn.execute("INSERT INTO settlements VALUES(?,?,?)", (reservation_id, final_status, evidence))
+                    if final_status == "RELEASED":
+                        if call[0] is not None:
+                            raise ValueError("Cannot erase recorded send")
+                        finish(conn, reservation_id, None, False)
+                    elif call[0] is None:
+                        finish(conn, reservation_id, None, True)
         return {"reservation_id": reservation_id, "status": final_status, "reconciled": True}
 
     def claim_dispatch(self, reservation_id: str) -> dict | None:
@@ -791,8 +819,18 @@ class Scheduler:
             if self.inventory_order:
                 pool = conn.execute("SELECT quota_identity FROM quota_reservations WHERE id=?",
                                     (reservation_id,)).fetchone()[0]
-                limit = snapshot().get("allocations", {}).get(pool)
-                if not available(conn, pool, limit, 0):
+                state = snapshot()
+                if "overlay" in state:
+                    from router.intelligence import current, denied
+                    model = conn.execute("SELECT model_id FROM quota_reservations WHERE id=?", (reservation_id,)).fetchone()[0]
+                    if denied(current(conn)[1], model, state["models"][model]):
+                        raise ValueError("Access revoked")
+                limit = state.get("allocations", {}).get(pool)
+                # The reservation being claimed is already included in the
+                # pending exposure count.  Exclude it before testing the
+                # post-claim state, where its pool_calls row replaces it.
+                active = max(0, self._active_count(conn, pool, datetime.now(UTC)) - 1)
+                if not available(conn, pool, limit, active):
                     raise ValueError("Pool allocation no longer available")
                 conn.execute("INSERT INTO pool_calls(reservation,pool) VALUES (?,?)", (reservation_id, pool))
             now = datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")

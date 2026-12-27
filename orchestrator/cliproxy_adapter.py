@@ -31,9 +31,11 @@ from __future__ import annotations
 import http.client
 import json
 import os
+import sqlite3
 import threading
 import urllib.error
 import urllib.request
+from contextlib import closing, contextmanager
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from enum import Enum
@@ -176,6 +178,81 @@ class HttpClient:
         raise NotImplementedError
 
 
+class ManagedTransport(HttpClient):
+    """Worker-only final send gate. Parallel adapter forks share this object."""
+
+    def __init__(self, wire, db, endpoint):
+        if not callable(getattr(wire, "post", None)):
+            raise TypeError("Managed transport unavailable")
+        self._wire = wire
+        self._db = db
+        self._endpoint = endpoint
+        self._local = threading.local()
+
+    @contextmanager
+    def authorized(self, run, task, reservation, route, grant, budget):
+        if (not reservation or not task or budget["grant_id"] != grant
+                or budget["selected_model"] != route["selected_model"]
+                or budget["execution_mode"] != route["execution_mode"]
+                or getattr(self._local, "permit", None) is not None):
+            raise DefinitivePreDispatchError(reason="Invalid managed authorization")
+        self._local.permit = (run, task, reservation, dict(route), grant, dict(budget))
+        try:
+            yield
+        finally:
+            self._local.permit = None
+
+    def post(self, url, headers, body, timeout_s):
+        from router.intelligence import current, denied
+        from router.liveness import _unique
+
+        permit = getattr(self._local, "permit", None)
+        self._local.permit = None
+        if not permit or url != self._endpoint:
+            raise DefinitivePreDispatchError(reason="No managed send authorization")
+        run, task, reservation, route, grant, budget = permit
+        model = route["selected_model"]
+        provider = route["provider"]
+        request = json.loads(body, object_pairs_hook=_unique)
+        if (request.get("model") != model or type(request.get("max_tokens")) is not int
+                or not 0 < request["max_tokens"] <= budget["max_output_tokens"]):
+            raise DefinitivePreDispatchError(reason="Managed payload mismatch")
+        with closing(sqlite3.connect(self._db)) as conn, conn:
+            conn.execute("BEGIN IMMEDIATE")
+            row = conn.execute(
+                "SELECT q.idempotency_key FROM quota_reservations q "
+                "JOIN pool_calls p ON p.reservation=q.id AND p.pool=q.quota_identity "
+                "JOIN grants g ON g.run_id=q.run_id AND g.model_id=q.model_id "
+                "AND g.quota_identity=q.quota_identity "
+                "WHERE q.id=? AND q.run_id=? AND q.model_id=? AND q.quota_identity=? "
+                "AND q.status='RESERVED' AND q.dispatched_at IS NOT NULL AND p.finished IS NULL "
+                "AND g.grant_id=? AND g.provider=? AND g.status='active' "
+                "AND julianday(g.expires_at)>julianday('now') AND g.calls_used BETWEEN 1 AND g.max_calls "
+                "AND g.tool_invocations_used >= ? AND g.max_output_tokens >= ?",
+                (reservation, run, model, route["quota_identity"], grant, provider,
+                 budget["tool_invocations_used"], request["max_tokens"]),
+            ).fetchone()
+            if not row or denied(current(conn)[1], model, provider):
+                raise DefinitivePreDispatchError(reason="Managed claim or grant unavailable")
+            # Persist permission expenditure before I/O. A crash here is uncertain,
+            # never evidence that the same reservation can be sent again.
+            conn.execute(
+                "CREATE TABLE IF NOT EXISTS managed_sends("
+                "reservation TEXT PRIMARY KEY, run TEXT, task TEXT, grant_id TEXT)"
+            )
+            if row[0] != f"{run}:{task}" and not conn.execute(
+                "SELECT 1 FROM managed_sends WHERE run=? AND task=? "
+                "AND 'recovery/' || reservation=?", (run, task, row[0])
+            ).fetchone():
+                raise DefinitivePreDispatchError(reason="Managed task mismatch")
+            if not conn.execute(
+                "INSERT OR IGNORE INTO managed_sends VALUES(?,?,?,?)",
+                (reservation, run, task, grant),
+            ).rowcount:
+                raise RuntimeError("Managed send already fenced; outcome uncertain")
+        return self._wire.post(url, headers, body, timeout_s)
+
+
 class UrllibHttpClient(HttpClient):
     """Standard-library HTTP POST transport."""
 
@@ -221,7 +298,10 @@ class CliProxyApiAdapter(ExecutionAdapter):
                  stream: bool = False,
                  http_client: HttpClient | None = None,
                  default_max_tokens: int = 4096,
-                 api_key_env: str = "HERMES_PROVIDER_CLI_PROXY_API_KEY"):
+                 api_key_env: str = "HERMES_PROVIDER_CLI_PROXY_API_KEY", *,
+                 require_managed: bool = False):
+        if require_managed and not isinstance(http_client, ManagedTransport):
+            raise PermissionError("Missing mandatory managed transport")
         self.base_url = (base_url or "http://127.0.0.1:8317/v1").rstrip("/")
         self._api_key = api_key
         self._api_key_env = api_key_env
@@ -229,7 +309,8 @@ class CliProxyApiAdapter(ExecutionAdapter):
         self.provider: str | None = None
         self.timeout_s = timeout_s
         self.stream = stream
-        self.http_client = http_client or UrllibHttpClient()
+        self.http_client = http_client if http_client is not None else UrllibHttpClient()
+        self._managed = http_client if isinstance(http_client, ManagedTransport) else None
         self.default_max_tokens = default_max_tokens
         self._last_results: dict[str, InvocationResult] = {}
         self.conversation: Any = None
@@ -241,8 +322,11 @@ class CliProxyApiAdapter(ExecutionAdapter):
 
     def fork(self, run_id: str):
         """Separate route and conversation state; host transport must support concurrent POSTs."""
+        if self._managed is not None and self.http_client is not self._managed:
+            raise PermissionError("Managed transport changed")
         child = CliProxyApiAdapter(self.base_url, self._api_key, self.model_id, self.timeout_s,
-                                   self.stream, self.http_client, self.default_max_tokens, self._api_key_env)
+                                   self.stream, self.http_client, self.default_max_tokens, self._api_key_env,
+                                   require_managed=self._managed is not None)
         child.bind_runtime(run_id)
         return child
 
@@ -545,7 +629,10 @@ class CliProxyApiAdapter(ExecutionAdapter):
         url = f"{self.base_url}/chat/completions"
 
         try:
-            response = self.http_client.post(url, headers, body, self.timeout_s)
+            client = self.http_client
+            if self._managed is not None and client is not self._managed:
+                raise DefinitivePreDispatchError(reason="Managed transport changed")
+            response = client.post(url, headers, body, self.timeout_s)
         except (ProviderTimeoutError, OSError, http.client.HTTPException) as e:
             # Ambiguous: the request may or may not have been sent.
             return self._result(task, model_id, InvocationOutcome.UNKNOWN,

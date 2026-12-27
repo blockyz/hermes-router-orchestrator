@@ -1,4 +1,4 @@
-"""Desktop opt-in guard. Neither observer routes, edits nor blocks chat turns."""
+"""Explicit Desktop invocation guard and leased-turn delivery integration."""
 
 import json
 import os
@@ -104,6 +104,18 @@ SCHEMA["parameters"]["properties"]["contract"]["oneOf"].append(
 
 
 def register(ctx):
+    turns = {}
+    host = False
+    try:
+        from agent import conversation_loop
+    except ModuleNotFoundError as exc:
+        if exc.name != "agent" or "run_agent" in sys.modules:
+            raise
+    else:
+        from . import delivery
+
+        turns = delivery.install(conversation_loop)
+        host = True
     pending = {}
     checked = {}
     lock = Lock()
@@ -126,6 +138,11 @@ def register(ctx):
         with lock:
             checked.pop(session_id, None)
             previous, expiry = pending.pop(session_id, (None, 0))
+            if host:
+                active_turn = turns.get((session_id, turn_id))
+                if active_turn and not active_turn.bare:
+                    pending[session_id] = (turn_id, active_turn.deadline)
+                return
             if text == COMMAND:
                 pending[session_id] = ("waiting", monotonic() + 300)
             elif text.startswith(COMMAND + " ") or (
@@ -155,6 +172,7 @@ def register(ctx):
                 tool_call_id,
                 json.dumps(args, sort_keys=True),
                 expiry,
+                turn_id,
             )
 
     def handle(args, session_id="", **kw):
@@ -171,7 +189,19 @@ def register(ctx):
         ):
             return json.dumps({"error": "No checked invocation"})
         try:
-            return launch(args)
+            turn = turns.get((session_id, claim[3]))
+            if turn is None:
+                if host:
+                    return json.dumps({"error": "No active Host turn"})
+                return launch(args, json.dumps([session_id, claim[3]]))
+            turn.fingerprint = delivery.digest(claim[1])
+            try:
+                result = launch(args, json.dumps([session_id, claim[3]]))
+            except OSError:
+                turn.receipt = delivery.UNAVAILABLE
+                raise
+            turn.receipt = json.loads(result)
+            return json.dumps({"status": "pending validation"})
         except (
             OSError,
             ValueError,
@@ -195,7 +225,7 @@ def register(ctx):
     )
 
 
-def launch(args):
+def launch(args, origin):
     from hermes_cli.config import get_env_value, load_config
     from hermes_constants import get_hermes_home
 
@@ -213,6 +243,7 @@ def launch(args):
     env = {k: os.environ[k] for k in ("SYSTEMROOT", "WINDIR") if k in os.environ}
     if isinstance(model.get("default"), str):
         env["ROUTER_MAIN_MODEL"] = model["default"]
+    env["ROUTER_ORIGIN"] = origin
     env[KEY] = get_env_value(KEY)
     env["HERMES_HOME"] = str(home)
     env["HERMES_ROUTER_DB"] = str(state / "router.db")

@@ -366,7 +366,16 @@ class ProtectedDispatchBoundaryAdapter(ExecutionAdapter):
         if hasattr(self._underlying, "output_limit"):
             self._underlying.output_limit = min(limit, budget["max_output_tokens"])
         self.adapter_invoked = True
-        result = self._underlying.invoke(task, reservation_id)
+        # Only the managed transport accepts a one-shot permit. Never arm it
+        # for tools, failed grants, or ordinary host reasoning.
+        transport = getattr(self._underlying, "http_client", None)
+        from orchestrator.cliproxy_adapter import ManagedTransport
+        if isinstance(transport, ManagedTransport):
+            with transport.authorized(self._run_id, task.task_id, reservation_id,
+                                      self._route, self._grant_id, budget):
+                result = self._underlying.invoke(task, reservation_id)
+        else:
+            result = self._underlying.invoke(task, reservation_id)
         self._last_result = result
         return result
 

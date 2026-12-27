@@ -53,7 +53,20 @@ def allocations(rows):
         if any(type(n) is not int or n <= 0 for n in values):
             invalid.add(pool)
             continue
+        # Unknown provider semantics retain the local completion-based floor.
+        # Fixed windows are conservatively bounded by a rolling window.
+        window = cap.get("window_seconds", 60)
+        if (
+            type(window) is not int
+            or not 0 < window <= 31536000
+            or cap.get("count_basis", "unknown")
+            not in ("unknown", "request", "completion")
+            or cap.get("window_type", "unknown") not in ("unknown", "rolling", "fixed")
+        ):
+            invalid.add(pool)
+            continue
         limit = {
+            "window_seconds": max(60, window),
             "observed_at": stamp,
             "remaining": values[0],
             "rpm": min(values[1:3]),
@@ -62,7 +75,10 @@ def allocations(rows):
         if pool == "uno-free":
             limit.update(rpm=1, width=1)
         prior = limits.get(pool, limit)
-        limits[pool] = {key: min(n, prior[key]) for key, n in limit.items()}
+        limits[pool] = {
+            key: (max if key == "window_seconds" else min)(n, prior[key])
+            for key, n in limit.items()
+        }
     return {key: value for key, value in limits.items() if key not in invalid}
 
 
@@ -91,15 +107,25 @@ def available(conn, pool, limit, active):
         return False
     # A call counts through completion plus 60s, even after lifecycle release.
     # A hard rejection requires a newer reviewed allocation, never a timer retry.
-    recent, spent, blocked = conn.execute(
+    recent, spent, blocked, in_flight = conn.execute(
         "SELECT count(*) FILTER (WHERE finished IS NULL OR finished >= ?), "
         "count(*) FILTER (WHERE finished IS NULL OR finished >= ?), "
-        "count(*) FILTER (WHERE (rejected AND finished >= ?) OR (finished IS NULL AND status != 'RESERVED')) "
+        "count(*) FILTER (WHERE (rejected AND finished >= ?) OR (finished IS NULL AND status != 'RESERVED')), "
+        "count(*) FILTER (WHERE finished IS NULL) "
         "FROM pool_calls JOIN quota_reservations ON reservation=id WHERE pool=?",
-        (now - 60, limit["observed_at"], limit["observed_at"], pool),
+        (
+            now - limit.get("window_seconds", 60),
+            limit["observed_at"],
+            limit["observed_at"],
+            pool,
+        ),
     ).fetchone()
     return (
         not blocked
+        # ``active`` contains unclaimed reservation exposure except the caller
+        # currently being considered.  A pool call replaces its reservation,
+        # so count it once for width admission.
+        and in_flight + active < limit["width"]
         and recent + active < limit["rpm"]
         and spent + active < limit["remaining"]
     )

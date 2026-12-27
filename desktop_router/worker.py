@@ -17,7 +17,11 @@ if __name__ == "__main__":
 import re
 
 from orchestrator.agentic import Tool
-from orchestrator.cliproxy_adapter import CliProxyApiAdapter, HttpResponse
+from orchestrator.cliproxy_adapter import (
+    CliProxyApiAdapter,
+    HttpResponse,
+    ManagedTransport,
+)
 from orchestrator.contracts import (
     AcceptanceCriterion,
     Artifact,
@@ -30,7 +34,7 @@ from orchestrator.contracts import (
 )
 from orchestrator.dag import validate_dag
 from orchestrator.runtime import RequestRuntime
-from router import registry
+from router import intelligence, registry
 from router.capacity import allocations
 from router.grants import issue_grant
 from router.liveness import _unique
@@ -194,7 +198,46 @@ class LocalProxy:
             return HttpResponse(self.status, dict(response.getheaders()), data)
 
 
-def execute(args, work, catalog, cfg, inventory, wire):
+def execute(args, work, catalog, cfg, inventory, wire, *, origin=None):
+    # Only the trusted host supplies origin. Direct library calls start fresh runs.
+    if origin is None:
+        origin = uuid.uuid4().hex
+    if not isinstance(origin, str) or not origin.strip():
+        raise ValueError("Missing host identity")
+    run = hashlib.sha256(origin.encode()).hexdigest()
+    fingerprint = hashlib.sha256(json.dumps(args, sort_keys=True).encode()).hexdigest()
+    registry.init_router_db()
+    db = registry.ROUTER_DB
+    with closing(sqlite3.connect(db)) as conn, conn:
+        conn.execute("BEGIN IMMEDIATE")
+        conn.execute(
+            "CREATE TABLE IF NOT EXISTS host_runs(run TEXT PRIMARY KEY, fingerprint TEXT, report TEXT, context TEXT)"
+        )
+        prior = conn.execute(
+            "SELECT fingerprint,report FROM host_runs WHERE run=?", (run,)
+        ).fetchone()
+        if prior:
+            if prior[0] != fingerprint:
+                raise ValueError("Host invocation conflict")
+            if prior[1] is None:
+                return {
+                    "run_id": run,
+                    "status": "UNKNOWN",
+                    "parent_accepted": False,
+                    "outcome": "Pending or uncertain; do not replay",
+                }
+            return json.loads(prior[1])
+        conn.execute(
+            "INSERT INTO host_runs(run,fingerprint) VALUES(?,?)", (run, fingerprint)
+        )
+    result = _execute(args, work, catalog, cfg, inventory, wire, run)
+    report = json.dumps(result, allow_nan=False)
+    with closing(sqlite3.connect(db)) as conn, conn:
+        conn.execute("UPDATE host_runs SET report=? WHERE run=?", (report, run))
+    return json.loads(report)
+
+
+def _execute(args, work, catalog, cfg, inventory, wire, run):
     start = time.monotonic()
     objective, contract = args["task"], args["contract"]
     if (
@@ -224,7 +267,6 @@ def execute(args, work, catalog, cfg, inventory, wire):
             or "tasks" in contract
         ):
             raise ValueError("Invalid workspace envelope")
-    run = uuid.uuid4().hex
     scope = None
     limits = {"max_output_tokens": 1024, "max_iterations": 1}
     managed = "tasks" in contract
@@ -277,6 +319,43 @@ def execute(args, work, catalog, cfg, inventory, wire):
     db = registry.ROUTER_DB
     registry.REGISTRY_PATH = str(catalog)
     rows = json.loads(catalog.read_bytes(), object_pairs_hook=_unique)["models"]
+    with closing(sqlite3.connect(db)) as c, c:
+        c.execute("BEGIN IMMEDIATE")
+        intelligence.initialize(c)
+        version, policy = intelligence.current(c)
+        context = {
+            "registry_version": state["ROUTER_PROVIDER_CONFIG"],
+            "policy_version": version,
+            "policy": policy,
+            "ranking_version": hashlib.sha256(
+                Path(sys.modules["router.scheduler"].__file__).read_bytes()
+            ).hexdigest(),
+            "classes": {t.task_id: t.task_class for t in tasks},
+            "providers": {r.get("model_id"): r.get("provider") for r in rows},
+            "registry": [
+                {
+                    k: r[k]
+                    for k in (
+                        "model_id",
+                        "provider",
+                        "evaluation",
+                        "capacity",
+                        "evidence_source",
+                        "verified_method",
+                        "verified_capability",
+                        "shared_quota_group",
+                    )
+                    if k in r
+                }
+                for r in rows
+            ],
+            "documented": "UNKNOWN unless sourced",
+            "assumption": "operator limits; conservative completion window",
+            "inventory": sorted(inventory),
+        }
+        c.execute(
+            "UPDATE host_runs SET context=? WHERE run=?", (json.dumps(context), run)
+        )
     main_state = "not in inventory" if managed else "legacy"
     models = {}
     bindings = {}
@@ -286,7 +365,8 @@ def execute(args, work, catalog, cfg, inventory, wire):
         model = row.get("model_id")
         provider = row.get("provider")
         if (
-            row.get("shared_quota_group") not in limits_by_pool
+            intelligence.denied(policy, model, provider)
+            or row.get("shared_quota_group") not in limits_by_pool
             or row.get("enabled") is not True
             or row.get("access_policy", "NORMAL") != "NORMAL"
             or row.get("approval_required", False) is not False
@@ -378,6 +458,7 @@ def execute(args, work, catalog, cfg, inventory, wire):
     state.update(
         observed_at=int(time.time()),
         allocations=limits_by_pool,
+        overlay=policy,
         bindings=bindings,
         evaluations={
             row["model_id"]: row["evaluation"]
@@ -417,7 +498,14 @@ def execute(args, work, catalog, cfg, inventory, wire):
             )["grant_id"]
     if not grants:
         raise ValueError("No authorized pool")
-    adapter = CliProxyApiAdapter(BASE, api_key_env=KEY, http_client=wire, timeout_s=100)
+    transport = ManagedTransport(wire, db, BASE + "/chat/completions")
+    adapter = CliProxyApiAdapter(
+        BASE,
+        api_key_env=KEY,
+        http_client=transport,
+        timeout_s=100,
+        require_managed=True,
+    )
     tools = {}
     if managed and scope:
         tools["check_fix"] = Tool(
@@ -506,6 +594,7 @@ if __name__ == "__main__":
             home / "config.yaml",
             wire.models(),
             wire,
+            origin=os.environ["ROUTER_ORIGIN"],
         )
     except (
         OSError,
