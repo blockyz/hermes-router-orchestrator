@@ -1,0 +1,10 @@
+{
+  "args": [
+    "E:/hermes/tools/python-3.14.9+20261021-win32-x64/python.exe",
+    "X:\\unified-1227\\scenarios.py",
+    "E:\\hermes\\skills\\model-routing-policy\\registry.json"
+  ],
+  "cwd": "X:\\unified-1227\\candidate",
+  "exit": 0,
+  "seconds": 18.469736300001387
+}

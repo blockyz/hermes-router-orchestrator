@@ -1,0 +1,17 @@
+desktop_router\test_receipts.py:1:1: I001 [*] Import block is un-sorted or un-formatted
+desktop_router\test_receipts.py:13:34: F811 Redefinition of unused `job` from line 8: `job` redefined here
+desktop_router\test_receipts.py:14:5: I001 [*] Import block is un-sorted or un-formatted
+desktop_router\test_receipts.py:34:34: F811 Redefinition of unused `job` from line 8: `job` redefined here
+desktop_router\test_receipts.py:49:22: F811 Redefinition of unused `job` from line 8: `job` redefined here
+desktop_router\test_receipts.py:58:37: F811 Redefinition of unused `job` from line 8: `job` redefined here
+desktop_router\test_receipts.py:76:11: C408 Unnecessary `dict()` call (rewrite as a literal)
+desktop_router\test_receipts.py:79:18: C408 Unnecessary `dict()` call (rewrite as a literal)
+desktop_router\test_unified.py:29:12: C408 Unnecessary `dict()` call (rewrite as a literal)
+desktop_router\test_unified.py:48:28: F811 Redefinition of unused `job` from line 9: `job` redefined here
+desktop_router\test_unified.py:78:28: F811 Redefinition of unused `job` from line 9: `job` redefined here
+desktop_router\test_unified.py:89:28: F811 Redefinition of unused `job` from line 9: `job` redefined here
+desktop_router\worker.py:538:5: SIM102 Use a single `if` statement instead of nested `if` statements
+router\intelligence.py:186:9: TRY004 Prefer `TypeError` exception for invalid type
+router\intelligence.py:274:9: TRY004 Prefer `TypeError` exception for invalid type
+Found 15 errors.
+[*] 2 fixable with `--fix` (3 unsafe fixes available with `--fix --unsafe-fixes`).

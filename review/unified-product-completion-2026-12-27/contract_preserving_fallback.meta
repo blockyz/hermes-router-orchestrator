@@ -1,0 +1,13 @@
+{
+  "args": [
+    "E:/tools/temurin-21/bin/java.exe",
+    "-jar",
+    "E:/tools/tlaplus/tla2tools.jar",
+    "-config",
+    "contract_preserving_fallback.cfg",
+    "contract_preserving_fallback.tla"
+  ],
+  "cwd": "X:\\unified-1227\\candidate\\router\\formal",
+  "exit": 0,
+  "seconds": 12.292361699990579
+}

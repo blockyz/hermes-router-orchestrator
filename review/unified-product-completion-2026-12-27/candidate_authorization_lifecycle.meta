@@ -1,0 +1,13 @@
+{
+  "args": [
+    "E:/tools/temurin-21/bin/java.exe",
+    "-jar",
+    "E:/tools/tlaplus/tla2tools.jar",
+    "-config",
+    "candidate_authorization_lifecycle.cfg",
+    "candidate_authorization_lifecycle.tla"
+  ],
+  "cwd": "X:\\unified-1227\\candidate\\router\\formal",
+  "exit": 0,
+  "seconds": 11.425158900005044
+}

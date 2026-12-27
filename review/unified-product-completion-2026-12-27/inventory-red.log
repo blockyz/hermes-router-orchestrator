@@ -1,0 +1,12 @@
+Traceback (most recent call last):
+  File "X:\unified-1227\candidate\skills\model-intelligence\worker.py", line 193, in <module>
+    main()
+    ~~~~^^
+  File "X:\unified-1227\candidate\skills\model-intelligence\worker.py", line 186, in main
+    result = query(db, request)
+  File "X:\unified-1227\candidate\router\intelligence.py", line 1008, in query
+    with closing(_connect_read_only(db)) as c:
+                 ~~~~~~~~~~~~~~~~~~^^^^
+  File "X:\unified-1227\candidate\router\intelligence.py", line 542, in _connect_read_only
+    raise FileNotFoundError(f"Model Intelligence database does not exist: {path}")
+FileNotFoundError: Model Intelligence database does not exist: X:\unified-1227\mi-b\advanced-router-runtime\router.db

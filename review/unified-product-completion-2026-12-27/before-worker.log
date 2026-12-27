@@ -1,0 +1,4 @@
+router\intelligence.py:141: error: Item "list[Any]" of "dict[Any, Any] | list[Any]" has no attribute "update"  [union-attr]
+router\intelligence.py:430: error: Incompatible types in assignment (expression has type "str", variable has type "list[Literal['provider', 'source', 'registered_at', 'registration_status', 'dispatch_status', 'model']]")  [assignment]
+skills\model-intelligence\worker.py:154: error: Value of type variable "SupportsRichComparisonT" of "sorted" cannot be "object"  [type-var]
+Found 3 errors in 2 files (checked 1 source file)

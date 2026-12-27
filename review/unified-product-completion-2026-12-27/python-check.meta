@@ -1,0 +1,11 @@
+{
+  "args": [
+    "C:\\Program Files\\WindowsApps\\NousResearch.HermesBundled_2026.8587.2368.0_x64__e60prshbsznhj\\app\\resources\\agent-payload\\tools\\python-3.14.9+20261021-win32-x64\\python.exe",
+    "-m",
+    "pytest",
+    "--version"
+  ],
+  "cwd": "X:\\unified-1227\\candidate",
+  "exit": 1,
+  "seconds": 0.0851330000004964
+}

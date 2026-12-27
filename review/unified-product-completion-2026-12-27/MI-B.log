@@ -1,0 +1,437 @@
+{
+  "approval_mode": "simulated operator API; no human approval",
+  "empty": {
+    "ledger_status": "NOT_FOUND",
+    "catalog": null,
+    "pending": null,
+    "configured_registry": {
+      "status": "NOT_FOUND",
+      "models": [],
+      "model_count": 0
+    }
+  },
+  "2": {
+    "model_id": "lab-1",
+    "provider": "lab",
+    "registration_status": "REGISTERED",
+    "dispatch_status": "RESTRICTED",
+    "enabled": false,
+    "facts": {
+      "account_tier": {
+        "status": "UNKNOWN",
+        "records": []
+      },
+      "availability": {
+        "status": "UNKNOWN",
+        "records": []
+      },
+      "capabilities": {
+        "status": "UNKNOWN",
+        "records": []
+      },
+      "concurrency_limit": {
+        "status": "UNKNOWN",
+        "records": []
+      },
+      "context_window": {
+        "status": "UNKNOWN",
+        "records": []
+      },
+      "daily_token_quota": {
+        "status": "UNKNOWN",
+        "records": []
+      },
+      "eligibility": {
+        "status": "UNKNOWN",
+        "records": []
+      },
+      "max_output_tokens": {
+        "status": "UNKNOWN",
+        "records": []
+      },
+      "monthly_request_quota": {
+        "status": "UNKNOWN",
+        "records": []
+      },
+      "published_model_id": {
+        "status": "UNKNOWN",
+        "records": []
+      },
+      "quota_scope": {
+        "status": "UNKNOWN",
+        "records": []
+      },
+      "reset_window": {
+        "status": "UNKNOWN",
+        "records": []
+      },
+      "route_alias": {
+        "status": "UNKNOWN",
+        "records": []
+      },
+      "rpm": {
+        "status": "RECORDED",
+        "records": [
+          {
+            "value": 2,
+            "provenance": "OBSERVED",
+            "source": "fixture-2",
+            "observed_at": null,
+            "recorded_at": "2026-12-27 09:50:43"
+          }
+        ]
+      },
+      "shared_pool_identity": {
+        "status": "UNKNOWN",
+        "records": []
+      },
+      "tpm": {
+        "status": "UNKNOWN",
+        "records": []
+      }
+    },
+    "provenance_note": "Submitted provenance labels are retained as metadata; registration does not independently verify cited sources."
+  },
+  "5": {
+    "model_id": "lab-1",
+    "provider": "lab",
+    "registration_status": "REGISTERED",
+    "dispatch_status": "RESTRICTED",
+    "enabled": false,
+    "facts": {
+      "account_tier": {
+        "status": "UNKNOWN",
+        "records": []
+      },
+      "availability": {
+        "status": "UNKNOWN",
+        "records": []
+      },
+      "capabilities": {
+        "status": "UNKNOWN",
+        "records": []
+      },
+      "concurrency_limit": {
+        "status": "UNKNOWN",
+        "records": []
+      },
+      "context_window": {
+        "status": "UNKNOWN",
+        "records": []
+      },
+      "daily_token_quota": {
+        "status": "UNKNOWN",
+        "records": []
+      },
+      "eligibility": {
+        "status": "UNKNOWN",
+        "records": []
+      },
+      "max_output_tokens": {
+        "status": "UNKNOWN",
+        "records": []
+      },
+      "monthly_request_quota": {
+        "status": "UNKNOWN",
+        "records": []
+      },
+      "published_model_id": {
+        "status": "UNKNOWN",
+        "records": []
+      },
+      "quota_scope": {
+        "status": "UNKNOWN",
+        "records": []
+      },
+      "reset_window": {
+        "status": "UNKNOWN",
+        "records": []
+      },
+      "route_alias": {
+        "status": "UNKNOWN",
+        "records": []
+      },
+      "rpm": {
+        "status": "CONFLICTING",
+        "records": [
+          {
+            "value": 2,
+            "provenance": "OBSERVED",
+            "source": "fixture-2",
+            "observed_at": null,
+            "recorded_at": "2026-12-27 09:50:43"
+          },
+          {
+            "value": 5,
+            "provenance": "OBSERVED",
+            "source": "fixture-5",
+            "observed_at": null,
+            "recorded_at": "2026-12-27 09:50:43"
+          }
+        ]
+      },
+      "shared_pool_identity": {
+        "status": "UNKNOWN",
+        "records": []
+      },
+      "tpm": {
+        "status": "UNKNOWN",
+        "records": []
+      }
+    },
+    "provenance_note": "Submitted provenance labels are retained as metadata; registration does not independently verify cited sources."
+  },
+  "inventory": {
+    "pending": [
+      {
+        "model_id": "lab-1",
+        "provider": "lab",
+        "source": null,
+        "registered_at": "2026-12-27 09:50:43",
+        "registration_status": "REGISTERED",
+        "dispatch_status": "RESTRICTED",
+        "enabled": false,
+        "evaluation_status": "INSUFFICIENT_EVIDENCE",
+        "ranking": "UNRANKED",
+        "facts": {
+          "account_tier": {
+            "status": "UNKNOWN",
+            "records": []
+          },
+          "availability": {
+            "status": "UNKNOWN",
+            "records": []
+          },
+          "capabilities": {
+            "status": "UNKNOWN",
+            "records": []
+          },
+          "concurrency_limit": {
+            "status": "UNKNOWN",
+            "records": []
+          },
+          "context_window": {
+            "status": "UNKNOWN",
+            "records": []
+          },
+          "daily_token_quota": {
+            "status": "UNKNOWN",
+            "records": []
+          },
+          "eligibility": {
+            "status": "UNKNOWN",
+            "records": []
+          },
+          "max_output_tokens": {
+            "status": "UNKNOWN",
+            "records": []
+          },
+          "monthly_request_quota": {
+            "status": "UNKNOWN",
+            "records": []
+          },
+          "published_model_id": {
+            "status": "UNKNOWN",
+            "records": []
+          },
+          "quota_scope": {
+            "status": "UNKNOWN",
+            "records": []
+          },
+          "reset_window": {
+            "status": "UNKNOWN",
+            "records": []
+          },
+          "route_alias": {
+            "status": "UNKNOWN",
+            "records": []
+          },
+          "rpm": {
+            "status": "CONFLICTING",
+            "records": [
+              {
+                "value": 2,
+                "provenance": "OBSERVED",
+                "source": "fixture-2",
+                "observed_at": null,
+                "recorded_at": "2026-12-27 09:50:43"
+              },
+              {
+                "value": 5,
+                "provenance": "OBSERVED",
+                "source": "fixture-5",
+                "observed_at": null,
+                "recorded_at": "2026-12-27 09:50:43"
+              }
+            ]
+          },
+          "shared_pool_identity": {
+            "status": "UNKNOWN",
+            "records": []
+          },
+          "tpm": {
+            "status": "UNKNOWN",
+            "records": []
+          }
+        },
+        "provenance_note": "Submitted provenance labels are retained as metadata; registration does not independently verify cited sources."
+      }
+    ],
+    "catalog": [],
+    "dispatch_authority": "Scheduler",
+    "pending_dispatch_policy": "RESTRICTED",
+    "capability_evidence_semantics": "Stored registry evidence is shown verbatim; this projection does not calculate a quality score or global ranking.",
+    "configured_registry": {
+      "status": "NOT_FOUND",
+      "models": [],
+      "model_count": 0
+    }
+  },
+  "before": {
+    "version": "initial",
+    "preferences": {
+      "global_priority": [],
+      "task_priority": {}
+    },
+    "access_policy": {
+      "disabled": [],
+      "critical_only": []
+    },
+    "policy": {}
+  },
+  "proposal": {
+    "version": "39f4b1935e14ff57ae1afa8cb2b7c93243514ea8da059a7381025c307282eb25",
+    "base": "initial",
+    "before": {},
+    "after": {
+      "tasks": {
+        "coding": [
+          "model:lab-1"
+        ]
+      }
+    },
+    "diff": {
+      "preferences": {
+        "task_priority": {
+          "before": {},
+          "after": {
+            "coding": [
+              "model:lab-1"
+            ]
+          }
+        }
+      }
+    },
+    "preferences": {
+      "global_priority": [],
+      "task_priority": {
+        "coding": [
+          "model:lab-1"
+        ]
+      }
+    },
+    "access_policy": {
+      "disabled": [],
+      "critical_only": []
+    },
+    "approval_required": true,
+    "activated": false
+  },
+  "review": {
+    "valid": true,
+    "approved": false,
+    "base": "initial",
+    "current": "initial",
+    "fresh": true,
+    "activatable": false,
+    "before": {},
+    "after": {
+      "tasks": {
+        "coding": [
+          "model:lab-1"
+        ]
+      }
+    },
+    "diff": {
+      "preferences": {
+        "task_priority": {
+          "before": {},
+          "after": {
+            "coding": [
+              "model:lab-1"
+            ]
+          }
+        }
+      }
+    },
+    "preferences": {
+      "global_priority": [],
+      "task_priority": {
+        "coding": [
+          "model:lab-1"
+        ]
+      }
+    },
+    "access_policy": {
+      "disabled": [],
+      "critical_only": []
+    }
+  },
+  "approve_version": {
+    "approved": "39f4b1935e14ff57ae1afa8cb2b7c93243514ea8da059a7381025c307282eb25",
+    "active": false
+  },
+  "approve_version-state": {
+    "version": "initial",
+    "preferences": {
+      "global_priority": [],
+      "task_priority": {}
+    },
+    "access_policy": {
+      "disabled": [],
+      "critical_only": []
+    },
+    "policy": {}
+  },
+  "activate_version": {
+    "active": "39f4b1935e14ff57ae1afa8cb2b7c93243514ea8da059a7381025c307282eb25"
+  },
+  "activate_version-state": {
+    "version": "39f4b1935e14ff57ae1afa8cb2b7c93243514ea8da059a7381025c307282eb25",
+    "preferences": {
+      "global_priority": [],
+      "task_priority": {
+        "coding": [
+          "model:lab-1"
+        ]
+      }
+    },
+    "access_policy": {
+      "disabled": [],
+      "critical_only": []
+    },
+    "policy": {
+      "tasks": {
+        "coding": [
+          "model:lab-1"
+        ]
+      }
+    }
+  },
+  "rollback_to": {
+    "active": "initial",
+    "rollback": true
+  },
+  "rollback_to-state": {
+    "version": "initial",
+    "preferences": {
+      "global_priority": [],
+      "task_priority": {}
+    },
+    "access_policy": {
+      "disabled": [],
+      "critical_only": []
+    },
+    "policy": {}
+  }
+}

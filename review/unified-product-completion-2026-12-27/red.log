@@ -1,0 +1,53 @@
+FFFFFF                                                                   [100%]
+================================== FAILURES ===================================
+______________________________ test_mixed_cohort ______________________________
+desktop_router\test_unified.py:21: in test_mixed_cohort
+    assert [c.model_id for c in scheduler._rank_by_quality(candidates,None)] == list("cbaed")
+E   AssertionError: assert ['a', 'b', 'c', 'd', 'e'] == ['c', 'b', 'a', 'e', 'd']
+E     
+E     At index 0 diff: 'a' != 'c'
+E     Use -v to get more diff
+___________________________ test_s39_final_receipt ____________________________
+desktop_router\test_unified.py:36: in test_s39_final_receipt
+    result=invoke()
+           ^^^^^^^^
+desktop_router\test_unified.py:30: in invoke
+    return execute({"task":"bounded", "contract":{"tasks":[child()]}},tmp_path,catalog,tmp_path/"config.yaml",{r["model_id"] for r in rows},wire,origin="session:turn")
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+desktop_router\worker.py:265: in execute
+    conn.execute("UPDATE host_runs SET report=? WHERE run=?", (report, run))
+E   sqlite3.IntegrityError: controlled
+___________________________ test_s42_unknown_usage ____________________________
+desktop_router\test_unified.py:44: in test_s42_unknown_usage
+    assert result["dimensions"]["acceptance"]=="ACCEPTED"
+           ^^^^^^^^^^^^^^^^^^^^
+E   KeyError: 'dimensions'
+__________________ test_s43_token_ceiling[daily_token_quota] __________________
+desktop_router\test_unified.py:54: in test_s43_token_ceiling
+    assert run(child())["status"]=="BLOCKED"
+E   AssertionError: assert 'SUCCEEDED' == 'BLOCKED'
+E     
+E     - BLOCKED
+E     + SUCCEEDED
+_________________ test_s43_token_ceiling[monthly_token_quota] _________________
+desktop_router\test_unified.py:54: in test_s43_token_ceiling
+    assert run(child())["status"]=="BLOCKED"
+E   AssertionError: assert 'SUCCEEDED' == 'BLOCKED'
+E     
+E     - BLOCKED
+E     + SUCCEEDED
+__________________ test_s43_token_ceiling[tokens_per_minute] __________________
+desktop_router\test_unified.py:54: in test_s43_token_ceiling
+    assert run(child())["status"]=="BLOCKED"
+E   AssertionError: assert 'SUCCEEDED' == 'BLOCKED'
+E     
+E     - BLOCKED
+E     + SUCCEEDED
+=========================== short test summary info ===========================
+FAILED desktop_router/test_unified.py::test_mixed_cohort - AssertionError: as...
+FAILED desktop_router/test_unified.py::test_s39_final_receipt - sqlite3.Integ...
+FAILED desktop_router/test_unified.py::test_s42_unknown_usage - KeyError: 'di...
+FAILED desktop_router/test_unified.py::test_s43_token_ceiling[daily_token_quota]
+FAILED desktop_router/test_unified.py::test_s43_token_ceiling[monthly_token_quota]
+FAILED desktop_router/test_unified.py::test_s43_token_ceiling[tokens_per_minute]
+6 failed in 13.14s

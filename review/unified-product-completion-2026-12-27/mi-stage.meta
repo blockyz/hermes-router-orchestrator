@@ -1,0 +1,11 @@
+{
+  "args": [
+    "E:/hermes/tools/python-3.14.9+20261021-win32-x64/python.exe",
+    "-B",
+    "desktop_router/install.py",
+    "--sync"
+  ],
+  "cwd": "X:\\unified-1227\\candidate",
+  "exit": 0,
+  "seconds": 0.43311610000091605
+}

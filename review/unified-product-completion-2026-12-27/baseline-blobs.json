@@ -1,0 +1,12 @@
+{
+  "desktop_router/test_managed.py": "7478396d411a4da23f2a120797b3f73efdab03f7",
+  "desktop_router/worker.py": "90c75233d897f0bf205992eab9c12d432400bfaf",
+  "orchestrator/cliproxy_adapter.py": "78624d28179b836702de17c10c1a047abc76a135",
+  "router/capacity.py": "e240d782934ceae74b8a5e84d4f86b4124784a56",
+  "router/intelligence.py": "40b02236a72e0cc866124f15dd9252d53f69752b",
+  "router/scheduler.py": "f68c2ea8283cadccf8334574e6fda6c70effb609",
+  "scripts/host_delivery_probe.py": "22e657dd0a23050b0869f239436d045af2014f23",
+  "skills/advanced-router-orc/SKILL.md": "9db220e972ee85282c850a6526f27c2e0e488d11",
+  "skills/model-intelligence/SKILL.md": "01c061563db83c1ff1dfcfd88dc63da6126dad45",
+  "skills/model-intelligence/worker.py": "3fc4adf53ef165067ac7ce05c7d1d31d770f47ab"
+}

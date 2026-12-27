@@ -1,0 +1,6 @@
+desktop_router\test_receipts.py:9:41: PLC0414 Import alias does not rename original package
+desktop_router\test_unified.py:10:41: PLC0414 Import alias does not rename original package
+router\intelligence.py:186:9: TRY004 Prefer `TypeError` exception for invalid type
+router\intelligence.py:274:9: TRY004 Prefer `TypeError` exception for invalid type
+Found 4 errors.
+2 unsafe fixes available with `--fix --unsafe-fixes`.

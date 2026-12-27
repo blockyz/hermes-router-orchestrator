@@ -1,0 +1,3 @@
+Middleware 'llm_request' callback SdkMiddleware(kind='llm_request', apply=<function _handler.<locals>.apply at 0x000001532E2345C0>, namespace='', plugin_id='') raised: controlled (middleware provides: middleware_schema_version, original_request, request, session_id, telemetry_schema_version; identical failures are logged at DEBUG from now on)
+Middleware 'llm_request' callback cb raised: controlled (middleware provides: middleware_schema_version, original_request, request, session_id, telemetry_schema_version; identical failures are logged at DEBUG from now on)
+["0.1.0-beta", {"block": ["evaluated", "RequestBlocked:deny"], "throw": ["evaluated", "terminal"], "absent": ["terminal"], "legacy_throw": ["evaluated", "terminal"]}]

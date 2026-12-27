@@ -1,0 +1,10 @@
+{
+  "args": [
+    "git",
+    "apply",
+    "X:\\unified-1227\\candidate.patch"
+  ],
+  "cwd": "X:\\unified-1227\\reproduction",
+  "exit": 128,
+  "seconds": 2.4037621000024956
+}

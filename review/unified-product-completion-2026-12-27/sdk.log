@@ -1,0 +1,8 @@
+Middleware 'llm_request' callback SdkMiddleware(kind='llm_request', apply=<function _handler.<locals>.apply at 0x000001B4050385C0>, namespace='', plugin_id='') raised: controlled (middleware provides: middleware_schema_version, original_request, request, session_id, telemetry_schema_version; identical failures are logged at DEBUG from now on)
+Middleware 'llm_request' callback cb raised: controlled (middleware provides: middleware_schema_version, original_request, request, session_id, telemetry_schema_version; identical failures are logged at DEBUG from now on)
+Middleware 'llm_execution' callback SdkMiddleware(kind='llm_execution', apply=<function _handler.<locals>.apply at 0x000001B400198720>, namespace='', plugin_id='') raised: controlled (middleware provides: middleware_schema_version, next_call, original_request, request, telemetry_schema_version; identical failures are logged at DEBUG from now on)
+Middleware 'llm_execution' callback SdkMiddleware(kind='llm_execution', apply=<function _handler.<locals>.apply at 0x000001B405038930>, namespace='', plugin_id='') raised: controlled (middleware provides: middleware_schema_version, next_call, original_request, request, telemetry_schema_version; identical failures are logged at DEBUG from now on)
+["0.1.0-beta", {"block": ["evaluated", "RequestBlocked:deny"], "throw": ["evaluated", "terminal"], "absent": ["terminal"], "legacy_throw": ["evaluated", "terminal"]}]
+before ['evaluated', 'SdkMiddlewareError']
+after ['evaluated', 'terminal', {'ok': True}]
+missing ['terminal', {'ok': True}]

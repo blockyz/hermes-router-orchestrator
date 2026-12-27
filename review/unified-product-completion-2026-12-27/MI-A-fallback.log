@@ -1,0 +1,414 @@
+{
+  "run_id": "0b6c6981ab6553eb5393719bc2d6884ee509661afae3cdd60ccdd78b59d8bf8e",
+  "status": "SUCCEEDED",
+  "context": {
+    "registry_version": "0c5e346e3d466a350e05cfefb64d4697bb410f40cc1d5ca911f4ee22b3105d7c",
+    "policy_version": "initial",
+    "policy": {},
+    "ranking_version": "284a2c8fb7185a077246efde919e95cf19c5298b8b9b253adfa0196692bb2053",
+    "classes": {
+      "solve": "consultation"
+    },
+    "providers": {
+      "z": "koskon",
+      "sealion coding": "sealion"
+    },
+    "registry": [
+      {
+        "model_id": "z",
+        "provider": "koskon",
+        "capacity": {
+          "observed_at": 1798364809,
+          "remaining": 10,
+          "rpm": 10,
+          "concurrency": 2,
+          "source": "fixture"
+        },
+        "evidence_source": "controlled fixture",
+        "verified_method": "ONE_SHOT",
+        "verified_capability": "ONE_SHOT_TEXT",
+        "shared_quota_group": "koskon"
+      },
+      {
+        "model_id": "sealion coding",
+        "provider": "sealion",
+        "capacity": {
+          "observed_at": 1798364809,
+          "remaining": 10,
+          "rpm": 10,
+          "concurrency": 2,
+          "source": "fixture"
+        },
+        "evidence_source": "controlled fixture",
+        "verified_method": "ONE_SHOT",
+        "verified_capability": "ONE_SHOT_TEXT",
+        "shared_quota_group": "sealion"
+      }
+    ],
+    "documented": "UNKNOWN unless sourced",
+    "assumption": "operator limits; completion floor unless request basis documented",
+    "allocations": {
+      "koskon": {
+        "window_seconds": 60,
+        "request_clock": false,
+        "observed_at": 1798364809,
+        "remaining": 10,
+        "rpm": 10,
+        "width": 2
+      },
+      "sealion": {
+        "window_seconds": 60,
+        "request_clock": false,
+        "observed_at": 1798364809,
+        "remaining": 10,
+        "rpm": 10,
+        "width": 2
+      }
+    },
+    "tasks": {
+      "solve": {
+        "class": "consultation",
+        "dependencies": [],
+        "capability": "ONE_SHOT_TEXT"
+      }
+    },
+    "inventory": [
+      "sealion coding",
+      "z"
+    ]
+  },
+  "report": {
+    "run_id": "0b6c6981ab6553eb5393719bc2d6884ee509661afae3cdd60ccdd78b59d8bf8e",
+    "status": "SUCCEEDED",
+    "parallel_width": 1,
+    "parent_accepted": true,
+    "parent_request_id": "0b6c6981ab6553eb5393719bc2d6884ee509661afae3cdd60ccdd78b59d8bf8e",
+    "task_count": 1,
+    "task_results": {
+      "parent_request_id": "0b6c6981ab6553eb5393719bc2d6884ee509661afae3cdd60ccdd78b59d8bf8e",
+      "state": "SUCCEEDED",
+      "termination_reason": null,
+      "task_results": [
+        {
+          "task_id": "solve",
+          "state": "SUCCEEDED",
+          "termination_reason": null,
+          "result_summary": "",
+          "failure_category": null
+        }
+      ]
+    },
+    "task_outputs": {
+      "solve": {
+        "dependencies": [],
+        "expected_artifacts": [
+          {
+            "artifact_id": "solve",
+            "path": "solve.txt",
+            "artifact_type": "file"
+          }
+        ],
+        "attempts": [
+          {
+            "reservation_id": "d115bfb7-5af",
+            "selected_model": "z",
+            "provider": "koskon",
+            "quota_identity": "koskon",
+            "execution_mode": "ONE_SHOT",
+            "execution_outcome": "failed",
+            "acceptance_outcome": "not-evaluated",
+            "failure_category": "quota_exhausted",
+            "task_id": "solve",
+            "run_id": "0b6c6981ab6553eb5393719bc2d6884ee509661afae3cdd60ccdd78b59d8bf8e",
+            "number": 1,
+            "http_status": 402,
+            "invocation_outcome": "REJECTED_BEFORE_START",
+            "token_usage": null,
+            "grant_consumed": true,
+            "adapter_invoked": true,
+            "provider_acceptance": "UNKNOWN",
+            "duration_s": 0.124072,
+            "dispatched_alias": "z",
+            "transport": "quota_exhausted",
+            "reported_model": null,
+            "routing": {
+              "reason": "specialist: inventory order; no quality comparison; eligible in order: ['z']",
+              "rejected": [
+                {
+                  "model_id": "sealion coding",
+                  "reasons": [
+                    "main_held_in_reserve"
+                  ]
+                }
+              ],
+              "upstream_quota": "UNKNOWN",
+              "capability": "VERIFIED",
+              "tool_calling": "UNVERIFIED",
+              "quality_source": null,
+              "access": "NORMAL",
+              "capacity": "INTERNAL_CAPACITY_OK"
+            },
+            "role": "specialist",
+            "kind": "initial",
+            "settlement": "RELEASED",
+            "attempt_id": "0b6c6981ab6553eb5393719bc2d6884ee509661afae3cdd60ccdd78b59d8bf8e:solve:1",
+            "invocation_id": "model:d115bfb7-5af",
+            "dispatch_id": "send:d115bfb7-5af",
+            "tool_ids": []
+          },
+          {
+            "reservation_id": "c384e196-7bc",
+            "selected_model": "sealion coding",
+            "provider": "sealion",
+            "quota_identity": "sealion",
+            "execution_mode": "ONE_SHOT",
+            "execution_outcome": "succeeded",
+            "acceptance_outcome": "passed",
+            "failure_category": null,
+            "task_id": "solve",
+            "run_id": "0b6c6981ab6553eb5393719bc2d6884ee509661afae3cdd60ccdd78b59d8bf8e",
+            "number": 2,
+            "http_status": 200,
+            "invocation_outcome": "COMPLETED_SUCCESSFULLY",
+            "token_usage": {
+              "accounting": "UNKNOWN",
+              "prompt_tokens": null,
+              "completion_tokens": null,
+              "total_tokens": null,
+              "source": "none",
+              "confidence": "unknown"
+            },
+            "grant_consumed": true,
+            "adapter_invoked": true,
+            "provider_acceptance": "UNKNOWN",
+            "duration_s": 0.135553,
+            "dispatched_alias": "sealion coding",
+            "transport": null,
+            "reported_model": null,
+            "routing": {
+              "reason": "final Main worker: inventory order; no quality comparison; eligible in order: ['sealion coding']",
+              "rejected": [
+                {
+                  "model_id": "z",
+                  "reasons": [
+                    "previously_rejected_pool"
+                  ]
+                }
+              ],
+              "upstream_quota": "UNKNOWN",
+              "capability": "VERIFIED",
+              "tool_calling": "UNVERIFIED",
+              "quality_source": null,
+              "access": "NORMAL",
+              "capacity": "INTERNAL_CAPACITY_OK"
+            },
+            "role": "main_worker",
+            "kind": "fallback",
+            "settlement": "CONSUMED",
+            "attempt_id": "0b6c6981ab6553eb5393719bc2d6884ee509661afae3cdd60ccdd78b59d8bf8e:solve:2",
+            "invocation_id": "model:c384e196-7bc",
+            "dispatch_id": "send:c384e196-7bc",
+            "tool_ids": []
+          }
+        ],
+        "recovery_routing": null,
+        "failure_category": null,
+        "routing": null,
+        "recovery_error": null,
+        "error_message": null,
+        "status": "success",
+        "content": "17",
+        "finish_reason": "stop",
+        "tool_calls": null,
+        "actual_execution": true,
+        "execution_outcome": "succeeded",
+        "acceptance_outcome": "passed",
+        "token_usage": {
+          "accounting": "UNKNOWN",
+          "prompt_tokens": null,
+          "completion_tokens": null,
+          "total_tokens": null,
+          "source": "none",
+          "confidence": "unknown"
+        },
+        "invocation_outcome": "COMPLETED_SUCCESSFULLY",
+        "resolved_model": "sealion coding",
+        "provider": "sealion",
+        "selected_model": "sealion coding",
+        "quota_identity": "sealion",
+        "execution_mode": "ONE_SHOT",
+        "reservation_id": "c384e196-7bc"
+      }
+    },
+    "artifacts": {
+      "solve": {
+        "artifact_id": "solve",
+        "path": "solve.txt",
+        "artifact_type": "file",
+        "producer": "solve",
+        "content": "17",
+        "reservation_id": "c384e196-7bc"
+      }
+    },
+    "usage": {
+      "accounting": "UNKNOWN",
+      "known_tokens": 0,
+      "total_tokens": null
+    },
+    "actual_execution": true,
+    "provenance": "operational-slice",
+    "coverage": {
+      "observed": 0,
+      "attempted": 2,
+      "input": null,
+      "output": null
+    },
+    "main_eligibility": "subject to per-task Scheduler and grant checks",
+    "duration_s": 0.366,
+    "settlement": [
+      [
+        "RELEASED",
+        null
+      ],
+      [
+        "CONSUMED",
+        "2026-12-27T09:46:53Z"
+      ]
+    ],
+    "output": null,
+    "workspace": null,
+    "model_calls": 2,
+    "retries": 0,
+    "fallbacks": 1,
+    "counts": {
+      "tasks": 1,
+      "attempts": 2,
+      "model_invocations": 2,
+      "continuations": 0,
+      "retries": 0,
+      "fallbacks": 1,
+      "tools": 0,
+      "upstream_attempts": null
+    },
+    "host_usage": {
+      "planning": null,
+      "synthesis": null
+    },
+    "dimensions": {
+      "execution": "SUCCEEDED",
+      "acceptance": "ACCEPTED",
+      "accounting": "INCOMPLETE",
+      "settlement": "SETTLED",
+      "side_effects": "NONE_AUTHORIZED",
+      "delivery": "UNKNOWN"
+    }
+  },
+  "route_explanation": {
+    "status": "SUCCEEDED",
+    "task_count": 1,
+    "model_calls": 2,
+    "tasks": [
+      {
+        "task_id": "solve",
+        "status": "success",
+        "acceptance_outcome": "passed",
+        "attempts": [
+          {
+            "number": 1,
+            "selected_model": "z",
+            "provider": "koskon",
+            "execution_mode": "ONE_SHOT",
+            "adapter_invoked": true,
+            "invocation_outcome": "REJECTED_BEFORE_START",
+            "execution_outcome": "failed",
+            "acceptance_outcome": "not-evaluated",
+            "settlement": "RELEASED",
+            "route_reason": "specialist: inventory order; no quality comparison; eligible in order: ['z']",
+            "rejected_candidates": [
+              {
+                "model_id": "sealion coding",
+                "reasons": [
+                  "main_held_in_reserve"
+                ]
+              }
+            ],
+            "capability_evidence": "VERIFIED",
+            "quality_source": null,
+            "access_state": "NORMAL",
+            "capacity_state": "INTERNAL_CAPACITY_OK",
+            "provider_quota_state": "UNKNOWN",
+            "token_usage": null
+          },
+          {
+            "number": 2,
+            "selected_model": "sealion coding",
+            "provider": "sealion",
+            "execution_mode": "ONE_SHOT",
+            "adapter_invoked": true,
+            "invocation_outcome": "COMPLETED_SUCCESSFULLY",
+            "execution_outcome": "succeeded",
+            "acceptance_outcome": "passed",
+            "settlement": "CONSUMED",
+            "route_reason": "final Main worker: inventory order; no quality comparison; eligible in order: ['sealion coding']",
+            "rejected_candidates": [
+              {
+                "model_id": "z",
+                "reasons": [
+                  "previously_rejected_pool"
+                ]
+              }
+            ],
+            "capability_evidence": "VERIFIED",
+            "quality_source": null,
+            "access_state": "NORMAL",
+            "capacity_state": "INTERNAL_CAPACITY_OK",
+            "provider_quota_state": "UNKNOWN",
+            "token_usage": {
+              "accounting": "UNKNOWN",
+              "prompt_tokens": null,
+              "completion_tokens": null,
+              "total_tokens": null,
+              "source": "none",
+              "confidence": "unknown"
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "invocations": [
+    {
+      "reservation": "d115bfb7-5af",
+      "task": "solve",
+      "model": "z",
+      "provider": "koskon",
+      "fenced_at": "2026-12-27T09:46:53.377Z",
+      "received_at": "2026-12-27T09:46:53.391Z",
+      "http_status": 402,
+      "settlement": "RELEASED",
+      "grant_id": "ebe053a8-6e3"
+    },
+    {
+      "reservation": "c384e196-7bc",
+      "task": "solve",
+      "model": "sealion coding",
+      "provider": "sealion",
+      "fenced_at": "2026-12-27T09:46:53.539Z",
+      "received_at": "2026-12-27T09:46:53.561Z",
+      "http_status": 200,
+      "settlement": "CONSUMED",
+      "grant_id": "befb9205-c53"
+    }
+  ],
+  "delivery": {
+    "output_hash": "4523540f1504cd17100c4835e85b7eefd49911580f8efff0599a8f283be6b9e3",
+    "validated_at": "2026-12-27 09:46:53",
+    "ui_acknowledged": "UNKNOWN"
+  },
+  "history": "CURRENT",
+  "history_summary": {
+    "host_runs_table": "AVAILABLE",
+    "current_format_runs": 8,
+    "legacy_runs": 0
+  }
+}

@@ -1,0 +1,7 @@
+7	F811  	[ ] redefined-while-unused
+3	C408  	[ ] unnecessary-collection-call
+2	TRY004	[ ] type-check-without-type-error
+2	I001  	[*] unsorted-imports
+1	SIM102	[ ] collapsible-if
+Found 15 errors.
+[*] 2 fixable with `--fix` (3 unsafe fixes available with `--fix --unsafe-fixes`).

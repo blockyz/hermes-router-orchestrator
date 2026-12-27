@@ -1,0 +1,38 @@
+X:\unified-1227\candidate\scripts\host_delivery_probe.py:99: DeprecationWarning: hermes_state.SessionDB is deprecated and is removed in v1.3.0; use persistence_assembly.open_persistence(profile_scope()), or open_persistence_reader(...) for read_only instead (https://hermes-agent.nousresearch.com/docs/developer-guide/plugins#hermes_state-deprecated-use-the-storage-interface).
+  from hermes_state import SessionDB
+🔧 Routed deferred tool 'advanced_router_run' through 'tool_call'
+  ┊ ⚡ advanced_   1.3s
+{'case': 'available', 'host': 1, 'launch': 1, 'posts': ['z'], 'run': 'c0232cfdd1ed25741e274b02086a82dc62d311ac3b5c7d0500e9cecc95d8c7ce', 'answer': '17', 'events': []}
+🔧 Routed deferred tool 'advanced_router_run' through 'tool_call'
+  ┊ ⚡ advanced_   1.2s
+{'case': 'review', 'host': 1, 'launch': 1, 'posts': ['z'], 'run': '1c6973f0d21cab74a55c068ac63139ff88000ea60a5a26a80f31b8bf087760ec', 'answer': 'range excludes n. Use sum(range(1, n + 1)) and test n=1 and n=3.', 'events': []}
+🔧 Routed deferred tool 'advanced_router_run' through 'tool_call'
+  ┊ ⚡ advanced_   1.4s
+{'case': 'fallback', 'host': 1, 'launch': 1, 'posts': ['z', 'sealion coding'], 'run': 'b917899f14d8413f49fd6d16621d63adc105948d7e68c1d7b3dbbf11980963fb', 'answer': '17', 'events': []}
+🔧 Routed deferred tool 'advanced_router_run' through 'tool_call'
+  ┊ ⚡ advanced_   0.0s [OSError]
+{'case': 'startup', 'host': 1, 'launch': 1, 'posts': [], 'run': None, 'answer': 'MANAGED_EXECUTION_UNAVAILABLE', 'events': []}
+🔧 Routed deferred tool 'advanced_router_run' through 'tool_call'
+  ┊ ⚡ advanced_   0.9s
+{'case': 'gate', 'host': 1, 'launch': 1, 'posts': ['z'], 'run': 'd9cf07522c9dec692ff3830300b2c8cd2c1d6bc9c8ccb45e42c4e412196ab421', 'answer': 'MANAGED_EXECUTION_UNKNOWN', 'events': []}
+🔧 Routed deferred tool 'advanced_router_run' through 'tool_call'
+  ┊ ⚡ advanced_   0.9s
+{'case': 'ledger', 'host': 1, 'launch': 1, 'posts': ['z'], 'run': 'f046f8549d87d08dd1b95e8ddd1d399deb55bb9361cb9e73e59a6284b7a876cf', 'answer': 'MANAGED_EXECUTION_UNKNOWN', 'events': []}
+🔧 Routed deferred tool 'advanced_router_run' through 'tool_call'
+  ┊ ⚡ advanced_   0.8s
+{'case': 'denied', 'host': 1, 'launch': 1, 'posts': [], 'run': '533f1a017127028358c07ffa1e964d345d3b76fc950b3d22ae10db58add2f322', 'answer': 'MANAGED_EXECUTION_UNAVAILABLE', 'events': []}
+{'case': 'direct', 'host': 1, 'launch': 0, 'posts': [], 'run': None, 'answer': 'MANAGED_EXECUTION_UNAVAILABLE', 'events': []}
+{'case': 'delegate', 'host': 1, 'launch': 0, 'posts': [], 'run': None, 'answer': 'MANAGED_EXECUTION_UNAVAILABLE', 'events': []}
+control ordinary ordinary answer ['ordinary answer']
+🔧 Routed deferred tool 'advanced_router_run' through 'tool_call'
+  ┊ ⚡ advanced_   1.0s
+control parallel ordinary answer ['ordinary answer']
+{'case': 'parallel', 'host': 1, 'launch': 1, 'posts': ['z'], 'run': 'cb4459e04f3aef52e60a4d8b201a7ef1cb5efa45de7e3aaebe158bb2cc10be95', 'answer': '17', 'events': []}
+control resume ordinary answer ['ordinary answer']
+🔧 Routed deferred tool 'advanced_router_run' through 'tool_call'
+  ┊ ⚡ advanced_   0.9s
+{'case': 'unknown', 'host': 1, 'launch': 1, 'posts': ['z'], 'run': '47b69d42ceb0437f442e6c1c4dc64bc382aef34745a36e799a4c07355ffabad2', 'answer': 'MANAGED_EXECUTION_UNKNOWN', 'events': []}
+↻ Retry repaired: unknown tool name (1 attempt)
+{'case': 'removed', 'host': 1, 'launch': 0, 'posts': [], 'run': None, 'answer': 'MANAGED_EXECUTION_UNAVAILABLE', 'events': []}
+↻ Retry repaired: unknown tool name (1 attempt)
+{'case': 'plugin', 'host': 1, 'launch': 0, 'posts': [], 'run': None, 'answer': 'MANAGED_EXECUTION_UNAVAILABLE', 'events': []}

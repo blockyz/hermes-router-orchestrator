@@ -1,0 +1,3 @@
+{"run_id": "1d3f45694864b530f34c4410b9cbb14a191221fa5ab992e948da0326554da0dc", "status": "BLOCKED", "model_calls": 0, "error": "No authorized route with current capacity and verified binding", "duration_s": 0.0205054999969434}
+{"run_id": "b0d3d62895b209ab8f0597ba5b78030c1c28d25f6c8b6ed6797f087d76896e88", "status": "BLOCKED", "model_calls": 0, "error": "No authorized route with current capacity and verified binding", "duration_s": 0.10647730001073796}
+{"run_id": "7caba0dcfb52bd78567b574e154fd0a8d51614244aa54118b4c578d3d225212a", "status": "BLOCKED", "model_calls": 0, "error": "No authorized route with current capacity and verified binding", "duration_s": 0.06209370000578929}

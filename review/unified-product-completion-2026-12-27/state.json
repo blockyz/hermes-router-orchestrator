@@ -1,0 +1,51 @@
+{
+  "before": {
+    "head": "e94471b2c7cd491296667a85ada7b11c6001a564",
+    "status": "## mission/router-operational-value-and-right-sizing...origin/mission/router-operational-value-and-right-sizing [ahead 3]\n M docs/mission-completion/note.md\n M router/intelligence.py\n M skills/model-intelligence/SKILL.md\n M skills/model-intelligence/worker.py\n?? docs/Hermes-Initial-Model-Intelligence-Assessment-2026-12-27.md\n?? docs/Hermes-Initial-Model-Intelligence-Scoring-Contract-v1.0.md\n?? docs/Hermes-Model-Intelligence-Implementation.patch\n?? docs/Hermes-Provider-Route-Fact-Resolution-2026-12-27.md\n?? docs/Hermes-Role-Suitability-Matrices-2026-12-27.md\n?? docs/Hermes-Role-Suitability-Matrices-2026-12-27.xlsx\n?? docs/Install-Model-Intelligence-Host-E2E.ps1\n?? docs/Provider-Model-Assessment-2026-12-27.csv\n?? docs/Provider-Model-Assessment-FactResolved-2026-12-27.csv\n?? docs/Provider-Model-Inventory-Snapshot-2026-12-27.md\n?? tests/test_intelligence_history_compat.py\n?? tests/test_model_intelligence_e2e.py\n?? tests/test_model_intelligence_workflow.py",
+    "sha256": {
+      "docs/mission-completion/note.md": "ef0e0ca135cf6b91d7ae7bf93829f6d33b4b2224fc6f4d7a86d9364a32e146c0",
+      "router/intelligence.py": "fe1c428aeeb0cfbaf072d6f4c0f72dd495c96bd7eafe3f251da152cbe701c2b2",
+      "skills/model-intelligence/SKILL.md": "184c65009a2602af284580332c54c2b6bff09847480bc0232247cc052b2931df",
+      "skills/model-intelligence/worker.py": "0949b5723ca371a1ed1401aa11bfbdd0017b994adbad2c53bb387207a34fe281",
+      "docs/Hermes-Initial-Model-Intelligence-Assessment-2026-12-27.md": "237f31277e9d367743e5a179587871be8ccebd09bce04b435ce1e2cd3d0cd1af",
+      "docs/Hermes-Initial-Model-Intelligence-Scoring-Contract-v1.0.md": "f9c36988a187566177e4303934550d3327f493da8e215f35c3e4f13bc18b847c",
+      "docs/Hermes-Model-Intelligence-Implementation.patch": "18f1e59017ce6bfee217b371b8e1552ef81be86c08e03fd1efef6d344b42a390",
+      "docs/Hermes-Provider-Route-Fact-Resolution-2026-12-27.md": "188577b762485eeb666319165d314a4ba441274200f07579a490d4d139699cba",
+      "docs/Hermes-Role-Suitability-Matrices-2026-12-27.md": "c0cc5871be19f42b665947020e16e766a5ca5d3651b228cb3e9760a75dbd5363",
+      "docs/Hermes-Role-Suitability-Matrices-2026-12-27.xlsx": "9e6165af70a6d058ebd45e7307d03847c57bf9f0137cd69a8f691b24139490bc",
+      "docs/Install-Model-Intelligence-Host-E2E.ps1": "4ae28ad64733ce698efab59923affe4c6551207785109f959afdbd320517957e",
+      "docs/Provider-Model-Assessment-2026-12-27.csv": "f7a04e2ba5f7173e06b1c3148612d9691b822663b0da22bcfa852b9308044d8a",
+      "docs/Provider-Model-Assessment-FactResolved-2026-12-27.csv": "65d26cf66418ea71a1ba29abf0977ff6ebae6843ca490f7d97e5e89e459b80b8",
+      "docs/Provider-Model-Inventory-Snapshot-2026-12-27.md": "cb4c2ed5fd45d9ffe4e40a6bac81c6f64443a2df726dab340ca0bfb946924fc2",
+      "tests/test_intelligence_history_compat.py": "3bd407d38f20be55735d47946f06e9064658db0c777b553ea2b3ea46372b8a69",
+      "tests/test_model_intelligence_e2e.py": "e371edf35cfdfceee95ef4a252e4c862c9932992d3392a2b0b43cb23fd63dee2",
+      "tests/test_model_intelligence_workflow.py": "2f4c51954544b722572a7d1205b4936b5b0bf0e92f5c6d9d9567eee801bbf772"
+    }
+  },
+  "after": {
+    "head": "e94471b2c7cd491296667a85ada7b11c6001a564",
+    "status": "## mission/router-operational-value-and-right-sizing...origin/mission/router-operational-value-and-right-sizing [ahead 3]\n M docs/mission-completion/note.md\n M router/intelligence.py\n M skills/model-intelligence/SKILL.md\n M skills/model-intelligence/worker.py\n?? docs/Hermes-Initial-Model-Intelligence-Assessment-2026-12-27.md\n?? docs/Hermes-Initial-Model-Intelligence-Scoring-Contract-v1.0.md\n?? docs/Hermes-Model-Intelligence-Implementation.patch\n?? docs/Hermes-Provider-Route-Fact-Resolution-2026-12-27.md\n?? docs/Hermes-Role-Suitability-Matrices-2026-12-27.md\n?? docs/Hermes-Role-Suitability-Matrices-2026-12-27.xlsx\n?? docs/Install-Model-Intelligence-Host-E2E.ps1\n?? docs/Provider-Model-Assessment-2026-12-27.csv\n?? docs/Provider-Model-Assessment-FactResolved-2026-12-27.csv\n?? docs/Provider-Model-Inventory-Snapshot-2026-12-27.md\n?? tests/test_intelligence_history_compat.py\n?? tests/test_model_intelligence_e2e.py\n?? tests/test_model_intelligence_workflow.py",
+    "sha256": {
+      "docs/mission-completion/note.md": "ef0e0ca135cf6b91d7ae7bf93829f6d33b4b2224fc6f4d7a86d9364a32e146c0",
+      "router/intelligence.py": "fe1c428aeeb0cfbaf072d6f4c0f72dd495c96bd7eafe3f251da152cbe701c2b2",
+      "skills/model-intelligence/SKILL.md": "184c65009a2602af284580332c54c2b6bff09847480bc0232247cc052b2931df",
+      "skills/model-intelligence/worker.py": "0949b5723ca371a1ed1401aa11bfbdd0017b994adbad2c53bb387207a34fe281",
+      "docs/Hermes-Initial-Model-Intelligence-Assessment-2026-12-27.md": "237f31277e9d367743e5a179587871be8ccebd09bce04b435ce1e2cd3d0cd1af",
+      "docs/Hermes-Initial-Model-Intelligence-Scoring-Contract-v1.0.md": "f9c36988a187566177e4303934550d3327f493da8e215f35c3e4f13bc18b847c",
+      "docs/Hermes-Model-Intelligence-Implementation.patch": "18f1e59017ce6bfee217b371b8e1552ef81be86c08e03fd1efef6d344b42a390",
+      "docs/Hermes-Provider-Route-Fact-Resolution-2026-12-27.md": "188577b762485eeb666319165d314a4ba441274200f07579a490d4d139699cba",
+      "docs/Hermes-Role-Suitability-Matrices-2026-12-27.md": "c0cc5871be19f42b665947020e16e766a5ca5d3651b228cb3e9760a75dbd5363",
+      "docs/Hermes-Role-Suitability-Matrices-2026-12-27.xlsx": "9e6165af70a6d058ebd45e7307d03847c57bf9f0137cd69a8f691b24139490bc",
+      "docs/Install-Model-Intelligence-Host-E2E.ps1": "4ae28ad64733ce698efab59923affe4c6551207785109f959afdbd320517957e",
+      "docs/Provider-Model-Assessment-2026-12-27.csv": "f7a04e2ba5f7173e06b1c3148612d9691b822663b0da22bcfa852b9308044d8a",
+      "docs/Provider-Model-Assessment-FactResolved-2026-12-27.csv": "65d26cf66418ea71a1ba29abf0977ff6ebae6843ca490f7d97e5e89e459b80b8",
+      "docs/Provider-Model-Inventory-Snapshot-2026-12-27.md": "cb4c2ed5fd45d9ffe4e40a6bac81c6f64443a2df726dab340ca0bfb946924fc2",
+      "tests/test_intelligence_history_compat.py": "3bd407d38f20be55735d47946f06e9064658db0c777b553ea2b3ea46372b8a69",
+      "tests/test_model_intelligence_e2e.py": "e371edf35cfdfceee95ef4a252e4c862c9932992d3392a2b0b43cb23fd63dee2",
+      "tests/test_model_intelligence_workflow.py": "2f4c51954544b722572a7d1205b4936b5b0bf0e92f5c6d9d9567eee801bbf772"
+    }
+  },
+  "historical_host_description": "Hermes v1.1.1 stable SDK API 0.1.0-beta; advanced-router-orc enabled 1.0.0 user manual; model.default sealion coding; protected OAuth/Main excluded; no credential use",
+  "original_registry_sha256": "4c52b74758f5fe7f3446c42372cc1042561b1326ec21c45f46f11652dab8a548",
+  "installed_source_hashes_equal_during_packaging": true
+}

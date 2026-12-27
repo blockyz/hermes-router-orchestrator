@@ -1,0 +1,16 @@
+ID,Objective,Evidence,Observed_scope,Level
+S31,Lost response ,test_host_loss,same origin returns prior report,CONTROLLED
+S32,Concurrent workers,test_two_workers,single send,CONTROLLED
+S33,Width 2 to 1,test_claim_revalidates_lowered_concurrency_without_double_counting,second claim denied,CONTROLLED
+S34,Absent middleware,sdk.log; test_transport; host2.log,PARTIAL native terminal reachable; worker gate independent,PARTIAL
+S35,Exception after response,sdk.log after,one terminal; retained response,CONTROLLED
+S36,Resume,host2 resume-ordinary,reopened session returned ordinary answer,CONTROLLED
+S37,Concurrent normal/managed,host2 parallel,distinct sessions and outputs,CONTROLLED
+S38,Policy change,test_s38_revoked_before_send; controls S38,registry invalidated; no second send,CONTROLLED
+S39,Receipt failure,test_s39_final_receipt; test_s39_receipt_after_response,response retained; incomplete; final-report replay fenced,CONTROLLED
+S40,Multiple calls,test_feedback_and_summary; MI-A-coding.log,3 model turns; 2 tools; one coding attempt,CONTROLLED
+S41,Rollback,test_versions; test_s41_history,PARTIAL overlay rollback and registry replacement; no active-run rollback drill,PARTIAL
+S42,Incomplete usage,test_s42_unknown_usage,accepted separately,CONTROLLED
+S43,Token caps,test_s43_token_ceiling; test_restrictive_policy,known tested keys denied; no escrow,CONTROLLED
+S44,Parent failure,test_no_replay[parent],one child send under same run,CONTROLLED
+S45,Hidden fallback,test_s45_no_unreviewed_proxy; installed-preflight.log,PARTIAL candidate denies unreviewed proxy; actual internal behavior unknown,PARTIAL

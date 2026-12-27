@@ -1,0 +1,710 @@
+--- a/router/capacity.py
++++ b/router/capacity.py
+@@ -27,7 +27,15 @@
+                 key in source
+                 for source in (row, cap or {})
+                 if isinstance(source, dict)
+-                for key in ("remaining_tokens", "token_budget", "tpm", "cooldown_until")
++                for key in (
++                    "remaining_tokens",
++                    "token_budget",
++                    "tpm",
++                    "cooldown_until",
++                    "daily_token_quota",
++                    "monthly_token_quota",
++                    "tokens_per_minute",
++                )
+             )
+         ):
+             invalid.add(pool)
+@@ -67,6 +75,7 @@
+             continue
+         limit = {
+             "window_seconds": max(60, window),
++            "request_clock": cap.get("count_basis") == "request",
+             "observed_at": stamp,
+             "remaining": values[0],
+             "rpm": min(values[1:3]),
+@@ -105,15 +114,17 @@
+         (pool,),
+     ).fetchone():
+         return False
+-    # A call counts through completion plus 60s, even after lifecycle release.
+-    # A hard rejection requires a newer reviewed allocation, never a timer retry.
+-    recent, spent, blocked, in_flight = conn.execute(
+-        "SELECT count(*) FILTER (WHERE finished IS NULL OR finished >= ?), "
++    # Unknown or conflicting clock semantics use conservative completion time.
++    # Dispatched_at is truncated to seconds: round up rather than admit early.
++    rate_window_exposure, allocation_exposure, blocked, in_flight = conn.execute(
++        "SELECT count(*) FILTER (WHERE finished IS NULL OR CASE WHEN ? THEN "
++        "coalesce(unixepoch(dispatched_at)+1,finished) ELSE finished END >= ?), "
+         "count(*) FILTER (WHERE finished IS NULL OR finished >= ?), "
+         "count(*) FILTER (WHERE (rejected AND finished >= ?) OR (finished IS NULL AND status != 'RESERVED')), "
+         "count(*) FILTER (WHERE finished IS NULL) "
+         "FROM pool_calls JOIN quota_reservations ON reservation=id WHERE pool=?",
+         (
++            limit.get("request_clock", False),
+             now - limit.get("window_seconds", 60),
+             limit["observed_at"],
+             limit["observed_at"],
+@@ -122,10 +133,7 @@
+     ).fetchone()
+     return (
+         not blocked
+-        # ``active`` contains unclaimed reservation exposure except the caller
+-        # currently being considered.  A pool call replaces its reservation,
+-        # so count it once for width admission.
+         and in_flight + active < limit["width"]
+-        and recent + active < limit["rpm"]
+-        and spent + active < limit["remaining"]
++        and rate_window_exposure + active < limit["rpm"]
++        and allocation_exposure + active < limit["remaining"]
+     )
+--- a/router/scheduler.py
++++ b/router/scheduler.py
+@@ -460,7 +460,7 @@
+     @staticmethod
+     def _apply_evaluations(eligible, evaluations):
+         """Use only external, like-for-like results; never derive scores here."""
+-        cohort = None
++        groups = {}
+         for candidate in eligible:
+             item = evaluations.get(candidate.model_id)
+             if (not isinstance(item, dict) or not isinstance(item.get("source"), str)
+@@ -470,54 +470,36 @@
+                     or type(item.get("valid_until")) is not int
+                     or item["valid_until"] <= datetime.now(UTC).timestamp()
+                     or type(item.get("score")) is not int or not 0 <= item["score"] <= 100
+-                    or (cohort is not None and cohort != item["cohort"])):
+-                return
+-            cohort = item["cohort"]
+-        for candidate in eligible:
+-            item = evaluations[candidate.model_id]
++                    ):
++                continue
++            key = (item["cohort"], candidate.execution_mode, candidate.capability_group)
++            groups.setdefault(key, []).append(candidate)
+             candidate.quality_comparable = True
+             candidate.quality_score = item["score"]
+             candidate.quality_provenance = item["source"]
+             latency = item.get("latency_ms")
+             if type(latency) is int and 0 <= latency <= 3600000:
+                 candidate.latency_p50_s = latency / 1000
++        return groups
+ 
+     def _rank_by_quality(self, eligible: list, contract: TaskContract) -> list:
+-        """Rank eligible candidates by quality.
+-
+-        Ranking safety gate:
+-        - If ALL candidates have verified comparable evidence: rank by quality score
+-        - If ANY candidate lacks comparable evidence: fall back to deterministic model_id ordering
+-        - Diagnostic scores are preserved for visibility but do not influence ranking
+-
+-        Ranking priority (when comparable):
+-        1. Quality score descending
+-        2. Latency ascending
+-        3. Model ID alphabetical
+-
+-        Fallback priority (when incomparable):
+-        1. Model ID alphabetical (deterministic, NOT quality)
+-        """
+-        # Host inventory order is explicit, not inferred quality. Legacy callers
+-        # without ordered inventory retain their deterministic ID tie break.
++        """Reorder only comparable slots; unrelated inventory stays in place."""
+         def order(c):
+             return self.inventory_order.index(c.model_id) if self.inventory_order else c.model_id
+ 
++        ranked = sorted(eligible, key=order)
+         if self.inventory_order:
+-            self._apply_evaluations(eligible, snapshot().get("evaluations", {}))
+-        # Check comparability
+-        comparable = [c for c in eligible if c.quality_comparable]
+-        all_comparable = len(comparable) == len(eligible) and len(eligible) > 0
+-
+-        if all_comparable:
+-            # Rule 1: All candidates have comparable evidence
+-            return sorted(eligible, key=lambda c: (-c.quality_score,
+-                                                   c.latency_p50_s if c.latency_p50_s is not None else float('inf'),
+-                                                   order(c)))
++            groups = self._apply_evaluations(ranked, snapshot().get("evaluations", {}))
++            cohorts = list(groups.values())
+         else:
+-            # Rule 2: Incomparable or unknown evidence
+-            # Fall back to deterministic model_id ordering (NOT quality-based)
+-            return sorted(eligible, key=order)
++            cohorts = [[c for c in ranked if c.quality_comparable]]
++        positions = {c.model_id: i for i, c in enumerate(ranked)}
++        for cohort in cohorts:
++            ordered = sorted(cohort, key=lambda c: (-c.quality_score,
++                             c.latency_p50_s if c.latency_p50_s is not None else float('inf'), order(c)))
++            for original, replacement in zip(cohort, ordered):
++                ranked[positions[original.model_id]] = replacement
++        return ranked
+ 
+     @staticmethod
+     def _active_count(conn, pool, now):
+@@ -883,7 +865,9 @@
+         if self.inventory_order:
+             role = "final Main worker" if selected.model_id == self.main_model else "specialist"
+             comparable = all(c.quality_comparable for c in ranked or [])
+-            rule = "comparable quality then latency then inventory" if comparable else "inventory order; no quality comparison"
++            rule = "within-cohort quality then latency then inventory" if comparable else (
++                "inventory slots; within-cohort quality then latency" if any(c.quality_comparable for c in ranked or [])
++                else "inventory order; no quality comparison")
+             return f"{role}: {rule}; eligible in order: {[c.model_id for c in ranked or []]}"
+ 
+         # Determine quality comparability
+--- a/router/intelligence.py
++++ b/router/intelligence.py
+@@ -132,7 +132,7 @@
+ def _merge_overlay(base: dict[str, Any], patch: Any) -> dict[str, Any]:
+     """Apply a partial change while preserving every unrelated preference/policy."""
+     patch = validate(patch)
+-    merged = {
++    merged: dict[str, Any] = {
+         key: (dict(value) if isinstance(value, dict) else list(value))
+         for key, value in base.items()
+     }
+@@ -183,7 +183,7 @@
+ 
+ def _provider_fact_input(facts: Any, fallback_source: str | None) -> list[tuple]:
+     if not isinstance(facts, dict):
+-        raise ValueError("Provider facts must be an object")
++        raise ValueError("Provider facts must be an object")  # noqa: TRY004 - preserve JSON validation ValueError
+     prepared = []
+     for field, item in facts.items():
+         if field not in PROVIDER_FACT_FIELDS:
+@@ -271,7 +271,7 @@
+ 
+ def _registered_provider(c: sqlite3.Connection, arg: Any) -> dict[str, Any]:
+     if not isinstance(arg, dict):
+-        raise ValueError("Provider registration must be an object")
++        raise ValueError("Provider registration must be an object")  # noqa: TRY004 - preserve JSON validation ValueError
+     model = arg.get("model_id")
+     provider = arg.get("provider")
+     source = arg.get("evidence_source")
+@@ -427,11 +427,11 @@
+                         column for column in allowed_columns if column in present_columns
+                     ]
+                     if "model_id" in evidence_columns:
+-                        selected = ",".join(evidence_columns)
++                        evidence_sql = ",".join(evidence_columns)
+                         evidence = [
+                             dict(zip(evidence_columns, row))
+                             for row in c.execute(
+-                                f"SELECT {selected} FROM capability_evidence WHERE model_id=?",
++                                f"SELECT {evidence_sql} FROM capability_evidence WHERE model_id=?",
+                                 (model,),
+                             ).fetchall()
+                         ]
+@@ -757,6 +757,15 @@
+         "context": parsed_context,
+         "report": parsed_report,
+         "route_explanation": _route_explanation(parsed_report),
++        "invocations": [dict(zip(("reservation", "task", "model", "provider", "fenced_at",
++                                   "received_at", "http_status", "settlement", "grant_id"), row))
++                        for row in c.execute(
++                            "SELECT i.reservation,i.task,i.model,i.provider,i.fenced_at,i.received_at,"
++                            "i.http_status,q.status,s.grant_id FROM invocation_receipts i "
++                            "LEFT JOIN quota_reservations q ON i.reservation=q.id "
++                            "LEFT JOIN managed_sends s ON i.reservation=s.reservation "
++                            "WHERE i.run=? ORDER BY i.rowid", (run_id,))]
++                        if _table_exists(c, "invocation_receipts") else None,
+         "delivery": {
+             "output_hash": delivery[0] if delivery else None,
+             "validated_at": delivery[1] if delivery else None,
+--- a/desktop_router/worker.py
++++ b/desktop_router/worker.py
+@@ -260,10 +260,87 @@
+         result["task_results"].pop("objective", None)
+     for out in result.get("task_outputs", {}).values():
+         out.pop("objective", None)
++    _describe(result)
+     report = json.dumps(result, allow_nan=False)
+-    with closing(sqlite3.connect(db)) as conn, conn:
+-        conn.execute("UPDATE host_runs SET report=? WHERE run=?", (report, run))
++    try:
++        with closing(sqlite3.connect(db)) as conn, conn:
++            if (
++                conn.execute(
++                    "UPDATE host_runs SET report=? WHERE run=? AND report IS NULL",
++                    (report, run),
++                ).rowcount
++                != 1
++            ):
++                raise sqlite3.IntegrityError("Receipt not recorded")
++    except sqlite3.Error:
++        # The prior durable run remains a replay fence, even on uncertain commit.
++        result["persistence"] = "INCOMPLETE"
++        result["warning"] = "Final report not confirmed; reconcile without replay"
++        result["dimensions"]["delivery"] = "UNCONFIRMED"
++        result["dimensions"]["accounting"] = "INCOMPLETE"
++        return result
+     return json.loads(report)
++
++
++def _describe(result):
++    calls = []
++    tools = 0
++    for task, output in result["task_outputs"].items():
++        attempt = 0
++        for item in output["attempts"]:
++            if item["kind"] != "continuation":
++                attempt += 1
++            item["attempt_id"] = f"{result['run_id']}:{task}:{attempt}"
++            if not item["adapter_invoked"]:
++                continue
++            rid = item["reservation_id"]
++            item["invocation_id"] = f"model:{rid}"
++            item["dispatch_id"] = f"send:{rid}"
++            item["tool_ids"] = [
++                f"tool:{rid}:{n}" for n, _ in enumerate(item.get("tools", []))
++            ]
++            tools += len(item["tool_ids"])
++            calls.append(item)
++    result["counts"] = {
++        "tasks": len(result["task_outputs"]),
++        "attempts": len({a["attempt_id"] for a in calls}),
++        "model_invocations": len(calls),
++        "continuations": sum(a["kind"] == "continuation" for a in calls),
++        "retries": sum(a["kind"] == "retry" for a in calls),
++        "fallbacks": sum(a["kind"] == "fallback" for a in calls),
++        "tools": tools,
++        "upstream_attempts": None,
++    }
++    result["host_usage"] = {"planning": None, "synthesis": None}
++    workspace = result.get("workspace")
++    statuses = {row[0] for row in result["settlement"]}
++    result["dimensions"] = {
++        "execution": result["status"],
++        "acceptance": "ACCEPTED"
++        if result["parent_accepted"]
++        else (
++            "REJECTED"
++            if any(
++                t.get("acceptance_outcome") == "failed"
++                for t in result["task_outputs"].values()
++            )
++            else "UNVERIFIED"
++        ),
++        "accounting": "COMPLETE"
++        if calls
++        and not result.get("warning")
++        and result.get("coverage", {}).get("observed") == len(calls)
++        else "INCOMPLETE",
++        "settlement": "SETTLED"
++        if statuses and statuses <= {"CONSUMED", "RELEASED"}
++        else "UNKNOWN",
++        "side_effects": "APPLIED"
++        if workspace and workspace.get("changed")
++        else "UNKNOWN"
++        if workspace
++        else "NONE_AUTHORIZED",
++        "delivery": "UNKNOWN",
++    }
+ 
+ 
+ def _execute(args, work, catalog, cfg, inventory, wire, run):
+@@ -379,7 +456,16 @@
+                 for r in rows
+             ],
+             "documented": "UNKNOWN unless sourced",
+-            "assumption": "operator limits; conservative completion window",
++            "assumption": "operator limits; completion floor unless request basis documented",
++            "allocations": allocations(rows),
++            "tasks": {
++                t.task_id: {
++                    "class": t.task_class,
++                    "dependencies": t.dependencies,
++                    "capability": t.required_capability,
++                }
++                for t in tasks
++            },
+             "inventory": sorted(inventory),
+         }
+         c.execute(
+@@ -458,6 +544,15 @@
+             if sum(r.get("model_id", r.get("route_name")) == model for r in rows) != 1:
+                 raise ValueError("Ambiguous inventory")
+             models[model] = provider
++    # Missing upstream single-attempt evidence disqualifies proxy dispatch.
++    if isinstance(wire, LocalProxy) and any(
++        row.get("proxy_single_attempt_verified") is not True
++        or not isinstance(row.get("proxy_evidence"), str)
++        or not row["proxy_evidence"].strip()
++        for row in rows
++        if row.get("model_id") in models
++    ):
++        raise PermissionError("Unverified upstream attempt policy")
+     if not models:
+         if managed:
+             return {
+@@ -602,6 +697,14 @@
+     ]
+     return {
+         **result,
++        **(
++            {
++                "persistence": "INCOMPLETE",
++                "warning": "Transport receipt incomplete; do not replay",
++            }
++            if transport.receipt_failed.is_set()
++            else {}
++        ),
+         "coverage": {
+             "observed": len(measured),
+             "attempted": len(attempts),
+@@ -616,7 +719,7 @@
+         "output": result["task_outputs"].get(run),
+         "workspace": scope.report if scope else None,
+         "model_calls": sum(a["adapter_invoked"] for a in attempts),
+-        "retries": 0,
++        "retries": sum(a["kind"] == "retry" and a["adapter_invoked"] for a in attempts),
+         "fallbacks": sum(
+             a["kind"] == "fallback" and a["adapter_invoked"] for a in attempts
+         ),
+--- a/orchestrator/cliproxy_adapter.py
++++ b/orchestrator/cliproxy_adapter.py
+@@ -188,6 +188,7 @@
+         self._db = db
+         self._endpoint = endpoint
+         self._local = threading.local()
++        self.receipt_failed = threading.Event()
+ 
+     @contextmanager
+     def authorized(self, run, task, reservation, route, grant, budget):
+@@ -250,7 +251,26 @@
+                 (reservation, run, task, grant),
+             ).rowcount:
+                 raise RuntimeError("Managed send already fenced; outcome uncertain")
+-        return self._wire.post(url, headers, body, timeout_s)
++            from router.liveness import live, snapshot
++            state = snapshot()
++            if (not live(state, provider, model) or state.get("bindings", {}).get(model) != route["quota_identity"]
++                    or state.get("overlay") != current(conn)[1]):
++                raise DefinitivePreDispatchError(reason="Route changed before send")
++            conn.execute("CREATE TABLE IF NOT EXISTS invocation_receipts("
++                         "reservation TEXT PRIMARY KEY,run TEXT,task TEXT,model TEXT,provider TEXT,"
++                         "fenced_at TEXT,received_at TEXT,http_status INTEGER)")
++            conn.execute("INSERT INTO invocation_receipts VALUES(?,?,?,?,?,strftime('%Y-%m-%dT%H:%M:%fZ','now'),NULL,NULL)",
++                         (reservation, run, task, model, provider))
++        response = self._wire.post(url, headers, body, timeout_s)
++        try:
++            with closing(sqlite3.connect(self._db)) as conn, conn:
++                if conn.execute("UPDATE invocation_receipts SET received_at=strftime('%Y-%m-%dT%H:%M:%fZ','now'),"
++                                "http_status=? WHERE reservation=? AND received_at IS NULL",
++                                (response.status_code, reservation)).rowcount != 1:
++                    raise sqlite3.IntegrityError("Receipt missing")
++        except sqlite3.Error:
++            self.receipt_failed.set()
++        return response
+ 
+ 
+ class UrllibHttpClient(HttpClient):
+--- /dev/null
++++ b/desktop_router/test_receipts.py
+@@ -0,0 +1,100 @@
++import json
++import sqlite3
++import time
++from contextlib import closing
++
++import pytest
++
++from desktop_router.test_managed import child, reply
++from desktop_router.test_managed import job as job  # noqa: PLC0414 - pytest fixture re-export
++from desktop_router.worker import LocalProxy
++from router import capacity, intelligence, registry
++
++
++def test_s45_no_unreviewed_proxy(job, tmp_path, monkeypatch):
++    from unittest.mock import Mock
++
++    from desktop_router import worker
++
++    _, rows, _ = job
++    catalog = tmp_path / "registry.json"
++    catalog.write_text(json.dumps({"models": rows}))
++    connection = Mock()
++    monkeypatch.setattr(worker.http.client, "HTTPConnection", connection)
++    with pytest.raises(PermissionError):
++        worker.execute(
++            {"task": "work", "contract": {"tasks": [child()]}},
++            tmp_path,
++            catalog,
++            tmp_path / "config.yaml",
++            {"z"},
++            LocalProxy(),
++        )
++    connection.assert_not_called()
++
++
++def test_s38_revoked_before_send(job, monkeypatch, tmp_path):
++    from orchestrator.cliproxy_adapter import ManagedTransport
++
++    post = ManagedTransport.post
++
++    def revoke(self, *args):
++        (tmp_path / "registry.json").write_text('{"models":[]}')
++        return post(self, *args)
++
++    monkeypatch.setattr(ManagedTransport, "post", revoke)
++    run, _, wire = job
++    assert not run(child())["parent_accepted"]
++    wire.post.assert_not_called()
++
++
++def test_s41_history(job, tmp_path):
++    result = job[0](child())
++    (tmp_path / "registry.json").write_text('{"models":[]}')
++    history = intelligence.query(registry.ROUTER_DB, {"inspect_run": result["run_id"]})
++    assert history["context"]["providers"]["z"] == "koskon"
++    assert history["invocations"][0]["http_status"] == 200
++    assert history["invocations"][0]["model"] == "z"
++
++
++def test_s39_receipt_after_response(job):
++    run, _, wire = job
++
++    def respond(*args):
++        with closing(sqlite3.connect(registry.ROUTER_DB)) as db, db:
++            db.execute(
++                "CREATE TRIGGER lost BEFORE UPDATE ON invocation_receipts BEGIN SELECT RAISE(ABORT,'disk'); END"
++            )
++        return reply()
++
++    wire.post.side_effect = respond
++    result = run(child(), recover=True)
++    assert result["parent_accepted"] and result["persistence"] == "INCOMPLETE"
++    assert wire.post.call_count == 1
++
++
++def test_rate_request_not_completion(monkeypatch):
++    now = int(time.time())
++    row = {
++        "provider": "p",
++        "shared_quota_group": "p",
++        "capacity": {
++            "source": "controlled",
++            "observed_at": now - 100,
++            "remaining": 3,
++            "rpm": 1,
++            "count_basis": "request",
++        },
++    }
++    with closing(sqlite3.connect(":memory:")) as db:
++        db.executescript(
++            "CREATE TABLE pool_calls(reservation,pool,finished,rejected); CREATE TABLE quota_reservations(id,quota_identity,status,dispatched_at);"
++        )
++        db.execute("INSERT INTO pool_calls VALUES('a','p',?,0)", (now,))
++        db.execute(
++            "INSERT INTO quota_reservations VALUES('a','p','CONSUMED',datetime(?,'unixepoch'))",
++            (now - 80,),
++        )
++        assert capacity.available(db, "p", capacity.allocations([row])["p"], 0)
++        row["capacity"]["count_basis"] = "unknown"
++        assert not capacity.available(db, "p", capacity.allocations([row])["p"], 0)
+--- /dev/null
++++ b/desktop_router/test_unified.py
+@@ -0,0 +1,95 @@
++import json
++import sqlite3
++import time
++from contextlib import closing
++from types import SimpleNamespace
++
++import pytest
++
++from desktop_router.test_managed import child, reply
++from desktop_router.test_managed import job as job  # noqa: PLC0414 - pytest fixture re-export
++from desktop_router.worker import execute
++from router import registry
++from router.scheduler import Scheduler
++
++
++def test_mixed_cohort(monkeypatch, tmp_path):
++    candidates = [
++        SimpleNamespace(
++            model_id=m,
++            execution_mode="ONE_SHOT",
++            capability_group="text",
++            quality_comparable=False,
++            latency_p50_s=None,
++        )
++        for m in "abcde"
++    ]
++    scheduler = Scheduler(str(tmp_path / "db"))
++    scheduler.inventory_order = tuple("abcde")
++    evaluations = {
++        m: {
++            "method": "ONE_SHOT",
++            "capability": "text",
++            "source": "controlled",
++            "valid_until": int(time.time()) + 90,
++            "score": n,
++            "cohort": c,
++        }
++        for m, n, c in [("a", 10, "x"), ("c", 90, "x"), ("d", 20, "y"), ("e", 50, "y")]
++    }
++    monkeypatch.setattr(
++        "router.scheduler.snapshot", lambda: {"evaluations": evaluations}
++    )
++    assert [c.model_id for c in scheduler._rank_by_quality(candidates, None)] == list(
++        "cbaed"
++    )
++    assert not candidates[1].quality_comparable
++
++
++def test_s39_final_receipt(job, tmp_path):
++    _, rows, wire = job
++    catalog = tmp_path / "registry.json"
++    catalog.write_text(json.dumps({"models": rows}))
++
++    def invoke():
++        return execute(
++            {"task": "bounded", "contract": {"tasks": [child()]}},
++            tmp_path,
++            catalog,
++            tmp_path / "config.yaml",
++            {r["model_id"] for r in rows},
++            wire,
++            origin="session:turn",
++        )
++
++    def refuse(*args):
++        with closing(sqlite3.connect(registry.ROUTER_DB)) as db, db:
++            db.execute(
++                "CREATE TRIGGER fail BEFORE UPDATE OF report ON host_runs BEGIN SELECT RAISE(ABORT,'controlled'); END"
++            )
++        return reply()
++
++    wire.post.side_effect = refuse
++    result = invoke()
++    assert result["parent_accepted"] and result["persistence"] == "INCOMPLETE"
++    assert result["dimensions"]["acceptance"] == "ACCEPTED"
++    assert invoke()["status"] == "UNKNOWN" and wire.post.call_count == 1
++
++
++def test_s42_unknown_usage(job):
++    result = job[0](child())
++    assert result["dimensions"]["acceptance"] == "ACCEPTED"
++    assert result["dimensions"]["accounting"] == "INCOMPLETE"
++    assert result["counts"]["model_invocations"] == 1
++    assert result["counts"]["upstream_attempts"] is None
++
++
++@pytest.mark.parametrize(
++    "field", ["daily_token_quota", "monthly_token_quota", "tokens_per_minute"]
++)
++def test_s43_token_ceiling(job, field):
++    run, rows, wire = job
++    for row in rows:
++        row["capacity"][field] = 1
++    assert run(child())["status"] == "BLOCKED"
++    wire.post.assert_not_called()
+--- a/desktop_router/test_managed.py
++++ b/desktop_router/test_managed.py
+@@ -240,6 +240,16 @@
+     assert result["status"] == "SUCCEEDED", result["task_outputs"]
+     assert source.read_text() == FIX and result["workspace"]["passed"] == 2
+     assert result["model_calls"] == 4 and result["fallbacks"] == 0
++    assert result["counts"] == {
++        "tasks": 2,
++        "attempts": 2,
++        "model_invocations": 4,
++        "continuations": 2,
++        "retries": 0,
++        "fallbacks": 0,
++        "tools": 2,
++        "upstream_attempts": None,
++    }
+     assert [a["kind"] for a in result["task_outputs"]["fix"]["attempts"]] == [
+         "initial",
+         "continuation",
+@@ -299,7 +309,19 @@
+     catalog.parent.mkdir()
+     catalog.write_text(
+         json.dumps(
+-            {"models": [route("z", "koskon"), route("sealion coding", "sealion")]}
++            {
++                "models": [
++                    dict(
++                        route(name, provider),
++                        proxy_single_attempt_verified=True,
++                        proxy_evidence="offline single HTTP fixture",
++                    )
++                    for name, provider in (
++                        ("z", "koskon"),
++                        ("sealion coding", "sealion"),
++                    )
++                ]
++            }
+         )
+     )
+     (tmp_path / "config.yaml").write_text("{}")
+@@ -532,4 +554,4 @@
+         assert not conn.execute(
+             "SELECT grant_id FROM grants WHERE run_id=? AND model_id=?",
+             (result["run_id"], "sealion coding"),
+-        ).fetchall()
+\ No newline at end of file
++        ).fetchall()
+--- a/scripts/host_delivery_probe.py
++++ b/scripts/host_delivery_probe.py
+@@ -70,6 +70,8 @@
+         },
+         "shared_quota_group": provider,
+         "managed_worker": True,
++        "proxy_single_attempt_verified": True,
++        "proxy_evidence": "offline single HTTP fixture",
+         "enabled": True,
+         "verified_method": mode,
+         "verified_capability": "ROUTINE_CODING"
+--- a/skills/model-intelligence/worker.py
++++ b/skills/model-intelligence/worker.py
+@@ -150,7 +150,7 @@
+             )
+             item["unknown_fields"] = [field for field in EXPECTED_FIELDS if field not in item]
+             models.append(item)
+-        ids = [item.get("model_id") for item in models if item.get("model_id")]
++        ids = [identity for item in models if isinstance((identity := item.get("model_id")), str) and identity.strip()]
+         duplicates = sorted(model for model, count in Counter(ids).items() if count > 1)
+         return {
+             "status": "AVAILABLE",
+@@ -183,7 +183,13 @@
+         raise ValueError("Exactly one Model Intelligence operation is required")
+     if set(request) & {"approve_version", "activate_version", "rollback_to"}:
+         raise ValueError("Use a trusted operator console, not Skill input")
+-    result = query(db, request)
++    if "register_provider" in request:
++        db.parent.mkdir(parents=True, exist_ok=True)
++    if request.get("inventory") is True and not db.exists():
++        # The file inventory exists independently of any execution history.
++        result = {"ledger_status": "NOT_FOUND", "catalog": None, "pending": None}
++    else:
++        result = query(db, request)
+     if request.get("inventory") is True:
+         result["configured_registry"] = _configured_registry(home, reject_duplicate_keys)
+     print(json.dumps(result, indent=2, allow_nan=False))
+--- a/skills/advanced-router-orc/SKILL.md
++++ b/skills/advanced-router-orc/SKILL.md
+@@ -5,6 +5,8 @@
+ Use only for an explicit slash request. A bare command permits the next non-command turn for five minutes. Never reuse authorization. This is useful for checked outcomes and constrained recovery, not casual conversation.
+ 
+ As planner, state the objective and compact plan. Default to one task. Split only for independent results, meaningful dependencies or distinct capabilities. Do not choose routes, invent an oracle, call providers yourself or create agents. Ask for missing scope or acceptance examples before dispatch. If the contract cannot express the request, stop and explain.
++
++Even one simple request requires Scheduler review. Treat unavailable authority, missing proxy evidence or unknown capacity as a block. Never substitute an ordinary answer, retry a lost receipt or request Main implicitly. Distinguish worker acceptance from accounting and delivery. A continuation is a separately admitted invocation, not a fresh task.
+ 
+ Use advanced_router_run directly or as the only nested call in tool_call; no other tool round is permitted. Call it once with task (parent objective) and contract. Prefer the tasks schema:
+ 
+--- a/skills/model-intelligence/SKILL.md
++++ b/skills/model-intelligence/SKILL.md
+@@ -7,7 +7,7 @@
+ Use `python -IB` with the absolute `worker.py` beside this Skill, passing exactly one JSON request on stdin (never interpolate user input into a shell). Use only the active `HERMES_HOME`. Return observed fields, not inferred quality. Never approve, activate or roll back from chat; hand off the exact diff and version to the interactive operator console. No Provider calls.
+ 
+ **Invocation:** `/model-intelligence` with exactly one of:
+-- `{"latest_run": true}` — most recently started managed run, including incomplete runs. Read `route_explanation` and the full context/report. Check each task’s attempts, routing reason, rejected candidates, settlement, tools, acceptance, and token accounting. A validated Host delivery hash does not establish that the user interface acknowledged the text.
++- `{"latest_run": true}` — inspect both history sources. Never infer global order for incomparable histories. Reconcile `invocations` with grants, reservations, usage and acceptance. A fence without a receipt proves neither success nor non-execution. Missing ledger is not empty history. Host validation does not prove UI delivery. Never replay to fill gaps.
+ - `{"inspect_run": "<run_id>"}` — explain why each route was selected and distinguish route selection from actual dispatch, Provider acceptance, settlement, and result delivery.
+ - `{"inventory": true}` — list the current active-profile `skills/model-routing-policy/registry.json` as a redacted read-only snapshot (with SHA-256), alongside the durable SQLite catalog and incomplete registrations, capability/access evidence, provenance, and unknown/conflicting fields. Credential and arbitrary nested fields are not exposed. A missing or malformed source Registry is reported explicitly.
+ - `{"register_provider": {"provider": "...", "model_id": "...", "evidence_source": "...", "facts": {"rpm": {"value": 30, "provenance": "PROVIDER_DOCUMENTED", "source": "https://provider.example/limits", "observed_at": "2026-12-27"}}}}` — register an incomplete Provider/model entry and optionally attach sourced facts. `facts` is optional. Allowed fact fields: `rpm`, `tpm`, `daily_token_quota`, `monthly_request_quota`, `quota_scope`, `shared_pool_identity`, `reset_window`, `concurrency_limit`, `context_window`, `max_output_tokens`, `capabilities`, `availability`, `account_tier`, `eligibility`, `published_model_id`, and `route_alias`. Each fact requires `value`, `provenance` (`PROVIDER_DOCUMENTED`, `LOCALLY_CONFIGURED`, `OBSERVED`, or `INDEPENDENTLY_VERIFIED`), and `source`; `observed_at` is optional. Use the literal value `UNKNOWN` when a source explicitly leaves a field unresolved. Omit facts with no evidence. Conflicting sourced values are retained and displayed as `CONFLICTING`.

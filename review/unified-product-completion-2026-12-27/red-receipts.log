@@ -1,0 +1,33 @@
+FFFFF                                                                    [100%]
+================================== FAILURES ===================================
+________________________ test_s45_no_unreviewed_proxy _________________________
+desktop_router\test_receipts.py:20: in test_s45_no_unreviewed_proxy
+    with pytest.raises(PermissionError):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   Failed: DID NOT RAISE PermissionError
+________________________ test_s38_revoked_before_send _________________________
+desktop_router\test_receipts.py:34: in test_s38_revoked_before_send
+    assert not run(child())["parent_accepted"]
+E   assert not True
+______________________________ test_s41_history _______________________________
+desktop_router\test_receipts.py:43: in test_s41_history
+    assert history["invocations"][0]["http_status"]==200
+           ^^^^^^^^^^^^^^^^^^^^^^
+E   KeyError: 'invocations'
+_______________________ test_s39_receipt_after_response _______________________
+desktop_router\test_receipts.py:55: in test_s39_receipt_after_response
+    assert result["parent_accepted"] and result["persistence"]=="INCOMPLETE"
+E   assert (False)
+______________________ test_rate_request_not_completion _______________________
+desktop_router\test_receipts.py:66: in test_rate_request_not_completion
+    assert capacity.available(db,"p",capacity.allocations([row])["p"],0)
+E   AssertionError: assert False
+E    +  where False = <function available at 0x00000175534F71C0>(<sqlite3.Connection object at 0x000001755357B970>, 'p', {'window_seconds': 60, 'observed_at': 1798364430, 'remaining': 3, 'rpm': 1, ...}, 0)
+E    +    where <function available at 0x00000175534F71C0> = capacity.available
+=========================== short test summary info ===========================
+FAILED desktop_router/test_receipts.py::test_s45_no_unreviewed_proxy - Failed...
+FAILED desktop_router/test_receipts.py::test_s38_revoked_before_send - assert...
+FAILED desktop_router/test_receipts.py::test_s41_history - KeyError: 'invocat...
+FAILED desktop_router/test_receipts.py::test_s39_receipt_after_response - ass...
+FAILED desktop_router/test_receipts.py::test_rate_request_not_completion - As...
+5 failed in 10.32s

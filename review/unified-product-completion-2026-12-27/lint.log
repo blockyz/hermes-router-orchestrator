@@ -1,0 +1,3 @@
+router\intelligence.py:186:9: TRY004 Prefer `TypeError` exception for invalid type
+router\intelligence.py:274:9: TRY004 Prefer `TypeError` exception for invalid type
+Found 2 errors.

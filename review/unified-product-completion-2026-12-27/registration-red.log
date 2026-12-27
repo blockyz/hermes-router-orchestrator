@@ -1,0 +1,10 @@
+Traceback (most recent call last):
+  File "X:\unified-1227\candidate\skills\model-intelligence\worker.py", line 193, in <module>
+    main()
+    ~~~~^^
+  File "X:\unified-1227\candidate\skills\model-intelligence\worker.py", line 186, in main
+    result = query(db, request)
+  File "X:\unified-1227\candidate\router\intelligence.py", line 1013, in query
+    with closing(sqlite3.connect(db)) as c, c:
+                 ~~~~~~~~~~~~~~~^^^^
+sqlite3.OperationalError: unable to open database file

@@ -1,0 +1,50 @@
+{
+  "router/capacity.py": {
+    "before": "e4c759c53cd3360ea206abbe64a43c7e641f06dcc105d4e035947f626a7217d8",
+    "after": "d489f22ffb0941abf1275e27e7480945eb84268a28a6ab18109d99c23c38a751"
+  },
+  "router/scheduler.py": {
+    "before": "5d39d2b15c0d026233b7f84923da55bca2e0fcbdfff868679a4b06d42f20c4ab",
+    "after": "284a2c8fb7185a077246efde919e95cf19c5298b8b9b253adfa0196692bb2053"
+  },
+  "router/intelligence.py": {
+    "before": "fe1c428aeeb0cfbaf072d6f4c0f72dd495c96bd7eafe3f251da152cbe701c2b2",
+    "after": "3e0158c8a1a33eb59c140d5e677558ebf7834eee0c7ff52413347d8b4d8aef17"
+  },
+  "desktop_router/worker.py": {
+    "before": "41ed5b83ebc5e6aeda71f68d8c8b7380250070bccfd124c4e35bb29783a81bc8",
+    "after": "17e03e95960648471cf74dd68fbbce37d1dd216fdea5defd9f232533afd0e4f8"
+  },
+  "orchestrator/cliproxy_adapter.py": {
+    "before": "7df00cf57c08cb4058d9b8ee5f5e935e6b51f791b4cfe8c4a0b5ab94f5fa7717",
+    "after": "e1bfcc19ac14055438a71b6d802dc903f6300cb9ba62d76520968e1a988f1c62"
+  },
+  "desktop_router/test_receipts.py": {
+    "before": null,
+    "after": "047f689227fd90fd290dd9c7aacf87bac9a437ce90b438d1a60bfe3c241b071a"
+  },
+  "desktop_router/test_unified.py": {
+    "before": null,
+    "after": "30c7b6360f72c6a242de30ce209b86d7c53422758f86010cae1e656956609c5b"
+  },
+  "desktop_router/test_managed.py": {
+    "before": "7136cc46ea4ec1b9d3901a37767372f1006335aa91d565ed13d40875dc135234",
+    "after": "241ba1da2237e90b23fe75837ae91e800747920d2a4cae45842a6b802d00647b"
+  },
+  "scripts/host_delivery_probe.py": {
+    "before": "9a682edf03a39de174ebed6ec0dc574d26c55317749435c13f3527d48028999f",
+    "after": "ecfb0567318176b849c084bf1ed1526a98580118ee5e7474821524f114caec11"
+  },
+  "skills/model-intelligence/worker.py": {
+    "before": "0949b5723ca371a1ed1401aa11bfbdd0017b994adbad2c53bb387207a34fe281",
+    "after": "ccea0f01ebb21a91e896126f17cc22ece7a822bf7fad201c8f9fc7ebb5f49a70"
+  },
+  "skills/advanced-router-orc/SKILL.md": {
+    "before": "4c6533bb712d3d7b4b354d2a597feebccd9ff94c162e78871ff8cab227652bce",
+    "after": "bfdc46c72f3d15583cf07e2a256ffd1ae9a2508654eaaca779229b9544aa110c"
+  },
+  "skills/model-intelligence/SKILL.md": {
+    "before": "184c65009a2602af284580332c54c2b6bff09847480bc0232247cc052b2931df",
+    "after": "7003b4ea88132ac8aa72d2c524856355ef2a4bc7a1a7a4c74f1559c5b520381f"
+  }
+}

@@ -1,0 +1,296 @@
+{
+  "run_id": "8785d0401ee64a354b02cbebf96de43ae6eccf709c4ee279d82226a180d41e8f",
+  "status": "FAILED",
+  "context": {
+    "registry_version": "a88f45271c6cfabab418809d7dcd986d3fc2ce2ea1870e4f036dac2a58bd2b21",
+    "policy_version": "initial",
+    "policy": {},
+    "ranking_version": "284a2c8fb7185a077246efde919e95cf19c5298b8b9b253adfa0196692bb2053",
+    "classes": {
+      "solve": "consultation"
+    },
+    "providers": {
+      "z": "koskon",
+      "sealion coding": "sealion"
+    },
+    "registry": [
+      {
+        "model_id": "z",
+        "provider": "koskon",
+        "capacity": {
+          "observed_at": 1798364828,
+          "remaining": 10,
+          "rpm": 10,
+          "concurrency": 2,
+          "source": "fixture"
+        },
+        "evidence_source": "controlled fixture",
+        "verified_method": "ONE_SHOT",
+        "verified_capability": "ONE_SHOT_TEXT",
+        "shared_quota_group": "koskon"
+      },
+      {
+        "model_id": "sealion coding",
+        "provider": "sealion",
+        "capacity": {
+          "observed_at": 1798364828,
+          "remaining": 10,
+          "rpm": 10,
+          "concurrency": 2,
+          "source": "fixture"
+        },
+        "evidence_source": "controlled fixture",
+        "verified_method": "ONE_SHOT",
+        "verified_capability": "ONE_SHOT_TEXT",
+        "shared_quota_group": "sealion"
+      }
+    ],
+    "documented": "UNKNOWN unless sourced",
+    "assumption": "operator limits; completion floor unless request basis documented",
+    "allocations": {
+      "koskon": {
+        "window_seconds": 60,
+        "request_clock": false,
+        "observed_at": 1798364828,
+        "remaining": 10,
+        "rpm": 10,
+        "width": 2
+      },
+      "sealion": {
+        "window_seconds": 60,
+        "request_clock": false,
+        "observed_at": 1798364828,
+        "remaining": 10,
+        "rpm": 10,
+        "width": 2
+      }
+    },
+    "tasks": {
+      "solve": {
+        "class": "consultation",
+        "dependencies": [],
+        "capability": "ONE_SHOT_TEXT"
+      }
+    },
+    "inventory": [
+      "sealion coding",
+      "z"
+    ]
+  },
+  "report": {
+    "run_id": "8785d0401ee64a354b02cbebf96de43ae6eccf709c4ee279d82226a180d41e8f",
+    "status": "FAILED",
+    "parallel_width": 1,
+    "parent_accepted": false,
+    "parent_request_id": "8785d0401ee64a354b02cbebf96de43ae6eccf709c4ee279d82226a180d41e8f",
+    "task_count": 1,
+    "task_results": {
+      "parent_request_id": "8785d0401ee64a354b02cbebf96de43ae6eccf709c4ee279d82226a180d41e8f",
+      "state": "FAILED",
+      "termination_reason": null,
+      "task_results": [
+        {
+          "task_id": "solve",
+          "state": "FAILED",
+          "termination_reason": null,
+          "result_summary": "",
+          "failure_category": null
+        }
+      ]
+    },
+    "task_outputs": {
+      "solve": {
+        "dependencies": [],
+        "expected_artifacts": [
+          {
+            "artifact_id": "solve",
+            "path": "solve.txt",
+            "artifact_type": "file"
+          }
+        ],
+        "attempts": [
+          {
+            "reservation_id": "196c81b8-e99",
+            "selected_model": "z",
+            "provider": "koskon",
+            "quota_identity": "koskon",
+            "execution_mode": "ONE_SHOT",
+            "execution_outcome": "unknown",
+            "acceptance_outcome": "not-evaluated",
+            "failure_category": "unknown-outcome",
+            "task_id": "solve",
+            "run_id": "8785d0401ee64a354b02cbebf96de43ae6eccf709c4ee279d82226a180d41e8f",
+            "number": 1,
+            "http_status": null,
+            "invocation_outcome": "UNKNOWN",
+            "token_usage": null,
+            "grant_consumed": true,
+            "adapter_invoked": true,
+            "provider_acceptance": "UNKNOWN",
+            "duration_s": 0.09149,
+            "dispatched_alias": null,
+            "transport": "timeout",
+            "reported_model": null,
+            "routing": {
+              "reason": "specialist: inventory order; no quality comparison; eligible in order: ['z']",
+              "rejected": [
+                {
+                  "model_id": "sealion coding",
+                  "reasons": [
+                    "insufficient_evidence"
+                  ]
+                }
+              ],
+              "upstream_quota": "UNKNOWN",
+              "capability": "VERIFIED",
+              "tool_calling": "UNVERIFIED",
+              "quality_source": null,
+              "access": "NORMAL",
+              "capacity": "INTERNAL_CAPACITY_OK"
+            },
+            "role": "specialist",
+            "kind": "initial",
+            "settlement": "UNKNOWN_OUTCOME",
+            "attempt_id": "8785d0401ee64a354b02cbebf96de43ae6eccf709c4ee279d82226a180d41e8f:solve:1",
+            "invocation_id": "model:196c81b8-e99",
+            "dispatch_id": "send:196c81b8-e99",
+            "tool_ids": []
+          }
+        ],
+        "recovery_routing": null,
+        "failure_category": "unknown-outcome",
+        "routing": null,
+        "recovery_error": null,
+        "error_message": "Unknown execution outcome",
+        "status": "failed",
+        "content": null,
+        "finish_reason": null,
+        "tool_calls": null,
+        "actual_execution": false,
+        "execution_outcome": "unknown",
+        "acceptance_outcome": "not-evaluated",
+        "token_usage": null,
+        "invocation_outcome": null,
+        "resolved_model": null,
+        "provider": "koskon",
+        "selected_model": "z",
+        "quota_identity": "koskon",
+        "execution_mode": "ONE_SHOT",
+        "reservation_id": "196c81b8-e99"
+      }
+    },
+    "artifacts": {},
+    "usage": {
+      "accounting": "UNKNOWN",
+      "known_tokens": 0,
+      "total_tokens": null
+    },
+    "actual_execution": false,
+    "provenance": "operational-slice",
+    "coverage": {
+      "observed": 0,
+      "attempted": 1,
+      "input": null,
+      "output": null
+    },
+    "main_eligibility": "recovery not authorized",
+    "duration_s": 0.165,
+    "settlement": [
+      [
+        "UNKNOWN_OUTCOME",
+        "2026-12-27T09:47:10Z"
+      ]
+    ],
+    "output": null,
+    "workspace": null,
+    "model_calls": 1,
+    "retries": 0,
+    "fallbacks": 0,
+    "counts": {
+      "tasks": 1,
+      "attempts": 1,
+      "model_invocations": 1,
+      "continuations": 0,
+      "retries": 0,
+      "fallbacks": 0,
+      "tools": 0,
+      "upstream_attempts": null
+    },
+    "host_usage": {
+      "planning": null,
+      "synthesis": null
+    },
+    "dimensions": {
+      "execution": "FAILED",
+      "acceptance": "UNVERIFIED",
+      "accounting": "INCOMPLETE",
+      "settlement": "UNKNOWN",
+      "side_effects": "NONE_AUTHORIZED",
+      "delivery": "UNKNOWN"
+    }
+  },
+  "route_explanation": {
+    "status": "FAILED",
+    "task_count": 1,
+    "model_calls": 1,
+    "tasks": [
+      {
+        "task_id": "solve",
+        "status": "failed",
+        "acceptance_outcome": "not-evaluated",
+        "attempts": [
+          {
+            "number": 1,
+            "selected_model": "z",
+            "provider": "koskon",
+            "execution_mode": "ONE_SHOT",
+            "adapter_invoked": true,
+            "invocation_outcome": "UNKNOWN",
+            "execution_outcome": "unknown",
+            "acceptance_outcome": "not-evaluated",
+            "settlement": "UNKNOWN_OUTCOME",
+            "route_reason": "specialist: inventory order; no quality comparison; eligible in order: ['z']",
+            "rejected_candidates": [
+              {
+                "model_id": "sealion coding",
+                "reasons": [
+                  "insufficient_evidence"
+                ]
+              }
+            ],
+            "capability_evidence": "VERIFIED",
+            "quality_source": null,
+            "access_state": "NORMAL",
+            "capacity_state": "INTERNAL_CAPACITY_OK",
+            "provider_quota_state": "UNKNOWN",
+            "token_usage": null
+          }
+        ]
+      }
+    ]
+  },
+  "invocations": [
+    {
+      "reservation": "196c81b8-e99",
+      "task": "solve",
+      "model": "z",
+      "provider": "koskon",
+      "fenced_at": "2026-12-27T09:47:10.268Z",
+      "received_at": null,
+      "http_status": null,
+      "settlement": "UNKNOWN_OUTCOME",
+      "grant_id": "1bbd2d8b-249"
+    }
+  ],
+  "delivery": {
+    "output_hash": null,
+    "validated_at": null,
+    "ui_acknowledged": "UNKNOWN"
+  },
+  "history": "CURRENT",
+  "history_summary": {
+    "host_runs_table": "AVAILABLE",
+    "current_format_runs": 8,
+    "legacy_runs": 0
+  }
+}

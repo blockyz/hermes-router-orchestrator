@@ -1,0 +1,232 @@
+{
+  "preflight": {
+    "configured": 66,
+    "hash": "4c52b74758f5fe7f3446c42372cc1042561b1326ec21c45f46f11652dab8a548",
+    "eligible_allocations": 0,
+    "verified_managed_bindings": 0
+  },
+  "BC": {
+    "run": "ea2fe00652d0eae2a42f22b830d40a80987ec43977590ef4259a2aec7f89acb5",
+    "counts": {
+      "tasks": 1,
+      "attempts": 1,
+      "model_invocations": 3,
+      "continuations": 2,
+      "retries": 0,
+      "fallbacks": 0,
+      "tools": 2,
+      "upstream_attempts": null
+    },
+    "accepted": true,
+    "sends": [
+      [
+        "z",
+        13712,
+        75171.9319553
+      ],
+      [
+        "z",
+        13712,
+        75172.1463827
+      ],
+      [
+        "z",
+        13712,
+        75172.3593657
+      ]
+    ],
+    "duration": 0.711,
+    "dimensions": {
+      "execution": "SUCCEEDED",
+      "acceptance": "ACCEPTED",
+      "accounting": "INCOMPLETE",
+      "settlement": "SETTLED",
+      "side_effects": "APPLIED",
+      "delivery": "UNKNOWN"
+    },
+    "evidence": {
+      "before": 1,
+      "diff": "--- old/source.py\n+++ new/source.py\n@@ -1,2 +1,2 @@\n def inclusive(n):\n-    return list(range(1, n))\n+    return list(range(1, n + 1))\n",
+      "after": 0
+    }
+  },
+  "S38": {
+    "run": "8ab7793d23caab17fa7e5cb651d2f288ef41514dc43c6339ab7bbd801e74d0e5",
+    "counts": {
+      "tasks": 1,
+      "attempts": 1,
+      "model_invocations": 1,
+      "continuations": 0,
+      "retries": 0,
+      "fallbacks": 0,
+      "tools": 1,
+      "upstream_attempts": null
+    },
+    "accepted": false,
+    "sends": [
+      [
+        "z",
+        13712,
+        75172.8138252
+      ]
+    ],
+    "duration": 0.19,
+    "dimensions": {
+      "execution": "FAILED",
+      "acceptance": "UNVERIFIED",
+      "accounting": "INCOMPLETE",
+      "settlement": "SETTLED",
+      "side_effects": "UNKNOWN",
+      "delivery": "UNKNOWN"
+    },
+    "evidence": {
+      "before": 1
+    }
+  },
+  "D": {
+    "run": "879a29d8dc03b857e9d7486789bcfaa95f991455c6d7f3254bed49dc45e8f19d",
+    "counts": {
+      "tasks": 1,
+      "attempts": 2,
+      "model_invocations": 2,
+      "continuations": 0,
+      "retries": 0,
+      "fallbacks": 1,
+      "tools": 0,
+      "upstream_attempts": null
+    },
+    "accepted": true,
+    "sends": [
+      [
+        "z",
+        13712,
+        75173.0500302
+      ],
+      [
+        "a",
+        13712,
+        75173.1852294
+      ]
+    ],
+    "duration": 0.331,
+    "dimensions": {
+      "execution": "SUCCEEDED",
+      "acceptance": "ACCEPTED",
+      "accounting": "INCOMPLETE",
+      "settlement": "SETTLED",
+      "side_effects": "NONE_AUTHORIZED",
+      "delivery": "UNKNOWN"
+    },
+    "evidence": {}
+  },
+  "E": {
+    "run": "263d343122bdd31f69615ac2ab4e8f29d72fc0dd0713b5577d413843dba4b256",
+    "counts": {
+      "tasks": 3,
+      "attempts": 3,
+      "model_invocations": 3,
+      "continuations": 0,
+      "retries": 0,
+      "fallbacks": 0,
+      "tools": 0,
+      "upstream_attempts": null
+    },
+    "accepted": true,
+    "sends": [
+      [
+        "a",
+        9252,
+        75173.4201296
+      ],
+      [
+        "a",
+        3132,
+        75173.5020704
+      ],
+      [
+        "a",
+        13712,
+        75173.6774445
+      ]
+    ],
+    "duration": 0.457,
+    "dimensions": {
+      "execution": "SUCCEEDED",
+      "acceptance": "ACCEPTED",
+      "accounting": "INCOMPLETE",
+      "settlement": "SETTLED",
+      "side_effects": "NONE_AUTHORIZED",
+      "delivery": "UNKNOWN"
+    },
+    "evidence": {}
+  },
+  "F": {
+    "run": "48233399232f86b0709d67972be8bf929797b15aff15ded07f5e726d9744aadd",
+    "counts": {
+      "tasks": 2,
+      "attempts": 2,
+      "model_invocations": 2,
+      "continuations": 0,
+      "retries": 0,
+      "fallbacks": 0,
+      "tools": 0,
+      "upstream_attempts": null
+    },
+    "accepted": true,
+    "sends": [
+      [
+        "z",
+        13712,
+        75173.9045971
+      ],
+      [
+        "z",
+        13712,
+        75174.0272823
+      ]
+    ],
+    "duration": 0.312,
+    "dimensions": {
+      "execution": "SUCCEEDED",
+      "acceptance": "ACCEPTED",
+      "accounting": "INCOMPLETE",
+      "settlement": "SETTLED",
+      "side_effects": "NONE_AUTHORIZED",
+      "delivery": "UNKNOWN"
+    },
+    "evidence": {}
+  },
+  "H": {
+    "run": "89cab2ddfcd4f174730f534fbb9574d45f682905a7b65b5426396259f67e04c9",
+    "counts": {
+      "tasks": 1,
+      "attempts": 1,
+      "model_invocations": 1,
+      "continuations": 0,
+      "retries": 0,
+      "fallbacks": 0,
+      "tools": 0,
+      "upstream_attempts": null
+    },
+    "accepted": true,
+    "sends": [
+      [
+        "z",
+        13712,
+        75174.252406
+      ]
+    ],
+    "duration": 0.195,
+    "dimensions": {
+      "execution": "SUCCEEDED",
+      "acceptance": "ACCEPTED",
+      "accounting": "INCOMPLETE",
+      "settlement": "SETTLED",
+      "side_effects": "NONE_AUTHORIZED",
+      "delivery": "UNKNOWN"
+    },
+    "evidence": {
+      "external_harness_diff": "--- \n+++ \n@@ -1,7 +1,7 @@\n # Status\n \n ## Header\n-OLD\n+Step,Status\n \n ## Notes\n Keep\n"
+    }
+  }
+}

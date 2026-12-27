@@ -1,0 +1,13 @@
+{
+  "args": [
+    "E:/tools/temurin-21/bin/java.exe",
+    "-jar",
+    "E:/tools/tlaplus/tla2tools.jar",
+    "-config",
+    "DispatchFence.cfg",
+    "DispatchFence.tla"
+  ],
+  "cwd": "X:\\unified-1227\\candidate\\router\\formal",
+  "exit": 0,
+  "seconds": 14.390444999997271
+}

@@ -1,0 +1,22 @@
+{
+  "args": [
+    "E:/hermes/tools/python-3.14.9+20261021-win32-x64/python.exe",
+    "-m",
+    "ruff",
+    "check",
+    "router/capacity.py",
+    "router/scheduler.py",
+    "router/intelligence.py",
+    "desktop_router/worker.py",
+    "orchestrator/cliproxy_adapter.py",
+    "desktop_router/test_receipts.py",
+    "desktop_router/test_unified.py",
+    "desktop_router/test_managed.py",
+    "scripts/host_delivery_probe.py",
+    "--output-format",
+    "concise"
+  ],
+  "cwd": "X:\\unified-1227\\candidate",
+  "exit": 1,
+  "seconds": 0.16506509999453556
+}

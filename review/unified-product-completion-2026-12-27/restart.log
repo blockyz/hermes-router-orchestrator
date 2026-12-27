@@ -1,0 +1,57 @@
+Process 1: Creating reservation...
+  Reservation: {
+  "reservation_id": "e09043ee-4d9",
+  "quota_identity": "test-pool",
+  "run_id": "test-restart-run",
+  "model_id": "model-1",
+  "status": "RESERVED",
+  "idempotent": false
+}
+Simulating process termination...
+Process 2: Claiming dispatch...
+  Claim: {
+  "reservation_id": "e09043ee-4d9",
+  "status": "RESERVED",
+  "dispatched_at": "2026-12-27T09:55:03Z",
+  "already_dispatched": false
+}
+Process 3: Reconstructing report from durable Ledger...
+  Report: {
+  "run_id": "test-restart-run",
+  "state": "RUNNING",
+  "created_at": "2026-12-27T09:55:03.165086+00:00",
+  "tasks": [
+    {
+      "task_id": "task-1",
+      "state": "RUNNING",
+      "attempts": 0,
+      "invocations": 0,
+      "acceptance": null,
+      "reservations": [
+        {
+          "id": "e09043ee-4d9",
+          "pool": "test-pool",
+          "status": "RESERVED",
+          "dispatched": "2026-12-27T09:55:03Z"
+        }
+      ],
+      "pool_calls": []
+    }
+  ]
+}
+
+Overall: PASS
+{
+  "test": "process_termination_restart_reconstruction",
+  "run_id": "test-restart-run",
+  "reservation_id": "e09043ee-4d9",
+  "reservation_status": [
+    "RESERVED"
+  ],
+  "dispatched_at": [
+    "2026-12-27T09:55:03Z"
+  ],
+  "pool_call_count": 0,
+  "report_reconstructed": true,
+  "pass": true
+}

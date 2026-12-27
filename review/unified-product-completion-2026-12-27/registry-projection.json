@@ -1,0 +1,356 @@
+[
+  {
+    "record": 1,
+    "usage_mode": "disabled",
+    "verification_status": "unverified"
+  },
+  {
+    "record": 2,
+    "usage_mode": "disabled",
+    "verification_status": "unverified"
+  },
+  {
+    "record": 3,
+    "usage_mode": "disabled",
+    "verification_status": "unverified",
+    "removed": true
+  },
+  {
+    "record": 4,
+    "usage_mode": "disabled",
+    "verification_status": "unverified",
+    "removed": true
+  },
+  {
+    "record": 5,
+    "usage_mode": "disabled",
+    "verification_status": "unverified",
+    "removed": true
+  },
+  {
+    "record": 6,
+    "usage_mode": "disabled",
+    "verification_status": "unverified"
+  },
+  {
+    "record": 7,
+    "usage_mode": "disabled",
+    "verification_status": "unverified"
+  },
+  {
+    "record": 8,
+    "usage_mode": "disabled",
+    "verification_status": "unverified"
+  },
+  {
+    "record": 9,
+    "usage_mode": "disabled",
+    "verification_status": "unverified"
+  },
+  {
+    "record": 10,
+    "usage_mode": "oneshot",
+    "verification_status": "verified"
+  },
+  {
+    "record": 11,
+    "usage_mode": "disabled",
+    "verification_status": "unverified",
+    "removed": true
+  },
+  {
+    "record": 12,
+    "usage_mode": "disabled",
+    "verification_status": "unverified"
+  },
+  {
+    "record": 13,
+    "usage_mode": "disabled",
+    "verification_status": "unverified"
+  },
+  {
+    "record": 14,
+    "usage_mode": "disabled",
+    "verification_status": "unverified",
+    "removed": true
+  },
+  {
+    "record": 15,
+    "usage_mode": "disabled",
+    "verification_status": "unverified",
+    "removed": true
+  },
+  {
+    "record": 16,
+    "usage_mode": "oneshot",
+    "verification_status": "verified"
+  },
+  {
+    "record": 17,
+    "usage_mode": "disabled",
+    "verification_status": "unverified"
+  },
+  {
+    "record": 18,
+    "usage_mode": "disabled",
+    "verification_status": "unverified"
+  },
+  {
+    "record": 19,
+    "usage_mode": "disabled",
+    "verification_status": "unverified"
+  },
+  {
+    "record": 20,
+    "usage_mode": "disabled",
+    "verification_status": "unverified"
+  },
+  {
+    "record": 21,
+    "usage_mode": "disabled",
+    "verification_status": "unverified"
+  },
+  {
+    "record": 22,
+    "usage_mode": "disabled",
+    "verification_status": "unverified"
+  },
+  {
+    "record": 23,
+    "usage_mode": "disabled",
+    "verification_status": "unverified"
+  },
+  {
+    "record": 24,
+    "usage_mode": "disabled",
+    "verification_status": "unverified"
+  },
+  {
+    "record": 25,
+    "usage_mode": "disabled",
+    "verification_status": "unverified"
+  },
+  {
+    "record": 26,
+    "usage_mode": "disabled",
+    "verification_status": "unverified",
+    "removed": true
+  },
+  {
+    "record": 27,
+    "usage_mode": "disabled",
+    "verification_status": "unverified"
+  },
+  {
+    "record": 28,
+    "usage_mode": "disabled",
+    "verification_status": "unverified"
+  },
+  {
+    "record": 29,
+    "usage_mode": "disabled",
+    "verification_status": "unverified"
+  },
+  {
+    "record": 30,
+    "usage_mode": "disabled",
+    "verification_status": "unverified"
+  },
+  {
+    "record": 31,
+    "usage_mode": "agentic",
+    "verification_status": "verified"
+  },
+  {
+    "record": 32,
+    "usage_mode": "disabled",
+    "verification_status": "unverified"
+  },
+  {
+    "record": 33,
+    "usage_mode": "disabled",
+    "verification_status": "unverified",
+    "removed": true
+  },
+  {
+    "record": 34,
+    "usage_mode": "disabled",
+    "verification_status": "unverified"
+  },
+  {
+    "record": 35,
+    "usage_mode": "disabled",
+    "verification_status": "unverified"
+  },
+  {
+    "record": 36,
+    "usage_mode": "oneshot",
+    "verification_status": "verified"
+  },
+  {
+    "record": 37,
+    "usage_mode": "oneshot",
+    "verification_status": "verified"
+  },
+  {
+    "record": 38,
+    "usage_mode": "oneshot",
+    "verification_status": "verified"
+  },
+  {
+    "record": 39,
+    "usage_mode": "disabled",
+    "verification_status": "unverified"
+  },
+  {
+    "record": 40,
+    "usage_mode": "disabled",
+    "verification_status": "unverified"
+  },
+  {
+    "record": 41,
+    "usage_mode": "oneshot",
+    "verification_status": "verified"
+  },
+  {
+    "record": 42,
+    "usage_mode": "disabled",
+    "verification_status": "unverified",
+    "removed": true
+  },
+  {
+    "record": 43,
+    "usage_mode": "disabled",
+    "verification_status": "unverified",
+    "removed": true
+  },
+  {
+    "record": 44,
+    "usage_mode": "disabled",
+    "verification_status": "unverified"
+  },
+  {
+    "record": 45,
+    "usage_mode": "disabled",
+    "verification_status": "unverified",
+    "removed": true
+  },
+  {
+    "record": 46,
+    "usage_mode": "disabled",
+    "verification_status": "unverified"
+  },
+  {
+    "record": 47,
+    "usage_mode": "disabled",
+    "verification_status": "unverified",
+    "removed": true
+  },
+  {
+    "record": 48,
+    "usage_mode": "disabled",
+    "verification_status": "unverified",
+    "removed": false
+  },
+  {
+    "record": 49,
+    "usage_mode": "disabled",
+    "verification_status": "unverified",
+    "removed": false
+  },
+  {
+    "record": 50,
+    "usage_mode": "disabled",
+    "verification_status": "unverified",
+    "removed": false
+  },
+  {
+    "record": 51,
+    "usage_mode": "disabled",
+    "verification_status": "unverified",
+    "removed": false
+  },
+  {
+    "record": 52,
+    "usage_mode": "disabled",
+    "verification_status": "unverified",
+    "removed": false
+  },
+  {
+    "record": 53,
+    "usage_mode": "disabled",
+    "verification_status": "unverified",
+    "removed": false
+  },
+  {
+    "record": 54,
+    "usage_mode": "disabled",
+    "verification_status": "unverified",
+    "removed": false
+  },
+  {
+    "record": 55,
+    "usage_mode": "active",
+    "verification_status": "unverified",
+    "removed": false
+  },
+  {
+    "record": 56,
+    "usage_mode": "active",
+    "verification_status": "unverified",
+    "removed": false
+  },
+  {
+    "record": 57,
+    "usage_mode": "active",
+    "verification_status": "unverified",
+    "removed": false
+  },
+  {
+    "record": 58,
+    "usage_mode": "active",
+    "verification_status": "unverified",
+    "removed": false
+  },
+  {
+    "record": 59,
+    "usage_mode": "active",
+    "verification_status": "unverified",
+    "removed": false
+  },
+  {
+    "record": 60,
+    "removed": false,
+    "usage_mode": "disabled"
+  },
+  {
+    "record": 61,
+    "removed": false,
+    "usage_mode": "disabled"
+  },
+  {
+    "record": 62,
+    "removed": false,
+    "usage_mode": "disabled"
+  },
+  {
+    "record": 63,
+    "removed": false,
+    "usage_mode": "disabled"
+  },
+  {
+    "record": 64,
+    "removed": false,
+    "usage_mode": "active"
+  },
+  {
+    "record": 65,
+    "removed": false,
+    "usage_mode": "disabled"
+  },
+  {
+    "record": 66,
+    "removed": false,
+    "usage_mode": "disabled"
+  }
+]
