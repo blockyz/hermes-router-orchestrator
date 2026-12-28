@@ -172,7 +172,7 @@ def test_protected_main(job, case):
         rows[-1]["enabled"] = False
     if case == "mode":
         rows[-1] = route("sealion coding", "sealion", "AGENTIC")
-    wire.post.side_effect = [reply(code=503 if case == "ambiguous" else 402), reply()]
+    wire.post.side_effect = [TimeoutError() if case == "ambiguous" else reply(code=402), reply()]
     result = run(child(), recover=case != "no_recovery")
     assert result["status"] == "FAILED" and result["model_calls"] == 1
     assert result["settlement"][0][0] == (

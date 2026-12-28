@@ -738,9 +738,21 @@ class ExecutionLifecycleCoordinator:
             # Do NOT clear invocation ID here - acceptance evaluation may record a trace
             # belonging to this invocation. ID will be cleared in evaluate_acceptance().
         elif result.outcome == InvocationOutcome.FAILED:
-            self._check_and_set_state(task.task_id, LifecycleState.EXECUTION_STARTED, LifecycleState.EXECUTION_FAILED)
             if reservation_id:
-                self.reservation_api.mark_unknown_outcome(reservation_id)
+                if result.evidence.get("managed_receipt") and result.evidence.get("http_status") in (500, 503):
+                    try:
+                        settled = self.reservation_api.consume_reservation(reservation_id)
+                        if not settled or settled.get("status") != "CONSUMED":
+                            raise ValueError("Missing settlement")
+                    except (sqlite3.Error, ValueError):
+                        self._check_and_set_state(task.task_id, LifecycleState.EXECUTION_STARTED,
+                                                  LifecycleState.UNKNOWN_OUTCOME)
+                        self._clear_invocation_id(task.task_id)
+                        self.reservation_api.mark_unknown_outcome(reservation_id)
+                        return
+                else:
+                    self.reservation_api.mark_unknown_outcome(reservation_id)
+            self._check_and_set_state(task.task_id, LifecycleState.EXECUTION_STARTED, LifecycleState.EXECUTION_FAILED)
             # Record trace for failure
             category = result.failure_category.value if result.failure_category else None
             provenance = "EXPLICIT" if result.failure_category else None

@@ -4,6 +4,8 @@ description: Use only on explicit /advanced-router-orc invocation.
 ---
 Use only for an explicit slash request. A bare command permits the next non-command turn for five minutes. Never reuse authorization. This is useful for checked outcomes and constrained recovery, not casual conversation.
 
+With `--auto` (or `--allow-main --auto`), classify the request yourself. For a simple self-contained question requiring no external work, use advanced_router_run once with task and contract `{"direct":"your final answer"}`. This records and returns your own answer without another model. Never use direct for delegated work, edits, or to bypass a failure. For complex work use tasks; set wait:true for rolling rate limits, parallel:true for independent read-only children and recover:true unless prohibited. Use the optional child category for specialist requirements (e.g. code-review, architecture-review, test-strategy, implementation); a category must match an approved registry task_categories entry even on fallback. Keep objectives compact and self-contained. Only the literal --allow-main prefix authorizes a managed Main fallback. Do not emit a direct contract outside --auto.
+
 As planner, state the objective and compact plan. Default to one task. Split only for independent results, meaningful dependencies or distinct capabilities. Do not choose routes, invent an oracle, call providers yourself or create agents. Ask for missing scope or acceptance examples before dispatch. If the contract cannot express the request, stop and explain.
 
 Use advanced_router_run directly or as the only nested call in tool_call; no other tool round is permitted. Call it once with task (parent objective) and contract. Prefer the tasks schema:

@@ -132,7 +132,7 @@ def _validate_selectors(items: Any) -> None:
 def _merge_overlay(base: dict[str, Any], patch: Any) -> dict[str, Any]:
     """Apply a partial change while preserving every unrelated preference/policy."""
     patch = validate(patch)
-    merged = {
+    merged: dict[str, Any] = {
         key: (dict(value) if isinstance(value, dict) else list(value))
         for key, value in base.items()
     }
@@ -183,7 +183,7 @@ def denied(policy: dict[str, Any], model: str, provider: str) -> bool:
 
 def _provider_fact_input(facts: Any, fallback_source: str | None) -> list[tuple]:
     if not isinstance(facts, dict):
-        raise ValueError("Provider facts must be an object")
+        raise ValueError("Provider facts must be an object")  # noqa: TRY004 - public validation contract
     prepared = []
     for field, item in facts.items():
         if field not in PROVIDER_FACT_FIELDS:
@@ -271,7 +271,7 @@ def _fact_projection(c: sqlite3.Connection, model: str) -> dict[str, Any]:
 
 def _registered_provider(c: sqlite3.Connection, arg: Any) -> dict[str, Any]:
     if not isinstance(arg, dict):
-        raise ValueError("Provider registration must be an object")
+        raise ValueError("Provider registration must be an object")  # noqa: TRY004 - public validation contract
     model = arg.get("model_id")
     provider = arg.get("provider")
     source = arg.get("evidence_source")
@@ -427,11 +427,11 @@ def _inventory(c: sqlite3.Connection) -> dict[str, Any]:
                         column for column in allowed_columns if column in present_columns
                     ]
                     if "model_id" in evidence_columns:
-                        selected = ",".join(evidence_columns)
+                        evidence_fields = ",".join(evidence_columns)
                         evidence = [
                             dict(zip(evidence_columns, row))
                             for row in c.execute(
-                                f"SELECT {selected} FROM capability_evidence WHERE model_id=?",
+                                f"SELECT {evidence_fields} FROM capability_evidence WHERE model_id=?",
                                 (model,),
                             ).fetchall()
                         ]
@@ -789,7 +789,9 @@ def _evidence_review(c: sqlite3.Connection, model: str) -> dict[str, Any]:
             for index, attempt in enumerate(raw_attempts, start=1):
                 if not isinstance(attempt, dict):
                     continue
-                if attempt.get("selected_model") != model or attempt.get("adapter_invoked") is not True:
+                if attempt.get("selected_model") != model or (
+                    attempt.get("adapter_invoked") is not True and attempt.get("role") != "main_direct"
+                ):
                     continue
                 routing = attempt.get("routing")
                 if not isinstance(routing, dict):
@@ -799,6 +801,11 @@ def _evidence_review(c: sqlite3.Connection, model: str) -> dict[str, Any]:
                         "run_id": run,
                         "task_id": task_id,
                         "attempt_number": attempt.get("number", index),
+                        "category": (ctx["categories"].get(task_id, "UNKNOWN")
+                                     if isinstance(ctx.get("categories"), dict) else "UNKNOWN"),
+                        **{key: attempt.get(key, "UNKNOWN") for key in (
+                            "role", "kind", "duration_s", "http_status", "failure_category", "transport"
+                        )},
                         "task_class": (
                             ctx.get("classes", {}).get(task_id, "UNKNOWN")
                             if isinstance(ctx.get("classes"), dict)

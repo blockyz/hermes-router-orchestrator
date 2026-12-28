@@ -193,6 +193,7 @@ class Scheduler:
         self.rejected_pools: set[str] = set()
         self.inventory_order: tuple[str, ...] = ()
         self.receipt: dict = {}
+        self.waitable = False
         self.excluded: tuple[str, str] | None = None
         self.pinned_route: tuple[str, str, str, str] | None = None
 
@@ -271,7 +272,10 @@ class Scheduler:
 
         # Rank only routes that can compete for this dispatch. Held Main and
         # exhausted pools must not invalidate comparable specialist evidence.
+        self.waitable = False
         quota_ok = self._check_quota(eligible, contract)
+        if self.waitable and not self.pinned_route and self.main_model:
+            quota_ok = [c for c in quota_ok if c.model_id != self.main_model]
         if self.main_model:
             specialists = [c for c in quota_ok if c.model_id != self.main_model]
             if specialists:
@@ -438,6 +442,17 @@ class Scheduler:
             if self.inventory_order and c.model_id not in self.inventory_order:
                 c.rejection_reasons.append("outside_host_inventory")
                 continue
+            if self.inventory_order and c.execution_mode == "AGENTIC":
+                limit = state.get("allocations", {}).get(c.quota_identity, {})
+                if limit.get("rpm", 0) < 5 or (contract.tools and c.tool_calling != "VERIFIED"):
+                    c.rejection_reasons.append("agentic_requires_verified_tools_and_5rpm")
+                    continue
+            category = (contract.constraints or {}).get("category")
+            if category and self.inventory_order:
+                categories = state.get("categories", {}).get(c.model_id)
+                if not isinstance(categories, list) or category not in categories:
+                    c.rejection_reasons.append("unsupported_task_category")
+                    continue
             if c.quota_identity in self.rejected_pools:
                 c.rejection_reasons.append("previously_rejected_pool")
                 continue
@@ -558,6 +573,19 @@ class Scheduler:
                     eligible.append(candidate)
                 else:
                     candidate.rejection_reasons.append("internal_capacity_exceeded")
+                    if self.inventory_order and (candidate.model_id != self.main_model or len(ranked) == 1):
+                        pool = candidate.quota_identity
+                        if (contract.constraints or {}).get("wait") and available(
+                            conn, pool, snapshot().get("allocations", {}).get(pool),
+                            self._active_count(conn, pool, datetime.now(UTC)), window_wait=True,
+                        ):
+                            self.waitable = True
+                        if conn.execute(
+                            "SELECT 1 FROM quota_reservations q LEFT JOIN pool_calls p ON q.id=p.reservation "
+                            "WHERE q.quota_identity=? AND q.status='RESERVED' AND p.finished IS NULL "
+                            "AND q.expires_at>?", (pool, datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"))
+                        ).fetchone():
+                            self.waitable = True
         return eligible
 
     def create_reservation(self, quota_identity: str, run_id: str, model_id: str,
@@ -608,6 +636,7 @@ class Scheduler:
                     }
 
             if not self._pool_open(conn, quota_identity, datetime.now(UTC)):
+                self.waitable = bool(self.inventory_order)
                 raise PermissionError(
                     f"Internal capacity exceeded for quota identity: "
                     f"{quota_identity} (internal ceiling, NOT Provider quota)")

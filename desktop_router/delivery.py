@@ -60,6 +60,10 @@ def validate(path, run, fingerprint, receipt):
             "SELECT s.reservation,s.task,q.model_id,g.provider,q.quota_identity,q.status,p.rejected,q.dispatched_at,s.grant_id FROM managed_sends s\n JOIN quota_reservations q ON s.reservation=q.id AND q.run_id=s.run\n JOIN grants g ON s.grant_id=g.grant_id AND g.run_id=s.run AND g.model_id=q.model_id AND g.quota_identity=q.quota_identity\n JOIN pool_calls p ON p.reservation=q.id AND p.pool=q.quota_identity\n WHERE s.run=? AND g.calls_used BETWEEN 1 AND g.max_calls AND p.finished IS NOT NULL",
             (run,),
         ).fetchall()
+        receipts = dict(db.execute(
+            "SELECT r.reservation,r.status FROM managed_receipts r "
+            "JOIN managed_sends s ON s.reservation=r.reservation WHERE s.run=?", (run,)
+        )) if db.execute("SELECT 1 FROM sqlite_master WHERE name='managed_receipts'").fetchone() else {}
         total = db.execute(
             "SELECT count(*) FROM managed_sends WHERE run=?", (run,)
         ).fetchone()[0]
@@ -104,7 +108,16 @@ def validate(path, run, fingerprint, receipt):
                 status != "CONSUMED"
                 or rejected
                 or not dispatched
-                or attempt["invocation_outcome"] != "COMPLETED_SUCCESSFULLY"
+                or not (
+                    attempt["invocation_outcome"] == "COMPLETED_SUCCESSFULLY"
+                    or (
+                        attempt["invocation_outcome"] == "FAILED"
+                        and attempt.get("failure_category") == "provider_server_error"
+                        and attempt.get("managed_receipt") is True
+                        and attempt.get("http_status") in (500, 503)
+                        and receipts.get(attempt["reservation_id"]) == attempt["http_status"]
+                    )
+                )
             ):
                 return UNKNOWN
         last = attempts[-1]
@@ -134,13 +147,43 @@ def validate(path, run, fingerprint, receipt):
 class Turn:
     def __init__(self, agent, sid, tid, db):
         self.agent = agent
+        self.main_model = getattr(agent, "model", None)
         self.key = (sid, tid)
         self.run = digest(json.dumps([sid, tid]))
         self.db = db
         self.fingerprint = None
         self.receipt = None
         self.answer = None
-        self.deadline = monotonic() + 300
+        self.started = monotonic()
+        self.deadline = self.started + 300
+        self.auto = False
+
+    def direct(self, text):
+        """One Host response, never a substitute for an attempted Worker run."""
+        if (not self.auto or self.answer is not None or self.fingerprint is not None
+                or self.receipt is not None or monotonic() >= self.deadline
+                or not isinstance(text, str) or not text.strip() or not self.main_model):
+            return UNAVAILABLE
+        self.answer = UNKNOWN
+        duration = monotonic() - self.started
+        attempt = {"role": "main_direct", "selected_model": self.main_model,
+                   "execution_mode": "MAIN", "duration_s": duration,
+                   "token_usage": "UNKNOWN", "execution_outcome": "succeeded",
+                   "acceptance_outcome": "UNVERIFIED"}
+        report = {"run_id": self.run, "status": "UNVERIFIED", "duration_s": duration,
+                  "task_outputs": {"direct": {"attempts": [attempt], "status": "UNVERIFIED"}}}
+        self.db.parent.mkdir(parents=True, exist_ok=True)
+        with closing(sqlite3.connect(self.db)) as db, db:
+            db.execute("BEGIN IMMEDIATE")
+            db.execute("CREATE TABLE IF NOT EXISTS host_runs(run TEXT PRIMARY KEY, fingerprint TEXT, report TEXT, context TEXT)")
+            if not db.execute("INSERT OR IGNORE INTO host_runs VALUES(?,?,?,?)",
+                              (self.run, digest(text), json.dumps(report),
+                               json.dumps({"classes": {"direct": "simple"}, "main_model": self.main_model}))).rowcount:
+                return UNKNOWN
+            db.execute("CREATE TABLE IF NOT EXISTS host_delivery(run TEXT PRIMARY KEY, output_hash TEXT, validated_at TEXT)")
+            db.execute("INSERT INTO host_delivery VALUES(?,?,CURRENT_TIMESTAMP)", (self.run, digest(text)))
+        self.answer = text
+        return text
 
     def finish(self, **kw):
         if self.answer is None:
@@ -302,6 +345,10 @@ def install(loop):
         )
         turn.bare = bare
         turn.allow_main = main_allowed(text)
+        parts = text.split(maxsplit=3) if isinstance(text, str) else []
+        turn.auto = (parts[:2] == [COMMAND, "--auto"] and len(parts) >= 3) or (
+            parts[:3] == [COMMAND, "--allow-main", "--auto"] and len(parts) == 4
+        )
         with lock:
             if turn.key in turns:
                 return {"final_response": UNKNOWN, "messages": [], "failed": True}

@@ -92,7 +92,7 @@ def finish(conn, reservation, status, sent):
         )
 
 
-def available(conn, pool, limit, active):
+def available(conn, pool, limit, active, *, window_wait=False):
     now = time.time()
     if (
         not limit
@@ -126,6 +126,6 @@ def available(conn, pool, limit, active):
         # currently being considered.  A pool call replaces its reservation,
         # so count it once for width admission.
         and in_flight + active < limit["width"]
-        and recent + active < limit["rpm"]
+        and (recent + active >= limit["rpm"] if window_wait else recent + active < limit["rpm"])
         and spent + active < limit["remaining"]
     )

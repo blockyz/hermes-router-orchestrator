@@ -250,7 +250,18 @@ class ManagedTransport(HttpClient):
                 (reservation, run, task, grant),
             ).rowcount:
                 raise RuntimeError("Managed send already fenced; outcome uncertain")
-        return self._wire.post(url, headers, body, timeout_s)
+            conn.execute(
+                "CREATE TABLE IF NOT EXISTS managed_receipts("
+                "reservation TEXT PRIMARY KEY, status INTEGER NOT NULL)"
+            )
+        response = self._wire.post(url, headers, body, timeout_s)
+        try:
+            with closing(sqlite3.connect(self._db)) as conn, conn:
+                conn.execute("INSERT INTO managed_receipts VALUES(?,?)",
+                             (reservation, response.status_code))
+        except sqlite3.Error as exc:
+            raise OSError("Unconfirmed managed receipt") from exc
+        return response
 
 
 class UrllibHttpClient(HttpClient):
@@ -674,6 +685,7 @@ class CliProxyApiAdapter(ExecutionAdapter):
                 "error_class": error.error_class,
                 "http_status": response.status_code,
                 "retryable": error.retryable,
+                "managed_receipt": self._managed is not None,
             }
             if error.retry_after is not None:
                 evidence["retry_after"] = error.retry_after
@@ -711,7 +723,8 @@ class CliProxyApiAdapter(ExecutionAdapter):
                                 started_at=started_at)
 
         return self._result(task, model_id, InvocationOutcome.COMPLETED_SUCCESSFULLY,
-                            evidence={"http_status": 200, "reported_model": None if self.stream else data.get("model"),
+                            evidence={"http_status": 200, "managed_receipt": self._managed is not None,
+                                      "reported_model": None if self.stream else data.get("model"),
                                       "output_overrun": usage.completion_tokens is not None
                                       and usage.completion_tokens > request["max_tokens"]},
                             usage=usage, content=content,

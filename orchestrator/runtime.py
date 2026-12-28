@@ -22,7 +22,7 @@ class RequestRuntime:
     def __init__(self, *, db_path: str, run_id: str, grant_id: str,
                  adapter: ExecutionAdapter, route_grants: dict[str, str] | None = None,
                  tools: dict[str, Tool] | None = None, artifact_root: Path | None = None,
-                 workspace_verifier=None, main_model=None, inventory_order=()):
+                 workspace_verifier=None, main_model=None, inventory_order=(), task_observer=None):
         if not db_path or not run_id or not grant_id or adapter is None:
             raise ValueError("Database, run, grant and adapter are required")
         # Enforce exclusive adapter ownership: one RequestRuntime per adapter.
@@ -37,6 +37,7 @@ class RequestRuntime:
         self._engine.tools = deepcopy(tools or {})
         self._engine.artifact_root = artifact_root
         self._engine.workspace_verifier = workspace_verifier
+        self._engine.task_observer = task_observer
         self._started = Lock()
 
     def cancel(self, reason: str = "user-cancelled") -> None:

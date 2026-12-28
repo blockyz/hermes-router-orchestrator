@@ -343,8 +343,10 @@ def managed_evidence(row):
     mode = row.get("verified_method")
     source = row.get("evidence_source")
     if not (row.get("managed_worker") is True and row.get("enabled") is True
-            and row.get("provider") in ("koskon", "sealion", "wowrouter")
-            and row.get("usage_mode") == "active" and row.get("verification_status") == "verified"
+            and ((row.get("provider") in ("koskon", "sealion", "wowrouter") and row.get("usage_mode") == "active")
+                 or (row.get("provider") == "uno" and row.get("usage_mode") == "oneshot"
+                     and mode == ADAPTER_ONE_SHOT and row.get("shared_quota_group") == "uno-free"))
+            and row.get("verification_status") == "verified"
             and isinstance(source, str) and source.strip() and not row.get("removed")
             and not row.get("reserved") and isinstance(row.get("shared_quota_group"), str)
             and row["shared_quota_group"].strip() == row["shared_quota_group"] != ""

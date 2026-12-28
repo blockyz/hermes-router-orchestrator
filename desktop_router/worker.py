@@ -44,7 +44,7 @@ def plan(spec, run):
     scope = None
     tasks = []
     if (
-        spec.keys() - {"tasks", "recover", "parallel", "joined", "providers"}
+        spec.keys() - {"tasks", "recover", "parallel", "joined", "providers", "wait"}
         or (
             "providers" in spec
             and (
@@ -56,6 +56,7 @@ def plan(spec, run):
         or not isinstance(spec.get("joined", ""), str)
         or type(spec.get("recover", False)) is not bool
         or type(spec.get("parallel", False)) is not bool
+        or type(spec.get("wait", False)) is not bool
         or not isinstance(spec["tasks"], list)
         or not 1 <= len(spec["tasks"]) <= 8
     ):
@@ -72,7 +73,12 @@ def plan(spec, run):
                 "dependencies",
                 "csv_row",
                 "deliverable",
+                "category",
             }
+            or ("category" in item and (
+                not isinstance(item["category"], str)
+                or not re.fullmatch(r"[a-z][a-z0-9_-]{0,47}", item["category"])
+            ))
             or not all(
                 isinstance(item.get(k), str)
                 and 0 < len(item[k].strip()) <= len(item[k]) <= 8000
@@ -178,6 +184,11 @@ def plan(spec, run):
                 constraints={"max_output_tokens": 1024, "max_iterations": 1},
             )
         )
+    for task, child in zip(tasks, spec["tasks"], strict=True):
+        if spec.get("wait"):
+            task.constraints["wait"] = True
+        if "category" in child:
+            task.constraints["category"] = child["category"]
     return tasks, scope
 
 
@@ -360,6 +371,8 @@ def _execute(args, work, catalog, cfg, inventory, wire, run):
                 Path(sys.modules["router.scheduler"].__file__).read_bytes()
             ).hexdigest(),
             "classes": {t.task_id: t.task_class for t in tasks},
+            "categories": {t.task_id: t.constraints.get("category", t.task_class) for t in tasks},
+            "main_model": main,
             "providers": {r.get("model_id"): r.get("provider") for r in rows},
             "registry": [
                 {
@@ -371,6 +384,7 @@ def _execute(args, work, catalog, cfg, inventory, wire, run):
                         "capacity",
                         "evidence_source",
                         "verified_method",
+                        "task_categories",
                         "verified_capability",
                         "shared_quota_group",
                     )
@@ -490,6 +504,7 @@ def _execute(args, work, catalog, cfg, inventory, wire, run):
     state.update(
         observed_at=int(time.time()),
         allocations=limits_by_pool,
+        categories={r["model_id"]: r.get("task_categories", []) for r in rows if r.get("model_id") in models},
         overlay=policy,
         bindings=bindings,
         evaluations={
@@ -545,7 +560,30 @@ def _execute(args, work, catalog, cfg, inventory, wire, run):
             {"source": "string"},
             lambda source: scope.check_candidate(source),
         )
+    def record_task(task, response):
+        # Commit before starting a dependent task. Do not store prompts or output bodies.
+        status = response["status"]
+        if status == "success" and any(c.criterion_id == "output-shape" for c in task.acceptance_criteria):
+            status = "UNVERIFIED"
+        attempts = [{key: attempt.get(key) for key in (
+            "number", "selected_model", "provider", "execution_mode", "role", "kind",
+            "reservation_id", "duration_s", "http_status", "failure_category", "transport",
+            "execution_outcome", "token_usage", "invocation_outcome",
+        )} for attempt in response["attempts"]]
+        with closing(sqlite3.connect(db)) as conn, conn:
+            conn.execute(
+                "CREATE TABLE IF NOT EXISTS task_history("
+                "run TEXT, task TEXT, category TEXT, status TEXT, attempts TEXT, "
+                "completed_at TEXT DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY(run,task))"
+            )
+            conn.execute(
+                "INSERT INTO task_history(run,task,category,status,attempts) VALUES(?,?,?,?,?)",
+                (run, task.task_id, context["categories"][task.task_id], status,
+                 json.dumps(attempts, allow_nan=False)),
+            )
+
     runtime = RequestRuntime(
+        task_observer=record_task,
         db_path=db,
         run_id=run,
         grant_id="no-default",

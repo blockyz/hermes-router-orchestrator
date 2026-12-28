@@ -1,4 +1,8 @@
-# Project status • 2026-12-28 • Engineering Candidate
+# Project status • 2026-12-29 • Repository candidate
+
+See [current invocation and limits](../README.md). Session Main, opt-in simple answers, category and agentic RPM filtering, contention waiting, definitive server-error recovery and per-child history now live in the repository. The installed plugin was not replaced. Profile snapshot: 66 records, one managed binding, no fresh allocations. No live inference, production activation or Desktop acceptance. The historical isolated workspace referenced below was unavailable; do not use it as a source or replay its runs.
+
+## Historical status • 2026-12-28 • Engineering Candidate
 
 Git `mission/router-operational-value-and-right-sizing` `e94471b2c7cd491296667a85ada7b11c6001a564` (not the deployed product). Isolated workspace `X:/P0-HOST-CORE-GATE/` (W below). Candidate tree `d63a15e8ff75be3fde479f061af48b01004a5224` via W/ROUTER_RUNTIME-1228.patch, SHA256 `c9f9e1e9229268fd8c65438c0a80e13838b931b97cd818e86a2df804e1be73d6`. Host overlay W/HOST_CORE.patch is not installed. Canonical source and W/live plugin **do not** include these repairs. No release or phase acceptance.
 

@@ -131,7 +131,7 @@ def check(case):
         base_url="http://127.0.0.1:1/v1",
         api_key="fixture",
         provider="custom",
-        model="host-offline",
+        model="sealion coding",
         max_iterations=4,
         enabled_toolsets=["advanced_router", "delegation"],
         quiet_mode=True,
@@ -149,6 +149,7 @@ def check(case):
     def start(cmd, *args, **kw):
         if not isinstance(cmd, list) or not str(cmd[-1]).endswith("worker.py"):
             return realrun(cmd, *args, **kw)
+        assert kw["env"]["ROUTER_MAIN_MODEL"] == "sealion coding"
         started.append(case)
         if case == "startup":
             raise OSError("controlled startup failure")
@@ -179,7 +180,7 @@ def check(case):
                         "base_url": plugin.BASE,
                         "provider": "cli-proxy",
                         "key_env": plugin.KEY,
-                        "default": "sealion coding",
+                        "default": "different-config-default",
                     }
                 },
             ),

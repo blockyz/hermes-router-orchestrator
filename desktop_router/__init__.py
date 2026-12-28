@@ -77,6 +77,7 @@ CHILD = {
     "properties": {
         "id": {"type": "string"},
         "objective": {"type": "string"},
+        "category": {"type": "string", "pattern": "^[a-z][a-z0-9_-]{0,47}$"},
         "dependencies": {"type": "array", "items": {"type": "string"}},
         "expected": {"type": "string"},
         "deliverable": {"enum": ["text", "json-object"]},
@@ -99,10 +100,17 @@ SCHEMA["parameters"]["properties"]["contract"]["oneOf"].append(
             "providers": {"type": "array", "minItems": 1, "items": {"type": "string"}},
             "joined": {"type": "string"},
             "parallel": {"type": "boolean"},
+            "wait": {"type": "boolean"},
             "recover": {"type": "boolean"},
         },
     }
 )
+
+
+SCHEMA["parameters"]["properties"]["contract"]["oneOf"].append({
+    "type": "object", "additionalProperties": False, "required": ["direct"],
+    "properties": {"direct": {"type": "string", "minLength": 1}},
+})
 
 
 def register(ctx):
@@ -205,12 +213,16 @@ def register(ctx):
                 return launch(
                     args, json.dumps([session_id, claim[3]]), allow_main=claim[4]
                 )
+            if turn.auto and set(args.get("contract", {})) == {"direct"}:
+                turn.direct(args["contract"]["direct"])
+                return json.dumps({"status": "main direct"})
             if "tasks" not in args.get("contract", {}):
                 return json.dumps({"error": "Managed Host requires tasks schema"})
             turn.fingerprint = delivery.digest(claim[1])
             try:
                 result = launch(
-                    args, json.dumps([session_id, claim[3]]), allow_main=turn.allow_main
+                    args, json.dumps([session_id, claim[3]]), allow_main=turn.allow_main,
+                    main_model=turn.main_model,
                 )
             except OSError:
                 turn.receipt = delivery.UNAVAILABLE
@@ -240,7 +252,7 @@ def register(ctx):
     )
 
 
-def launch(args, origin, *, allow_main=False):
+def launch(args, origin, *, allow_main=False, main_model=None):
     from hermes_cli.config import get_env_value, load_config
     from hermes_constants import get_hermes_home
 
@@ -256,8 +268,9 @@ def launch(args, origin, *, allow_main=False):
     state = home / "advanced-router-runtime"
     state.mkdir(exist_ok=True)
     env = {k: os.environ[k] for k in ("SYSTEMROOT", "WINDIR") if k in os.environ}
-    if isinstance(model.get("default"), str):
-        env["ROUTER_MAIN_MODEL"] = model["default"]
+    selected = model.get("default") if main_model is None else main_model
+    if isinstance(selected, str) and selected.strip():
+        env["ROUTER_MAIN_MODEL"] = selected
     env["ROUTER_ALLOW_MAIN"] = "1" if allow_main else "0"
     env["ROUTER_ORIGIN"] = origin
     env[KEY] = get_env_value(KEY)

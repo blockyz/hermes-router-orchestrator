@@ -134,6 +134,7 @@ class OperationalMultiProviderSlice:
         self.workspace_verifier: Any = None
         self.artifact_root: Path | None = None
         self.inputs: list[dict] = []
+        self.task_observer: Any = None
         self.deadline: float | None = None
         self.token_limit: int | None = None
         self.known_tokens = 0
@@ -695,7 +696,17 @@ class OperationalMultiProviderSlice:
             before = self.protected_adapter.grant_consumptions
             active_scheduler = coordinator.scheduler_adapter.scheduler
             started = time.monotonic()
-            response = self._execute_attempt(task_contract, coordinator, previous, conversation)
+            delay = 0.05
+            while True:
+                response = self._execute_attempt(task_contract, coordinator, previous, conversation)
+                if (response.get("reservation_id") or not active_scheduler.waitable
+                        or self.deadline is None or self.is_cancelled()):
+                    break
+                # No reservation or send: re-evaluate all eligible routes after contention.
+                time.sleep(min(delay, max(0.0, self.deadline - time.monotonic())))
+                if self.is_cancelled():
+                    break
+                delay = min(1.0, delay * 2)
             if not response.get("reservation_id"):
                 if prior is not None:
                     prior["recovery_routing"] = active_scheduler.receipt
@@ -710,6 +721,7 @@ class OperationalMultiProviderSlice:
                 "reservation_id", "selected_model", "provider", "quota_identity",
                 "execution_mode", "execution_outcome", "acceptance_outcome", "failure_category")}
             attempt.update(task_id=task_id, run_id=run_id, number=len(attempts) + 1,
+                           managed_receipt=bool(invocation and invocation.evidence.get("managed_receipt")),
                            http_status=invocation.evidence.get("http_status") if invocation else None,
                            invocation_outcome=invocation.outcome.value if invocation else None,
                            token_usage=invocation.token_usage if invocation else None)
@@ -738,7 +750,7 @@ class OperationalMultiProviderSlice:
                 events: list[dict] = []
                 attempt["tools"] = events
                 response.update(status="failed", error_message="Tool execution blocked or failed")
-                if len(attempts) >= conversation.limit or self.is_cancelled():
+                if sum("tools" in a for a in attempts) >= conversation.limit or self.is_cancelled():
                     response["error_message"] = "Iteration limit or cancellation"
                     break
                 try:
@@ -761,7 +773,10 @@ class OperationalMultiProviderSlice:
             scheduler.inventory_order = self.scheduler.inventory_order
             if task_contract.fallback_policy == "exhaust" and attempt["failure_category"] in ("quota_exhausted", "rpm_rate_limit"):
                 self.scheduler.rejected_pools.add(attempt["quota_identity"])
-            scheduler.rejected_pools = self.scheduler.rejected_pools | {a["quota_identity"] for a in attempts if a["execution_outcome"] == "failed"}
+            scheduler.rejected_pools = self.scheduler.rejected_pools | {
+                a["quota_identity"] for a in attempts
+                if a["execution_outcome"] == "failed" or a["acceptance_outcome"] == "rejected"
+            }
             prior = response
             previous = response["reservation_id"]
             adapter = SchedulerAdapter(scheduler)
@@ -835,7 +850,18 @@ class OperationalMultiProviderSlice:
             # Genuine acceptance: evaluate criteria against actual evidence.
             evidence = None if over_limit or invocation_result.tool_calls is not None or invocation_result.finish_reason != "stop" else invocation_result
             criterion_results = self._evaluate_criteria(task_contract, evidence)
-            acceptance = coordinator.evaluate_acceptance(task_contract, criterion_results)
+            # A newly admitted answer is a different evaluation, never a revision
+            # of the rejected answer within its original reservation.
+            if previous and task_contract.fallback_policy == "exhaust":
+                from .acceptance import _request_scope
+
+                token = _request_scope.set(f"{_request_scope.get()}:{context.reservation_id}")
+                try:
+                    acceptance = coordinator.evaluate_acceptance(task_contract, criterion_results)
+                finally:
+                    _request_scope.reset(token)
+            else:
+                acceptance = coordinator.evaluate_acceptance(task_contract, criterion_results)
 
         state = coordinator.lifecycle.get_task_state(task_id)
 
@@ -1054,8 +1080,12 @@ class OperationalMultiProviderSlice:
             engine.scheduler.inventory_order = self.scheduler.inventory_order
             engine.scheduler.rejected_pools = self.scheduler.rejected_pools.copy()
             engine.protected_adapter.cancelled = self.is_cancelled
+            engine.deadline = self.deadline
             engine.inputs = [a for a in artifacts.values() if a["producer"] in t.dependencies]
-            return engine, engine.execute_task(t)
+            response = engine.execute_task(t)
+            if self.task_observer:
+                self.task_observer(t, response)
+            return engine, response
 
         for index, task_id in enumerate(order):
             task = tasks[task_id]
@@ -1089,7 +1119,10 @@ class OperationalMultiProviderSlice:
                             self._final_results.update(engine._final_results)
                             self.known_tokens += engine.known_tokens
                             self.unknown_usage |= engine.unknown_usage
-            task_response = prepared.pop(task_id) if task_id in prepared else self.execute_task(task)
+            parallel_result = task_id in prepared
+            task_response = prepared.pop(task_id) if parallel_result else self.execute_task(task)
+            if self.task_observer and not parallel_result:
+                self.task_observer(task, task_response)
             if task_response["status"] == "success" and task.expected_artifacts:
                 try:
                     artifacts.update(materialize(task, task_response, self.artifact_root))

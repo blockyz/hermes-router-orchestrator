@@ -150,7 +150,7 @@ def _configured_registry(home: Path, unique_hook) -> dict[str, Any]:
             )
             item["unknown_fields"] = [field for field in EXPECTED_FIELDS if field not in item]
             models.append(item)
-        ids = [item.get("model_id") for item in models if item.get("model_id")]
+        ids = [mid for item in models if isinstance(mid := item.get("model_id"), str) and mid]
         duplicates = sorted(model for model, count in Counter(ids).items() if count > 1)
         return {
             "status": "AVAILABLE",
@@ -183,7 +183,12 @@ def main():
         raise ValueError("Exactly one Model Intelligence operation is required")
     if set(request) & {"approve_version", "activate_version", "rollback_to"}:
         raise ValueError("Use a trusted operator console, not Skill input")
-    result = query(db, request)
+    if set(request) & {"register_provider", "propose_change"}:
+        db.parent.mkdir(parents=True, exist_ok=True)
+    if request.get("inventory") is True and not db.is_file():
+        result = {"ledger": "UNAVAILABLE", "catalog": None, "pending": None}
+    else:
+        result = query(str(db), request)
     if request.get("inventory") is True:
         result["configured_registry"] = _configured_registry(home, reject_duplicate_keys)
     print(json.dumps(result, indent=2, allow_nan=False))
