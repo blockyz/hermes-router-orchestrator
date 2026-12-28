@@ -1,3 +1,7 @@
+[Contract](PRODUCT_CONTRACT.md) · [Status and scope](PROJECT_STATUS.md)
+
+Received final HTTP 500/503 is a failed, counted invocation. Preserve evidence and Task Contract, exclude route/pool and request fresh Scheduler selection. After Specialist exhaustion evaluate authorized, admitted sealion coding as final main_worker, never recursively. Timeout after possible send remains UNKNOWN_OUTCOME; never blindly redispatch.
+
 # Request runtime — integration branch
 
 This is the local execution interface, not an activation of Desktop or a change to the phase acceptance record. Earlier phase reports describe their own revisions.
@@ -18,7 +22,7 @@ Construct one `orchestrator.runtime.RequestRuntime(db_path=..., run_id=..., gran
 
 ## Opt-in native plans
 
-[Desktop setup](../desktop_router/README.md) uses the same RequestRuntime but a separate explicit-turn guard. Trusted host parameters `inventory_order` and `main_model` are not planner arguments. Scheduler uses the approved order after eligibility when evidence is incomparable, not alphabetical quality. Legacy unordered callers retain deterministic ID ties. `exhaust` lets Router request a fresh selection on definitive 402 or managed nonstream 429 before tools. Exclude rejected pools and keep continuations pinned. Only after eligible specialists are exhausted (including none available) may a compatible authorized Main run, never recursively. It receives task input, not the planner conversation. Timeout, 5xx ambiguity, tool failure, authentication failure and acceptance rejection do not authorize blind migration. No same-route retries.
+[Desktop setup](../desktop_router/README.md) uses the same RequestRuntime but a separate explicit-turn guard. Trusted host parameters `inventory_order` and `main_model` are not planner arguments. Scheduler uses the approved order after eligibility when evidence is incomparable, not alphabetical quality. Legacy unordered callers retain deterministic ID ties. `exhaust` lets Router request a fresh selection on definitive 402, managed nonstream 429 or final 500/503 before tools in the isolated Candidate. Exclude rejected pools and keep continuations pinned. Only after eligible specialists are exhausted (including none available) may a compatible authorized Main run, never recursively. It receives task input, not the planner conversation. Timeout after possible send, lost response, tool failure, authentication failure and acceptance rejection do not authorize blind migration. No same-route retries.
 
 ## Local reproduction
 

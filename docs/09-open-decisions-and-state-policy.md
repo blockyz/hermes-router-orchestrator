@@ -1,3 +1,5 @@
+[Contract](PRODUCT_CONTRACT.md) · [Status and scope](PROJECT_STATUS.md)
+
 # Open Decisions, State Policies, and Numeric Parameters
 
 This document distinguishes target requirements from policy decisions that remain open. It deliberately does not invent production retry/timeout/quota numbers.
@@ -89,7 +91,7 @@ Do not insert arbitrary defaults into Production behavior to close a test gap.
 
 ## 5. Grant policy open decisions
 
-Current initial pilot scope: `delegate_task` and `ask_model_once`; main-model execution is explicitly outside this pilot. The path where Hook `option` is missing was reported to bypass checks. Its correct behavior is unresolved. Stage 1 should reproduce and report all affected operation classes. Do not implement a fail-open/fail-closed policy until the user approves semantics.
+Received final HTTP 500/503 is a failed, counted invocation. Preserve evidence and Task Contract, exclude route/pool and request fresh Scheduler selection. After Specialist exhaustion evaluate authorized, admitted sealion coding as final main_worker, never recursively. Timeout after possible send remains UNKNOWN_OUTCOME; never blindly redispatch.
 
 Grant dimensions that need a clear Contract include run identity, mode, expiry, task class, invocation budget, allowed tools, and scope. The `consume_grant()` helper is reported to have passed a last-slot concurrent-count test but Task Class support was reported absent. Hook bypass and helper behavior must be tested separately.
 
@@ -136,6 +138,7 @@ Do not introduce an extra runtime LLM Judge by default.
 
 Detailed reports are on-demand or authorized-admin/configuration driven. Retain minimum sufficient structured metadata. Exact retention duration, role-based access, redaction, deletion, and treatment of prompts/tool payloads remain open. Canary secrets must not appear in logs, traces, or Sub-Agent context.
 
-## 10. Scoring and formula decisions deferred to Pre-4
 
-Unresolved: task taxonomy, evidence quality/identity match, quality floors and preferences, F1–F6 formula selection, metric normalization, weights/thresholds, uncertainty/abstention, correlation/double counting, tie-breaking, confidence, time/token estimation, and held-out evaluation. Do not finalize these during Phase 3.
+## Scoring
+
+See [v1.0 guidance](06-model-provider-intelligence-and-scoring.md); calibration remains provisional.

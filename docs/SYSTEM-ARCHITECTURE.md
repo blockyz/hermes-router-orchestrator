@@ -1,3 +1,7 @@
+[Contract](PRODUCT_CONTRACT.md) · [Status and scope](PROJECT_STATUS.md)
+
+Received final HTTP 500/503 is a failed, counted invocation. Preserve evidence and Task Contract, exclude route/pool and request fresh Scheduler selection. After Specialist exhaustion evaluate authorized, admitted sealion coding as final main_worker, never recursively. Timeout after possible send remains UNKNOWN_OUTCOME; never blindly redispatch.
+
 # Hermes Router & Orchestrator — System Architecture
 
 **Architecture status:** Target architecture; implementation is only partially verified.  
@@ -5,7 +9,7 @@
 
 ## Operational decision (2026-12-26)
 
-Preserve the managed lifecycle pending equivalent live evidence. The diagram below is a target, not a list of running services. The actual path is Skill → checked plugin → worker → RequestRuntime → OperationalMultiProviderSlice → integration/lifecycle → protected adapter → local proxy. See [measurements and limits](../note.md).
+Preserve the managed lifecycle pending equivalent live evidence. The diagram below is a target, not a list of running services. The historical proxy path was Skill → checked plugin → worker → RequestRuntime → OperationalMultiProviderSlice → integration/lifecycle → protected adapter → local proxy. See [measurements and limits](PROJECT_STATUS.md).
 
 |Owner|Why keep it; cost or alternative|
 |---|---|
@@ -13,7 +17,7 @@ Preserve the managed lifecycle pending equivalent live evidence. The diagram bel
 |ParentRequest, DAG, orchestrator|Native can plan and join, but the runtime validates edges, gates children on actual acceptance and checks joined output. Removing this would lose enforcement. Per-request snapshot and topological walk; no durable workflow service.|
 |Registry, liveness, Scheduler|Reviewed bindings, live projection and external evaluations precede selection. Inventory preference is not a score. Hash checks and SQLite reads trade time for drift detection; native labels alone are insufficient.|
 |Resource coordinator, reservations, grants|Admission under SQLite write lock, claim fence and scoped grant consumption are distinct from upstream charges. The added pool record survives rejection even when the reservation is released. More writes, but no separate quota daemon.|
-|Adapter and recovery|One controlled POST per attempt; independent fallback only after classified definitive rejection. No migration of ongoing tool sessions. Native delegation and proxy retries are outside this boundary.|
+|Adapter and recovery|One controlled POST per attempt; independent fallback after definitive rejection or final received 500/503. No migration of ongoing tool sessions. Native delegation and proxy retries are outside this boundary.|
 |Acceptance, aggregation, accounting, reporting|Executable cases, producer artifacts and exact joins can reject HTTP success. Reuse task attempts and parent rollup; extra verification subprocess and receipt bytes buy testable acceptance and attribution. Hermes still presents the result.|
 
 A thinner alternative would delegate checked edges, acceptance and aggregation back to the host. Native parallel work is demonstrated, but equivalent rejection, settlement and replay guarantees are not. No second orchestrator was added or existing guarantee removed. The common allocation pass replaces per-plan provider-pool checking and runs before provider filtering.

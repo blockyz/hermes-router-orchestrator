@@ -1,3 +1,7 @@
+[Contract](PRODUCT_CONTRACT.md) · [Status and scope](PROJECT_STATUS.md)
+
+Dated observations below are historical, not current route authority or acceptance.
+
 # Fifteen-Principle Defined/Enforced/Verified Matrix
 
 **Date:** 2026-12-25

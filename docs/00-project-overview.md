@@ -1,3 +1,5 @@
+[Contract](PRODUCT_CONTRACT.md) · [Status and scope](PROJECT_STATUS.md)
+
 # Hermes Router & Orchestrator — Project Overview
 
 **Audience:** A new engineer, architect, reviewer, or AI agent.  
@@ -35,7 +37,7 @@ These goals must be optimized jointly under real constraints. The objective is n
 
 The system should make the following practical outcomes possible:
 
-- A simple request remains one Task and is routed to an appropriate model, potentially the preserved main model when it is the best eligible choice.
+- One Task by default; Main is final fallback only.
 - A complex request is decomposed only when there are genuinely distinct deliverables, dependencies, capability needs, acceptance boundaries, or lifecycle boundaries.
 - Every Task receives its own suitable Model/Provider Route and execution method.
 - A multi-Task request can combine One-shot, Agentic, and Hybrid Task execution.
@@ -50,11 +52,11 @@ The system should make the following practical outcomes possible:
 
 ### System 1 — Routing & Orchestration
 
-The runtime system. It owns request intake, Task creation, Contracts, decomposition when justified, dependency/resource planning, route eligibility/selection, resource admission, Grant and Reservation enforcement, execution, Attempt lifecycle, failure/retry/fallback, Acceptance, aggregation, and lean trace/accounting.
+Hermes owns intent, planning, contract creation and agent lifecycle. Managed Runtime validates and enforces execution through one Scheduler and Resource Coordination.
 
 ### System 2 — Model Intelligence & Scoring
 
-A future evidence and preference system. It will qualify model/provider/route evidence, compare task-specific quality and operational performance, evaluate formula candidates, and produce a preference ranking or explicit abstention. It must not authorize execution, change Task Contracts, determine final eligibility, reserve resources, handle UNKNOWN, decide retries/fallbacks, or accept Task results.
+On-demand Model Intelligence explains durable outcomes and advises on qualified preferences under scoring v1.0. It has no execution authority.
 
 ### Pre-4 — Offline design and evaluation
 
@@ -124,9 +126,3 @@ A complete system should demonstrate all of the following:
 - Do not parallelize merely because no direct logical dependency was noticed.
 - Do not weaken a Task Contract to make fallback succeed.
 - Do not write detailed reports or persist full prompts/responses by default without a retention/access policy.
-
-## 10. First-time reader: current project state
-
-The project has a substantial architecture/design baseline and multiple reported implementation foundations from Phases 2.5–2.9. However, integrated Production Readiness is not accepted. The Phase 3-A source reconciliation report has reportedly been created but is still pending review. Recent Cloud-run findings identify potentially serious Grant, route filtering, capability, and reservation gaps, but these remain reported results until independently reproduced against a complete isolated source copy.
-
-The only current execution permissions are Stage 0 (test isolation) and Stage 1 (independent reproduction), within the exact scope in `07-roadmap-status-and-authorizations.md`. Stage 2 code fixes are not authorized yet.

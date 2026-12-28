@@ -1,3 +1,7 @@
+[Contract](PRODUCT_CONTRACT.md) · [Status and scope](PROJECT_STATUS.md)
+
+Dated observations below are historical, not current route authority or acceptance.
+
 # When is the managed path worth using?
 
 Advanced Router & Orchestrator is an optional policy-driven execution layer for Hermes. Use it when **which work may run, what counts as done, and when to stop** matter more than a fluent answer. The goal is to use available models effectively, not to use more of them.
@@ -16,7 +20,7 @@ These controls apply to checked calls, not every possible host action. A profess
 
 ## Costs and limits
 
-Free-provider users benefit most when several routes have different restrictions and a failed attempt would otherwise burn scarce shared capacity. Internal slots are not provider RPM. You still own proxy mappings, capability evidence, freshness, trust in the planner and approval of every workspace. The profile ledger, worker startup and repeated context have costs. A wrong or incomplete oracle can accept the wrong result. A correct open-ended answer cannot be judged automatically here. Use ordinary Hermes for open-ended work, a normal project checkout, or a trivial conversion where a local deterministic tool is cheaper. Do not install for general shell automation.
+Free-provider users benefit most when several routes have different restrictions and a failed attempt would otherwise burn scarce shared capacity. Internal slots are not provider RPM. You still own proxy mappings, capability evidence, freshness, trust in the planner and approval of every workspace. The profile ledger, worker startup and repeated context have costs. A wrong or incomplete oracle can accept the wrong result. A correct open-ended answer cannot be judged automatically here. Keep open-ended work in the managed Hermes lifecycle; label unverified results honestly. Do not install for general shell automation.
 
 First try the [offline host smoke](../desktop_router/README.md), then inspect the receipt and change one required expected value in a disposable fixture. Managed graphs and bounded correction are implemented and tested; prior live evidence covers a single bounded response only. Real mixed-provider reliability, interactive planning quality, quota savings and comparative advantage are unmeasured. Automatic qualification and arbitrary repository access are unsupported.
 

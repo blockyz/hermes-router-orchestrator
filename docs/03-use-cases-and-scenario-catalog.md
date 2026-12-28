@@ -1,3 +1,5 @@
+[Contract](PRODUCT_CONTRACT.md) · [Status and scope](PROJECT_STATUS.md)
+
 # Use Cases and Scenario Coverage Map
 
 The complete Cloud test catalog is preserved in `04-cloud-test-scenarios-132-fa.md` (132 scenarios: 105 from the prior catalog and 27 Cloud additions). That file is the detailed scenario source. This document explains the use-case families and their relationship to the project goals.
@@ -88,3 +90,5 @@ The Persian source catalog is preserved byte-for-byte. The following clarificati
 ## 7. Test inventory policy
 
 The 132 rows are scenario definitions, not 132 passing tests. Maintain a separate canonical Test Inventory mapping each Scenario ID to concrete test file/function, category, fixtures, expected state, evidence, and latest execution status. Report unique tests, parametrized cases, and subtests separately. A scenario can map to several test cases, and one test can cover multiple related invariants only when each is asserted explicitly.
+
+Use W/FINAL_ACCEPTANCE_MATRIX.csv (W in status). Keep 132 Persian definitions, S01–S45, P0 and M1–M4 distinct. M1–M4 exercise zero to three rejections; extend the same chain with test_server_recovery, not new scenario numbers. No inferred S01–S30 mapping.

@@ -1,3 +1,5 @@
+[Contract](PRODUCT_CONTRACT.md) · [Status and scope](PROJECT_STATUS.md)
+
 # Hermes Router & Orchestrator — Detailed Target Architecture
 
 ## 1. Core domain entities
@@ -123,7 +125,7 @@ Limits can exist at multiple scopes and may be shared:
 - local internal reservation ceilings;
 - tool/workspace/database exclusive capacity.
 
-Do not assume each Model has an independent quota if multiple Models share one Provider/account bucket. Do not confuse a local fixed active-reservation ceiling with RPM enforcement. The current audit report says RPM is not implemented and that a fixed reservation ceiling was observed; this remains a reported finding requiring reproduction, not a source-verified fact in this reference.
+Do not assume each Model has an independent quota if multiple Models share one Provider/account bucket. Do not confuse a local fixed active-reservation ceiling with RPM enforcement. An earlier historical audit said RPM was not implemented and that a fixed reservation ceiling was observed; this remains a reported finding requiring reproduction, not a source-verified fact in this reference.
 
 ## 10. Grant and Reservation enforcement
 
@@ -134,6 +136,8 @@ The reported helper `consume_grant()` passed a 100-round test with 8 concurrent 
 A Reservation is an internal claim. It does not prove Provider receipt, execution, or token consumption. Reservation state, dispatch evidence, Provider usage, and accounting must remain separate.
 
 ## 11. Task/Attempt lifecycle, failure, retry and fallback
+
+Received final HTTP 500/503 is a failed, counted invocation. Preserve evidence and Task Contract, exclude route/pool and request fresh Scheduler selection. After Specialist exhaustion evaluate authorized, admitted sealion coding as final main_worker, never recursively. Timeout after possible send remains UNKNOWN_OUTCOME; never blindly redispatch.
 
 Failure classes include rate limit, quota exhausted, Provider unavailable, network before send, timeout before dispatch, timeout after possible dispatch, malformed response, tool failure, acceptance rejection, capability mismatch, context overflow, and no eligible fallback.
 

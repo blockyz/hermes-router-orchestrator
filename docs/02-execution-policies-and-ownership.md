@@ -1,3 +1,5 @@
+[Contract](PRODUCT_CONTRACT.md) · [Status and scope](PROJECT_STATUS.md)
+
 # Execution Policies and Component Ownership
 
 ## 1. Decision order
@@ -75,25 +77,8 @@ A retry is a new Attempt. No Blind Redispatch of an Ambiguous Attempt. Fallback 
 
 Normal execution returns a concise outcome. Detailed report is generated only on user request, authorized admin request, or explicit configuration. It should come from stored trace/evidence, not an extra LLM call. Keep minimal sufficient structured evidence; exact retention duration, role-based visibility, redaction, and deletion rules remain open.
 
-## 10. Target ownership matrix
+## Ownership
 
-| Responsibility | Target owner | Evidence status |
-|---|---|---|
-| Request entry | Application boundary | Current real root entry remains unverified in supplied summary |
-| Decomposition | Planner / Task builder | Target only; runtime behavior must be verified |
-| Canonical Task Contract | Contract layer | Reported at `orchestrator/contracts.py`; full conversion compatibility unverified |
-| Dependency/resource graph | Planner + Parent Orchestrator | Target only |
-| Route eligibility/selection | Scheduler | Intended authoritative owner; Cloud reports current inconsistencies |
-| Grant enforcement | Central Grant policy on every protected dispatch path | Hook bypass reported; Stage 0/1 scope limited to two Hook tools |
-| Reservation/capacity | Resource coordination / Scheduler | UNKNOWN handling and transitions reported problematic |
-| Parent strategy | Parent Orchestrator | Current execution path not fully verified |
-| Task/Attempt lifecycle | TaskRunner / Lifecycle | Multiple-attempt support remains unverified |
-| Provider request/response | Execution Adapter | Production implementation not verified in supplied Phase 3-A summary |
-| Failure classification | Runtime failure policy | Scheduler classifier reported; test edge cases remain |
-| Retry/fallback | Runtime lifecycle/orchestrator, Scheduler picks next eligible route | Exact current owner unresolved |
-| Acceptance | Acceptance layer | Production path not established |
-| Aggregation/reporting | Aggregator/reporting | Production caller integration unverified |
-| Trace/accounting | Lean evidence layer | Attempt ID propagation and accurate data path unresolved |
-| Model/Route preference | Future Scoring | Not started; no runtime authority |
+Hermes owns intent, planning, Task creation, agent lifecycle and native tools. Runtime validates and enforces. Scheduler alone selects; Resource Coordination admits and reserves. Router owns recovery. Each tool effect requires separate authority. SQLite records evidence; acceptance follows the original contract. MI only advises.
 
-This matrix is the target ownership model. Do not copy it into a current-source report as though all ownership is implemented.
+Received final HTTP 500/503 is a failed, counted invocation. Preserve evidence and Task Contract, exclude route/pool and request fresh Scheduler selection. After Specialist exhaustion evaluate authorized, admitted sealion coding as final main_worker, never recursively. Timeout after possible send remains UNKNOWN_OUTCOME; never blindly redispatch.

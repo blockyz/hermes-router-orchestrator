@@ -1,0 +1,5 @@
+# Read first
+
+Verify root, branch, upstream, HEAD and all Git changes. Read [product contract](docs/PRODUCT_CONTRACT.md) and [current status](docs/PROJECT_STATUS.md) in full, then follow [the index](docs/README.md) for architecture, ownership, runtime, scoring, providers, recovery, safety and acceptance. Trace the actual installed and isolated entrypoints and tests before making execution claims or changes.
+
+Preserve existing work, credentials, protected capacity and production. Reuse revision-bound evidence. Never invent decisions, formulas, quotas, capabilities, authorization or results. Resume X:/P0-HOST-CORE-GATE/MISSION_STATE.md, checkpoint before effects and after milestones, reconcile in-flight work first. Continue independent work through recoverable errors; no ambiguous replay; at most two focused repair cycles per defect. Report each external ChatGPT consultation and documents supplied in [the log](docs/consultations/CONSULTATION_LOG.md). No deployment or Git publication without explicit authority.

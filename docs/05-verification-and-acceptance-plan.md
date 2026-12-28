@@ -1,3 +1,5 @@
+[Contract](PRODUCT_CONTRACT.md) · [Status and scope](PROJECT_STATUS.md)
+
 # Verification and Acceptance Plan
 
 **Purpose:** prove integrated system behavior, not merely existence of classes, documents, or isolated passing tests.
@@ -204,3 +206,5 @@ Phase 3 can be accepted only after:
 12. the user explicitly accepts Phase 3.
 
 A Phase 3-A report or a green subset of tests does not alone satisfy these gates.
+
+Use the three release levels in PRODUCT_CONTRACT.md. Require live input, fallback, edits, checks, acceptance, restart and visible delivery separately; controls do not close Desktop gates.

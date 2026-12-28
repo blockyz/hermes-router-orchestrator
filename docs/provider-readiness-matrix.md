@@ -1,3 +1,7 @@
+[Contract](PRODUCT_CONTRACT.md) · [Status and scope](PROJECT_STATUS.md)
+
+Dated observations below are historical, not current route authority or acceptance.
+
 # Provider Readiness Matrix
 
 **Date:** 2026-12-24

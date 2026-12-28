@@ -1,0 +1,1795 @@
+diff --git a/router/intelligence.py b/router/intelligence.py
+index 40b0223..8c5c4b5 100644
+--- a/router/intelligence.py
++++ b/router/intelligence.py
+@@ -1,22 +1,82 @@
+-"""Offline, restrictive operator overlays. Never issue grants or edit observations."""
++"""Offline Model Intelligence projections and versioned operator overlays.
++
++This module is advisory only. It records sourced provider facts, projects existing
++execution evidence, and manages proposed overlays. It never dispatches Providers,
++changes empirical observations, or grants execution authority.
++"""
+ 
+ import hashlib
+ import json
+ import sqlite3
+ from contextlib import closing
++from typing import Any
++
++PROVENANCE = frozenset(
++    {
++        "PROVIDER_DOCUMENTED",
++        "LOCALLY_CONFIGURED",
++        "OBSERVED",
++        "INDEPENDENTLY_VERIFIED",
++    }
++)
++
++# Deliberately allowlisted: credentials, tokens, endpoint secrets, and arbitrary
++# configuration are not valid Model Intelligence facts.
++PROVIDER_FACT_FIELDS = frozenset(
++    {
++        "rpm",
++        "tpm",
++        "daily_token_quota",
++        "monthly_request_quota",
++        "quota_scope",
++        "shared_pool_identity",
++        "reset_window",
++        "concurrency_limit",
++        "context_window",
++        "max_output_tokens",
++        "capabilities",
++        "availability",
++        "account_tier",
++        "eligibility",
++        "published_model_id",
++        "route_alias",
++    }
++)
+ 
+ 
+-def initialize(c):
++def initialize(c: sqlite3.Connection) -> None:
++    """Create current tables and add non-destructive columns to older installs."""
+     c.execute(
+-        "CREATE TABLE IF NOT EXISTS overlays(version TEXT PRIMARY KEY,base TEXT,body TEXT,approved INTEGER,active INTEGER)"
++        "CREATE TABLE IF NOT EXISTS overlays("
++        "version TEXT PRIMARY KEY,base TEXT,body TEXT,approved INTEGER,active INTEGER)"
+     )
+     c.execute("INSERT OR IGNORE INTO overlays VALUES('initial',NULL,'{}',1,1)")
+     c.execute(
+-        "CREATE TABLE IF NOT EXISTS pending_models(model TEXT PRIMARY KEY,provider TEXT,source TEXT)"
++        "CREATE TABLE IF NOT EXISTS pending_models("
++        "model TEXT PRIMARY KEY,provider TEXT,source TEXT)"
++    )
++    existing = {row[1] for row in c.execute("PRAGMA table_info(pending_models)")}
++    for name, declaration in (
++        ("registered_at", "TEXT"),
++        ("registration_status", "TEXT NOT NULL DEFAULT 'REGISTERED'"),
++        ("dispatch_status", "TEXT NOT NULL DEFAULT 'RESTRICTED'"),
++    ):
++        if name not in existing:
++            c.execute(f"ALTER TABLE pending_models ADD COLUMN {name} {declaration}")
++    c.execute(
++        "CREATE TABLE IF NOT EXISTS provider_facts("
++        "id INTEGER PRIMARY KEY AUTOINCREMENT,model TEXT NOT NULL,field TEXT NOT NULL,"
++        "value_json TEXT NOT NULL,provenance TEXT NOT NULL,source TEXT NOT NULL,"
++        "observed_at TEXT,recorded_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,"
++        "UNIQUE(model,field,value_json,provenance,source))"
++    )
++    c.execute(
++        "CREATE INDEX IF NOT EXISTS provider_facts_model_idx "
++        "ON provider_facts(model,field,id)"
+     )
+ 
+ 
+-def checked(version, base, body):
++def checked(version: str, base: str | None, body: str) -> dict[str, Any]:
+     if not (version == "initial" and base is None and body == "{}") and (
+         not base or hashlib.sha256((base + body).encode()).hexdigest() != version
+     ):
+@@ -24,14 +84,17 @@ def checked(version, base, body):
+     return validate(json.loads(body))
+ 
+ 
+-def current(c):
+-    v, base, body = c.execute(
++def current(c: sqlite3.Connection) -> tuple[str, dict[str, Any]]:
++    row = c.execute(
+         "SELECT version,base,body FROM overlays WHERE active=1 AND approved=1"
+     ).fetchone()
+-    return v, checked(v, base, body)
++    if row is None:
++        raise ValueError("No approved active Model Intelligence policy")
++    version, base, body = row
++    return version, checked(version, base, body)
+ 
+ 
+-def validate(body):
++def validate(body: Any) -> dict[str, Any]:
+     if not isinstance(body, dict) or body.keys() - {
+         "priority",
+         "tasks",
+@@ -39,27 +102,76 @@ def validate(body):
+         "critical_only",
+     }:
+         raise ValueError("Invalid overlay")
+-    tasks = body.get("tasks", {})
++    result = dict(body)
++    tasks = result.get("tasks", {})
+     if not isinstance(tasks, dict) or tasks.keys() - {"coding", "consultation"}:
+         raise ValueError("Invalid task class")
+-    for items in [
+-        body.get(k, []) for k in ("priority", "disabled", "critical_only")
+-    ] + list(tasks.values()):
+-        if (
+-            not isinstance(items, list)
+-            or not all(
+-                isinstance(i, str)
+-                and i.startswith(("model:", "provider:"))
+-                and i.partition(":")[2].strip()
+-                for i in items
+-            )
+-            or len(items) != len(set(items))
+-        ):
+-            raise ValueError("Invalid selectors")
+-    return body
++    for key in ("priority", "disabled", "critical_only"):
++        if key in result:
++            _validate_selectors(result[key])
++    for values in tasks.values():
++        _validate_selectors(values)
++    return result
++
++
++def _validate_selectors(items: Any) -> None:
++    if (
++        not isinstance(items, list)
++        or not all(
++            isinstance(item, str)
++            and item.startswith(("model:", "provider:"))
++            and item.partition(":")[2].strip()
++            for item in items
++        )
++        or len(items) != len(set(items))
++    ):
++        raise ValueError("Invalid selectors")
++
++
++def _merge_overlay(base: dict[str, Any], patch: Any) -> dict[str, Any]:
++    """Apply a partial change while preserving every unrelated preference/policy."""
++    patch = validate(patch)
++    merged = {
++        key: (dict(value) if isinstance(value, dict) else list(value))
++        for key, value in base.items()
++    }
++    for key, value in patch.items():
++        if key == "tasks":
++            merged.setdefault("tasks", {}).update(value)
++        else:
++            merged[key] = list(value)
++    return validate(merged)
++
++
++def _policy_projection(policy: dict[str, Any]) -> dict[str, Any]:
++    """Expose route-order preferences separately from hard access constraints."""
++    return {
++        "preferences": {
++            "global_priority": list(policy.get("priority", [])),
++            "task_priority": dict(policy.get("tasks", {})),
++        },
++        "access_policy": {
++            "disabled": list(policy.get("disabled", [])),
++            "critical_only": list(policy.get("critical_only", [])),
++        },
++    }
++
++
++def _policy_diff(before: dict[str, Any], after: dict[str, Any]) -> dict[str, Any]:
++    before_view = _policy_projection(before)
++    after_view = _policy_projection(after)
++    return {
++        section: {
++            key: {"before": before_view[section][key], "after": after_view[section][key]}
++            for key in before_view[section]
++            if before_view[section][key] != after_view[section][key]
++        }
++        for section in before_view
++        if before_view[section] != after_view[section]
++    }
+ 
+ 
+-def denied(policy, model, provider):
++def denied(policy: dict[str, Any], model: str, provider: str) -> bool:
+     # No trusted criticality attestation yet: never trust planner labels.
+     return bool(
+         {f"model:{model}", f"provider:{provider}"}.intersection(
+@@ -68,47 +180,441 @@ def denied(policy, model, provider):
+     )
+ 
+ 
+-def query(db, request, *, operator=False):
+-    ((op, arg),) = request.items()
++def _provider_fact_input(facts: Any, fallback_source: str | None) -> list[tuple]:
++    if not isinstance(facts, dict):
++        raise ValueError("Provider facts must be an object")
++    prepared = []
++    for field, item in facts.items():
++        if field not in PROVIDER_FACT_FIELDS:
++            raise ValueError(f"Unsupported provider fact field: {field}")
++        if not isinstance(item, dict) or "value" not in item:
++            raise ValueError(f"Fact {field} must contain a value")
++        provenance = item.get("provenance")
++        source = item.get("source", fallback_source)
++        if not isinstance(provenance, str) or provenance not in PROVENANCE:
++            raise ValueError(f"Fact {field} requires an allowed provenance")
++        if not isinstance(source, str) or not source.strip() or len(source) > 2048:
++            raise ValueError(f"Fact {field} requires a bounded source reference")
++        observed_at = item.get("observed_at")
++        if observed_at is not None and (
++            not isinstance(observed_at, str) or not observed_at.strip() or len(observed_at) > 64
++        ):
++            raise ValueError(f"Fact {field} has an invalid observed_at value")
++        value = item["value"]
++        scalar_types = (str, int, float, bool)
++        if value is None or isinstance(value, dict):
++            raise ValueError(f"Fact {field} must be a scalar or a list of scalars")
++        if isinstance(value, str) and len(value) > 1024:
++            raise ValueError(f"Fact {field} exceeds the value length limit")
++        if isinstance(value, list) and (
++            len(value) > 64
++            or not all(
++                type(entry) in scalar_types
++                and entry is not None
++                and (not isinstance(entry, str) or len(entry) <= 256)
++                for entry in value
++            )
++        ):
++            raise ValueError(f"Fact {field} must contain a bounded list of scalars")
++        if type(value) not in scalar_types and not isinstance(value, list):
++            raise ValueError(f"Fact {field} must be a scalar or a list of scalars")
++        try:
++            value_json = json.dumps(
++                value, sort_keys=True, separators=(",", ":"), allow_nan=False
++            )
++        except (TypeError, ValueError) as exc:
++            raise ValueError(f"Fact {field} is not JSON-safe") from exc
++        if len(value_json) > 4096:
++            raise ValueError(f"Fact {field} exceeds the storage limit")
++        prepared.append((field, value_json, provenance, source.strip(), observed_at))
++    return prepared
++
++
++def _fact_projection(c: sqlite3.Connection, model: str) -> dict[str, Any]:
++    rows = c.execute(
++        "SELECT field,value_json,provenance,source,observed_at,recorded_at "
++        "FROM provider_facts WHERE model=? ORDER BY id",
++        (model,),
++    ).fetchall()
++    facts: dict[str, list[dict[str, Any]]] = {field: [] for field in PROVIDER_FACT_FIELDS}
++    for field, value_json, provenance, source, observed_at, recorded_at in rows:
++        facts[field].append(
++            {
++                "value": json.loads(value_json),
++                "provenance": provenance,
++                "source": source,
++                "observed_at": observed_at,
++                "recorded_at": recorded_at,
++            }
++        )
++    projection: dict[str, Any] = {}
++    for field in sorted(facts):
++        records = facts[field]
++        known_values = {
++            json.dumps(record["value"], sort_keys=True)
++            for record in records
++            if record["value"] != "UNKNOWN"
++        }
++        if not known_values:
++            status = "UNKNOWN"
++        elif len(known_values) > 1:
++            status = "CONFLICTING"
++        else:
++            status = "RECORDED"
++        projection[field] = {"status": status, "records": records}
++    return projection
++
++
++def _registered_provider(c: sqlite3.Connection, arg: Any) -> dict[str, Any]:
++    if not isinstance(arg, dict):
++        raise ValueError("Provider registration must be an object")
++    model = arg.get("model_id")
++    provider = arg.get("provider")
++    source = arg.get("evidence_source")
++    if (
++        not isinstance(model, str)
++        or not model.strip()
++        or len(model) > 256
++        or not isinstance(provider, str)
++        or not provider.strip()
++        or len(provider) > 256
++    ):
++        raise ValueError("Missing or invalid provider/model identity")
++    if source is not None and (
++        not isinstance(source, str) or not source.strip() or len(source) > 2048
++    ):
++        raise ValueError("Invalid evidence_source")
++    prepared_facts = _provider_fact_input(arg.get("facts", {}), source)
++
++    if c.execute(
++        "SELECT 1 FROM sqlite_master WHERE type='table' AND name='catalog'"
++    ).fetchone():
++        catalog_row = c.execute(
++            "SELECT provider FROM catalog WHERE model_id=?", (model,)
++        ).fetchone()
++        if catalog_row:
++            raise ValueError("Model already exists in the canonical catalog")
++
++    existing = c.execute(
++        "SELECT provider FROM pending_models WHERE model=?", (model,)
++    ).fetchone()
++    if existing and existing[0] != provider:
++        raise ValueError("Model identity is already registered to another provider")
++    c.execute(
++        "INSERT OR IGNORE INTO pending_models(model,provider,source,registered_at,"
++        "registration_status,dispatch_status) VALUES(?,?,?,CURRENT_TIMESTAMP,'REGISTERED','RESTRICTED')",
++        (model, provider, source),
++    )
++    if source:
++        c.execute(
++            "UPDATE pending_models SET source=COALESCE(NULLIF(source,''),?) WHERE model=?",
++            (source, model),
++        )
++    for field, value_json, provenance, fact_source, observed_at in prepared_facts:
++        c.execute(
++            "INSERT OR IGNORE INTO provider_facts(model,field,value_json,provenance,source,observed_at) "
++            "VALUES(?,?,?,?,?,?)",
++            (model, field, value_json, provenance, fact_source, observed_at),
++        )
++    return {
++        "model_id": model,
++        "provider": provider,
++        "registration_status": "REGISTERED",
++        "dispatch_status": "RESTRICTED",
++        "enabled": False,
++        "facts": _fact_projection(c, model),
++        "provenance_note": (
++            "Submitted provenance labels are retained as metadata; registration does not "
++            "independently verify cited sources."
++        ),
++    }
++
++
++def _inventory(c: sqlite3.Connection) -> dict[str, Any]:
++    pending = []
++    for model, provider, source, registered_at, registration_status, dispatch_status in c.execute(
++        "SELECT model,provider,source,registered_at,registration_status,dispatch_status "
++        "FROM pending_models ORDER BY provider,model"
++    ):
++        pending.append(
++            {
++                "model_id": model,
++                "provider": provider,
++                "source": source,
++                "registered_at": registered_at,
++                "registration_status": registration_status,
++                "dispatch_status": dispatch_status,
++                "enabled": False,
++                "evaluation_status": "INSUFFICIENT_EVIDENCE",
++                "ranking": "UNRANKED",
++                "facts": _fact_projection(c, model),
++                "provenance_note": (
++                    "Submitted provenance labels are retained as metadata; registration "
++                    "does not independently verify cited sources."
++                ),
++            }
++        )
++
++    catalog: list[dict[str, Any]] = []
++    if c.execute(
++        "SELECT 1 FROM sqlite_master WHERE type='table' AND name='catalog'"
++    ).fetchone():
++        columns = {row[1] for row in c.execute("PRAGMA table_info(catalog)")}
++        required = {"model_id", "provider", "availability", "live", "retired"}
++        if required.issubset(columns):
++            for model, provider, availability, live, retired in c.execute(
++                "SELECT model_id,provider,availability,live,retired FROM catalog ORDER BY provider,model_id"
++            ):
++                access = None
++                if c.execute(
++                    "SELECT 1 FROM sqlite_master WHERE type='table' AND name='access_policy'"
++                ).fetchone():
++                    row = c.execute(
++                        "SELECT policy,reserved_quota_identity FROM access_policy WHERE model_id=?",
++                        (model,),
++                    ).fetchone()
++                    if row:
++                        access = {"policy": row[0], "reserved_quota_identity": row[1]}
++                evidence = []
++                if c.execute(
++                    "SELECT 1 FROM sqlite_master WHERE type='table' AND name='capability_evidence'"
++                ).fetchone():
++                    allowed_columns = (
++                        "model_id",
++                        "capability_group",
++                        "task_class",
++                        "adapter",
++                        "tool_calling",
++                        "coding_score",
++                        "debugging_score",
++                        "architecture_score",
++                        "review_score",
++                        "latency_s",
++                        "token_accounting_confidence",
++                        "evidence_source",
++                        "sample_count",
++                        "evidence_state",
++                    )
++                    present_columns = {
++                        row[1] for row in c.execute("PRAGMA table_info(capability_evidence)")
++                    }
++                    evidence_columns = [
++                        column for column in allowed_columns if column in present_columns
++                    ]
++                    if "model_id" in evidence_columns:
++                        selected = ",".join(evidence_columns)
++                        evidence = [
++                            dict(zip(evidence_columns, row))
++                            for row in c.execute(
++                                f"SELECT {selected} FROM capability_evidence WHERE model_id=?",
++                                (model,),
++                            ).fetchall()
++                        ]
++                catalog.append(
++                    {
++                        "model_id": model,
++                        "provider": provider,
++                        "availability": availability,
++                        "live": bool(live),
++                        "retired": bool(retired),
++                        "access_policy": access or {"policy": "UNKNOWN"},
++                        "capability_evidence": evidence,
++                    }
++                )
++    return {
++        "pending": pending,
++        "catalog": catalog,
++        "dispatch_authority": "Scheduler",
++        "pending_dispatch_policy": "RESTRICTED",
++        "capability_evidence_semantics": (
++            "Stored registry evidence is shown verbatim; this projection does not "
++            "calculate a quality score or global ranking."
++        ),
++    }
++
++
++def _route_explanation(report: Any) -> dict[str, Any]:
++    if not isinstance(report, dict):
++        return {"status": "INCOMPLETE", "tasks": []}
++    outputs = report.get("task_outputs")
++    if not isinstance(outputs, dict):
++        return {"status": "NO_TASK_OUTPUTS", "tasks": []}
++    tasks = []
++    for task_id, output in outputs.items():
++        if not isinstance(output, dict):
++            continue
++        attempts = []
++        raw_attempts = output.get("attempts") or []
++        if not isinstance(raw_attempts, list):
++            raw_attempts = []
++        for number, attempt in enumerate(raw_attempts, start=1):
++            if not isinstance(attempt, dict):
++                continue
++            routing = attempt.get("routing") or output.get("routing") or {}
++            if not isinstance(routing, dict):
++                routing = {}
++            attempts.append(
++                {
++                    "number": attempt.get("number", number),
++                    "selected_model": attempt.get("selected_model"),
++                    "provider": attempt.get("provider"),
++                    "execution_mode": attempt.get("execution_mode"),
++                    "adapter_invoked": attempt.get("adapter_invoked", "UNKNOWN"),
++                    "invocation_outcome": attempt.get("invocation_outcome", "UNKNOWN"),
++                    "execution_outcome": attempt.get("execution_outcome", "UNKNOWN"),
++                    "acceptance_outcome": attempt.get("acceptance_outcome", "UNKNOWN"),
++                    "settlement": attempt.get("settlement", "UNKNOWN"),
++                    "route_reason": routing.get("reason", "NOT_RECORDED"),
++                    "rejected_candidates": routing.get("rejected", []),
++                    "capability_evidence": routing.get("capability", "UNKNOWN"),
++                    "quality_source": routing.get("quality_source", "UNKNOWN"),
++                    "access_state": routing.get("access", "UNKNOWN"),
++                    "capacity_state": routing.get("capacity", "UNKNOWN"),
++                    "provider_quota_state": routing.get("upstream_quota", "UNKNOWN"),
++                    "token_usage": attempt.get("token_usage", "UNKNOWN"),
++                }
++            )
++        tasks.append(
++            {
++                "task_id": task_id,
++                "status": output.get("status", "UNKNOWN"),
++                "acceptance_outcome": output.get("acceptance_outcome", "UNKNOWN"),
++                "attempts": attempts,
++            }
++        )
++    return {
++        "status": report.get("status", "UNKNOWN"),
++        "task_count": report.get("task_count", len(tasks)),
++        "model_calls": report.get("model_calls", "UNKNOWN"),
++        "tasks": tasks,
++    }
++
++
++def _inspect_run(c: sqlite3.Connection, run_id: str) -> dict[str, Any]:
++    row = c.execute(
++        "SELECT context,report FROM host_runs WHERE run=?", (run_id,)
++    ).fetchone()
++    if not row:
++        raise ValueError("Unknown run")
++    context, report = row
++    parsed_report = json.loads(report) if report else None
++    parsed_context = json.loads(context) if context else None
++    if not isinstance(parsed_report, dict):
++        parsed_report = None
++    if not isinstance(parsed_context, dict):
++        parsed_context = None
++    delivery = None
++    if c.execute(
++        "SELECT 1 FROM sqlite_master WHERE type='table' AND name='host_delivery'"
++    ).fetchone():
++        delivery = c.execute(
++            "SELECT output_hash,validated_at FROM host_delivery WHERE run=?", (run_id,)
++        ).fetchone()
++    return {
++        "run_id": run_id,
++        "status": "INCOMPLETE" if parsed_report is None else parsed_report.get("status", "UNKNOWN"),
++        "context": parsed_context,
++        "report": parsed_report,
++        "route_explanation": _route_explanation(parsed_report),
++        "delivery": {
++            "output_hash": delivery[0] if delivery else None,
++            "validated_at": delivery[1] if delivery else None,
++            "ui_acknowledged": "UNKNOWN",
++        },
++    }
++
++
++def _evidence_review(c: sqlite3.Connection, model: str) -> dict[str, Any]:
++    samples = []
++    for run, context, report in c.execute(
++        "SELECT run,context,report FROM host_runs "
++        "WHERE report IS NOT NULL AND context IS NOT NULL ORDER BY rowid"
++    ):
++        ctx = json.loads(context or "{}")
++        if not isinstance(ctx, dict):
++            ctx = {}
++        parsed_report = json.loads(report or "{}")
++        if not isinstance(parsed_report, dict):
++            continue
++        outputs = parsed_report.get("task_outputs")
++        if not isinstance(outputs, dict):
++            continue
++        for task_id, output in outputs.items():
++            if not isinstance(output, dict):
++                continue
++            raw_attempts = output.get("attempts") or []
++            if not isinstance(raw_attempts, list):
++                continue
++            for index, attempt in enumerate(raw_attempts, start=1):
++                if not isinstance(attempt, dict):
++                    continue
++                if attempt.get("selected_model") != model or attempt.get("adapter_invoked") is not True:
++                    continue
++                routing = attempt.get("routing")
++                if not isinstance(routing, dict):
++                    routing = {}
++                samples.append(
++                    {
++                        "run_id": run,
++                        "task_id": task_id,
++                        "attempt_number": attempt.get("number", index),
++                        "task_class": (
++                            ctx.get("classes", {}).get(task_id, "UNKNOWN")
++                            if isinstance(ctx.get("classes"), dict)
++                            else "UNKNOWN"
++                        ),
++                        "provider": attempt.get("provider")
++                        or (
++                            ctx.get("providers", {}).get(model, "UNKNOWN")
++                            if isinstance(ctx.get("providers"), dict)
++                            else "UNKNOWN"
++                        ),
++                        "execution_mode": attempt.get("execution_mode", "UNKNOWN"),
++                        "execution_outcome": attempt.get("execution_outcome", "UNKNOWN"),
++                        "acceptance_outcome": attempt.get("acceptance_outcome", "UNKNOWN"),
++                        "invocation_outcome": attempt.get("invocation_outcome", "UNKNOWN"),
++                        "settlement": attempt.get("settlement", "UNKNOWN"),
++                        "token_usage": attempt.get("token_usage", "UNKNOWN"),
++                        "route_reason": routing.get("reason", "NOT_RECORDED"),
++                    }
++                )
++    return {
++        "model_id": model,
++        "samples": len(samples),
++        "observed": samples,
++        "evidence_type": "CONDITIONAL_EXECUTION_OBSERVATIONS",
++        "confidence": "UNKNOWN",
++        "provider_reliability": "UNKNOWN",
++        "quality_score": "NOT_PRODUCED",
++        "comparative_change": False,
++        "reason": (
++            "These observations are conditional on prior route selection; "
++            "there is no approved comparative estimator."
++        ),
++    }
++
++
++def query(db: str, request: Any, *, operator: bool = False) -> dict[str, Any]:
++    if not isinstance(request, dict) or len(request) != 1:
++        raise ValueError("Exactly one Model Intelligence operation is required")
++    (op, arg), = request.items()
+     with closing(sqlite3.connect(db)) as c, c:
+         c.execute("BEGIN IMMEDIATE")
+         initialize(c)
+         version, policy = current(c)
+         if op == "preferences":
+-            return {"version": version, "policy": policy}
++            return {
++                "version": version,
++                **_policy_projection(policy),
++                "policy": policy,
++            }
+         if op == "register_provider":
+-            if not all(
+-                isinstance(arg.get(k), str) and arg[k].strip()
+-                for k in ("model_id", "provider")
+-            ):
+-                raise ValueError("Missing identity")
+-            c.execute(
+-                "INSERT INTO pending_models VALUES(?,?,?)",
+-                (arg["model_id"], arg["provider"], arg.get("evidence_source")),
+-            )
+-            return {"enabled": False, "capability": "UNKNOWN"}
++            return _registered_provider(c, arg)
+         if op == "inventory":
+-            pending = [
+-                {
+-                    "model_id": m,
+-                    "provider": p,
+-                    "source": s,
+-                    "enabled": False,
+-                    "capability": "UNKNOWN",
+-                    "quota": "UNKNOWN",
+-                    "ranking": "UNRANKED",
+-                }
+-                for m, p, s in c.execute("SELECT * FROM pending_models")
+-            ]
+-            rows = []
+-            if c.execute("SELECT 1 FROM sqlite_master WHERE name='catalog'").fetchone():
+-                rows = c.execute(
+-                    "SELECT model_id,provider,availability,live,retired FROM catalog"
+-                ).fetchall()
+-            return {"pending": pending, "catalog": rows}
++            return _inventory(c)
+         if op in ("latest_run", "inspect_run", "evidence_review"):
+             exists = c.execute(
+-                "SELECT 1 FROM sqlite_master WHERE name='host_runs'"
++                "SELECT 1 FROM sqlite_master WHERE type='table' AND name='host_runs'"
+             ).fetchone()
+             if not exists:
+                 return {"history": "EMPTY", "samples": 0, "comparative_change": False}
+@@ -118,93 +624,69 @@ def query(db, request, *, operator=False):
+             ).fetchone()
+             if not latest:
+                 return {"history": "EMPTY"}
+-            op, arg = "inspect_run", latest[0]
++            return _inspect_run(c, latest[0])
+         if op == "inspect_run":
+-            row = c.execute(
+-                "SELECT context,report FROM host_runs WHERE run=?", (arg,)
+-            ).fetchone()
+-            if not row:
+-                raise ValueError("Unknown run")
+-            eligibility = None
+-            if c.execute(
+-                "SELECT 1 FROM sqlite_master WHERE name='host_delivery'"
+-            ).fetchone():
+-                eligibility = c.execute(
+-                    "SELECT output_hash,validated_at FROM host_delivery WHERE run=?",
+-                    (arg,),
+-                ).fetchone()
+-            return {
+-                "delivery": {
+-                    "output_hash": eligibility[0] if eligibility else None,
+-                    "validated_at": eligibility[1] if eligibility else None,
+-                    "ui_acknowledged": "UNKNOWN",
+-                },
+-                "run_id": arg,
+-                "context": json.loads(row[0] or "null"),
+-                "report": json.loads(row[1] or "null"),
+-            }
++            if not isinstance(arg, str) or not arg.strip():
++                raise ValueError("Run ID is required")
++            return _inspect_run(c, arg)
+         if op == "evidence_review":
+-            samples = []
+-            for run, context, report in c.execute(
+-                "SELECT run,context,report FROM host_runs WHERE report IS NOT NULL AND context IS NOT NULL"
+-            ):
+-                ctx = json.loads(context)
+-                for name, out in json.loads(report).get("task_outputs", {}).items():
+-                    for a in out["attempts"]:
+-                        if a["selected_model"] == arg and a["adapter_invoked"]:
+-                            samples.append(
+-                                {
+-                                    "run": run,
+-                                    "task": name,
+-                                    "task_class": ctx["classes"].get(name),
+-                                    "complexity": "UNKNOWN",
+-                                    "task_status": out["status"],
+-                                    "task_acceptance": out.get(
+-                                        "acceptance_outcome", "UNKNOWN"
+-                                    ),
+-                                    "provider": ctx["providers"].get(arg),
+-                                    "attempt": a,
+-                                }
+-                            )
+-            return {
+-                "samples": len(samples),
+-                "observed": samples,
+-                "confidence": "UNKNOWN",
+-                "provider_reliability": "UNKNOWN",
+-                "comparative_change": False,
+-                "reason": "No approved estimator; route observations are conditional",
+-            }
++            if not isinstance(arg, str) or not arg.strip():
++                raise ValueError("Model ID is required")
++            return _evidence_review(c, arg)
+         if op == "propose_change":
+-            body = json.dumps(validate(arg), sort_keys=True)
+-            v = hashlib.sha256((version + body).encode()).hexdigest()
++            after = _merge_overlay(policy, arg)
++            if after == policy:
++                raise ValueError("No policy change requested")
++            body = json.dumps(after, sort_keys=True, separators=(",", ":"))
++            proposal = hashlib.sha256((version + body).encode()).hexdigest()
+             c.execute(
+-                "INSERT OR IGNORE INTO overlays VALUES(?,?,?,0,0)", (v, version, body)
++                "INSERT OR IGNORE INTO overlays VALUES(?,?,?,0,0)",
++                (proposal, version, body),
+             )
+-            return {"version": v, "base": version, "before": policy, "after": arg}
++            return {
++                "version": proposal,
++                "base": version,
++                "before": policy,
++                "after": after,
++                "diff": _policy_diff(policy, after),
++                **_policy_projection(after),
++                "approval_required": True,
++                "activated": False,
++            }
++        if op not in ("validate_version", "approve_version", "activate_version", "rollback_to"):
++            raise ValueError("Unsupported Model Intelligence operation")
++        if not isinstance(arg, str) or not arg.strip():
++            raise ValueError("Version ID is required")
+         row = c.execute(
+             "SELECT base,body,approved FROM overlays WHERE version=?", (arg,)
+         ).fetchone()
+         if not row:
+             raise ValueError("Unknown version")
+         base, body, approved = row
+-        checked(arg, base, body)
++        candidate = checked(arg, base, body)
+         if op == "validate_version":
++            fresh = base == version
+             return {
+                 "valid": True,
+                 "approved": bool(approved),
+                 "base": base,
+                 "current": version,
++                "fresh": fresh,
++                "activatable": bool(approved) and fresh,
+                 "before": policy,
+-                "after": json.loads(body),
++                "after": candidate,
++                "diff": _policy_diff(policy, candidate),
++                **_policy_projection(candidate),
+             }
+         if op == "approve_version" and operator:
++            if base != version:
++                raise ValueError("Stale proposal cannot be approved; create a fresh proposal")
+             c.execute("UPDATE overlays SET approved=1 WHERE version=?", (arg,))
+-            return {"approved": arg}
+-        if (
+-            operator
+-            and approved
+-            and (op == "rollback_to" or (op == "activate_version" and base == version))
+-        ):
++            return {"approved": arg, "active": False}
++        if operator and approved and op == "activate_version" and base == version:
+             c.execute("UPDATE overlays SET active=(version=?)", (arg,))
+             return {"active": arg}
++        if operator and approved and op == "rollback_to":
++            c.execute("UPDATE overlays SET active=(version=?)", (arg,))
++            return {"active": arg, "rollback": True}
+         raise ValueError("Operator approval or fresh proposal required")
+diff --git a/skills/model-intelligence/SKILL.md b/skills/model-intelligence/SKILL.md
+index 01c0615..1420085 100644
+--- a/skills/model-intelligence/SKILL.md
++++ b/skills/model-intelligence/SKILL.md
+@@ -1,39 +1,39 @@
+ ---
+ name: model-intelligence
+-description: Use when inspecting durable execution history, explaining route selection, managing provider inventory, or validating configuration changes. Independent on-demand Skill.
++description: Use when inspecting durable execution history, explaining route selection, reviewing model evidence, managing provider inventory, or validating configuration changes. Independent on-demand Skill.
+ ---
+-Inspect the durable SQLite ledger and model/provider/route inventory. Explain previous routing decisions using exact policy and evidence versions. Register incomplete providers conservatively. Validate configuration changes deterministically. Version, approve, activate, and roll back coherent configurations. Report operational Model Intelligence separately from approved evaluation formula.
++Inspect the durable SQLite ledger and model/provider/route inventory. Explain previous routing decisions using the exact policy and registry versions bound to that Run. Register incomplete Providers conservatively, record source provenance, and preserve unknown or conflicting facts. Treat submitted provenance labels as assertions, not independent verification by the registration operation. Display registry/capability scores only as stored metadata, never as an approved comparative score or ranking. Validate configuration changes deterministically. Version, approve, activate, and roll back coherent configurations. Report operational Model Intelligence separately from the approved evaluation method.
+ 
+-Use `python -IB` with the absolute worker.py beside this skill, passing exactly one JSON request on stdin (never interpolate user input into a shell). Use only the active HERMES_HOME. Return observed fields, not inferred quality. Never approve, activate or roll back from chat; hand off the diff and version to the operator console. No provider calls.
++Use `python -IB` with the absolute `worker.py` beside this Skill, passing exactly one JSON request on stdin (never interpolate user input into a shell). Use only the active `HERMES_HOME`. Return observed fields, not inferred quality. Never approve, activate or roll back from chat; hand off the exact diff and version to the interactive operator console. No Provider calls.
+ 
+-**Invocation:** `/model-intelligence` with one of:
+-- `{"latest_run": true}` — most recently started managed run, including incomplete runs. Check status first. Read each task’s attempts[].routing.reason, rejected candidates, settlement, tools and acceptance. Treat open-ended shape validation as UNVERIFIED, not evidence of semantic success. For a Coding priority change, read preferences first, preserve all unrelated fields and replace only tasks.coding. Show the full before/after, validate, then stop for operator approval.
+-- `{"inspect_run": "<run_id>"}` — explain why route was selected
+-- `{"inventory": true}` — list providers/models with evidence status
+-- `{"register_provider": {"provider": "...", "model_id": "...", "evidence_source": "..."}}` — register incomplete entry
+-- `{"propose_change": {"priority":["provider:example"],"tasks":{"coding":["model:example"]},"disabled":[],"critical_only":[]}}` — propose configuration change
+-- `{"validate_version": "<version_id>"}` — validate a configuration version
+-- Operator only, outside this Skill: `approve_version`, `activate_version`, `rollback_to` via scripts/router_operator.py.
+-- `{"preferences": true}` — inspect user preferences and access policy
+-- `{"evidence_review": "model-id"}` — review capability evidence
++**Invocation:** `/model-intelligence` with exactly one of:
++- `{"latest_run": true}` — most recently started managed run, including incomplete runs. Read `route_explanation` and the full context/report. Check each task’s attempts, routing reason, rejected candidates, settlement, tools, acceptance, and token accounting. A validated Host delivery hash does not establish that the user interface acknowledged the text.
++- `{"inspect_run": "<run_id>"}` — explain why each route was selected and distinguish route selection from actual dispatch, Provider acceptance, settlement, and result delivery.
++- `{"inventory": true}` — list the current active-profile `skills/model-routing-policy/registry.json` as a redacted read-only snapshot (with SHA-256), alongside the durable SQLite catalog and incomplete registrations, capability/access evidence, provenance, and unknown/conflicting fields. Credential and arbitrary nested fields are not exposed. A missing or malformed source Registry is reported explicitly.
++- `{"register_provider": {"provider": "...", "model_id": "...", "evidence_source": "...", "facts": {"rpm": {"value": 30, "provenance": "PROVIDER_DOCUMENTED", "source": "https://provider.example/limits", "observed_at": "2026-12-27"}}}}` — register an incomplete Provider/model entry and optionally attach sourced facts. `facts` is optional. Allowed fact fields: `rpm`, `tpm`, `daily_token_quota`, `monthly_request_quota`, `quota_scope`, `shared_pool_identity`, `reset_window`, `concurrency_limit`, `context_window`, `max_output_tokens`, `capabilities`, `availability`, `account_tier`, `eligibility`, `published_model_id`, and `route_alias`. Each fact requires `value`, `provenance` (`PROVIDER_DOCUMENTED`, `LOCALLY_CONFIGURED`, `OBSERVED`, or `INDEPENDENTLY_VERIFIED`), and `source`; `observed_at` is optional. Use the literal value `UNKNOWN` when a source explicitly leaves a field unresolved. Omit facts with no evidence. Conflicting sourced values are retained and displayed as `CONFLICTING`.
++- `{"evidence_review": "<model_id>"}` — retrieve conditional execution observations for a model. These observations are not independent comparative samples and do not produce a quality score, confidence estimate, ranking, or automatic promotion.
++- `{"preferences": true}` — inspect route-order preferences separately from access restrictions. `global_priority` and per-task priorities affect ordering only among routes already eligible; `disabled` and `critical_only` are hard restrictions. Neither modifies empirical quality evidence or protected capacity.
++- `{"propose_change": {"tasks": {"coding": ["model:example"]}}}` — propose a partial change. Only supplied fields are changed; unrelated global/task preferences and access restrictions are preserved. `[]` explicitly clears a supplied list. Review the full before/after and categorized diff, then validate the returned version.
++- `{"validate_version": "<version_id>"}` — check integrity, base-version freshness, approval state, and the exact diff.
++- Operator only, outside this Skill: `approve_version`, `activate_version`, and `rollback_to` via `scripts/router_operator.py`. The interactive operator console displays the version diff and requires an exact typed confirmation.
+ 
+ **Workflow checklist (report missing evidence explicitly; not all actions are automated):**
+-1. Inspect prior Runs, Tasks, attempts, model invocations, tool activity, usage, errors, Acceptance evidence
+-2. Explain why previous route was chosen using exact policy and evidence version bound to that Run
+-3. Identify missing, ambiguous, conflicting, or stale provider documentation
+-4. Register new provider/model entry with explicit unknown fields and provenance
+-5. Keep incomplete or unauthorized entries restricted from dispatch
+-6. Distinguish documented facts, operator allocations, observed facts, assumptions, unknowns
+-7. Inspect capability and operational evidence
+-8. Recommend whether evidence is sufficient for comparative update
+-9. Apply user priority and access-policy changes without falsifying empirical quality
+-10. Propose configuration changes with visible diff
+-11. Validate changes deterministically
+-12. Require appropriate explicit approval
+-13. Activate coherent versioned configuration
+-14. Roll back to previous approved version
+-15. Report why proposed change rejected or left pending
++1. Inspect prior Runs, Tasks, attempts, routing reasons, rejected candidates, model invocations, tool activity, usage, errors, settlements, and Acceptance evidence.
++2. Explain route choice using the exact policy, registry, and ranking versions captured by that Run; distinguish selection from dispatch and delivery.
++3. Identify missing, ambiguous, conflicting, or stale Provider documentation and configuration.
++4. Register new Provider/model entries with explicit unknown fields, source provenance, and restricted dispatch status.
++5. Keep incomplete or unauthorized entries restricted from dispatch; Scheduler remains the sole eligibility and final route-selection authority.
++6. Distinguish Provider-documented facts, local configuration, observations, independent verification, operator assumptions, and unknowns.
++7. Inspect capability and operational evidence without converting conditional route observations into comparative model quality.
++8. Recommend whether evidence is sufficient for a comparative update; do not calculate or invent an unapproved score.
++9. Apply user route-order preferences without falsifying empirical quality, access policy, or protected capacity.
++10. Propose configuration changes with a visible, categorized diff; preserve all unrelated fields.
++11. Validate the proposal and reject stale or structurally invalid versions.
++12. Require explicit approval through the trusted operator console.
++13. Activate only an approved proposal whose base is still current; retain version history.
++14. Roll back only to a previously approved version through the operator console.
++15. Report why a proposal was rejected, stale, or left pending.
+ 
+-**Approved Evaluation Method:** NOT COMPLETE — no approved final comparative evaluation formula exists. Diagnostic scores preserved for visibility but do not influence ranking.
++**Approved Evaluation Method:** The evaluation contract and evidence semantics are frozen for this stage. Numeric scoring, thresholds, and operational weights remain provisional/unvalidated; no final comparative formula is authorized for ranking or automated promotion. Diagnostic evidence remains visible but does not silently influence the Scheduler.
+ 
+-**Data policy:** Never store credentials, tokens, or secrets. Historical execution reporting useful without full prompt/transcript retention.
+\ No newline at end of file
++**Data and authority policy:** Never store credentials, API keys, tokens, or secrets. Provider registration is metadata only and does not add a model to the active dispatch catalog. The Skill cannot issue grants, dispatch work, approve/activate/rollback versions, change the Main Model, override Scheduler eligibility, or edit historical observations. Historical execution reporting uses minimum-sufficient structured metadata; do not retain full prompts or transcripts.
+diff --git a/skills/model-intelligence/worker.py b/skills/model-intelligence/worker.py
+index 3fc4adf..3ac3017 100644
+--- a/skills/model-intelligence/worker.py
++++ b/skills/model-intelligence/worker.py
+@@ -1,9 +1,171 @@
+-"""Standalone offline CLI for the current profile. No network or ambient catalog edits."""
++"""Standalone offline CLI for Model Intelligence. No network or active-catalog edits."""
+ 
++import hashlib
+ import json
++import math
+ import os
+ import sys
++from collections import Counter
+ from pathlib import Path
++from typing import Any
++
++MAX_REGISTRY_BYTES = 8 * 1024 * 1024
++REGISTRY_FIELDS = (
++    "model_id",
++    "provider",
++    "route_name",
++    "upstream_model_id",
++    "usage_mode",
++    "enabled",
++    "removed",
++    "retirement_reason",
++    "reserved",
++    "shared_quota_group",
++    "access_policy",
++    "approval_required",
++    "excluded",
++    "verification_status",
++    "verified_method",
++    "verified_capability",
++    "tool_calling",
++    "agentic",
++    "evidence_source",
++    "evaluation",
++    "capacity",
++)
++EVALUATION_FIELDS = (
++    "cohort",
++    "source",
++    "method",
++    "capability",
++    "valid_until",
++    "score",
++    "latency_ms",
++)
++CAPACITY_FIELDS = (
++    "observed_at",
++    "remaining",
++    "rpm",
++    "tpm",
++    "concurrency",
++    "daily_tokens",
++    "monthly_requests",
++    "quota_scope",
++    "reset_window",
++    "source",
++)
++EXPECTED_FIELDS = (
++    "upstream_model_id",
++    "usage_mode",
++    "enabled",
++    "removed",
++    "reserved",
++    "shared_quota_group",
++    "access_policy",
++    "approval_required",
++    "excluded",
++    "verification_status",
++    "verified_method",
++    "verified_capability",
++    "tool_calling",
++    "agentic",
++    "evidence_source",
++    "evaluation",
++    "capacity",
++)
++
++
++def _safe_scalar(value: Any) -> bool:
++    if value is None or type(value) in (str, int, bool):
++        return not isinstance(value, str) or len(value) <= 2048
++    return type(value) is float and math.isfinite(value)
++
++
++def _safe_nested(row: dict[str, Any], field: str, allowed: tuple[str, ...]):
++    value = row.get(field)
++    if not isinstance(value, dict):
++        return value if value is None else {"status": "INVALID_SHAPE"}
++    result = {}
++    invalid = []
++    for key in allowed:
++        if key not in value:
++            continue
++        if _safe_scalar(value[key]):
++            result[key] = value[key]
++        else:
++            invalid.append(key)
++    if invalid:
++        result["invalid_fields"] = invalid
++    return result
++
++
++def _reject_constant(value: str):
++    raise ValueError(f"Invalid JSON numeric constant: {value}")
++
++
++def _configured_registry(home: Path, unique_hook) -> dict[str, Any]:
++    """Read the active profile's source registry without exposing credential data."""
++    path = home / "skills/model-routing-policy/registry.json"
++    if not path.is_file():
++        return {"status": "NOT_FOUND", "models": [], "model_count": 0}
++    try:
++        raw = path.read_bytes()
++        if len(raw) > MAX_REGISTRY_BYTES:
++            return {"status": "INVALID", "error": "Registry exceeds size limit", "models": []}
++        document = json.loads(
++            raw, object_pairs_hook=unique_hook, parse_constant=_reject_constant
++        )
++        rows = document.get("models") if isinstance(document, dict) else None
++        if not isinstance(rows, list):
++            return {"status": "INVALID", "error": "Registry models must be a list", "models": []}
++        models = []
++        for index, row in enumerate(rows):
++            if not isinstance(row, dict):
++                models.append({"order": index, "record_status": "INVALID_SHAPE"})
++                continue
++            item = {}
++            for key in REGISTRY_FIELDS:
++                if key not in row:
++                    continue
++                if key == "evaluation":
++                    item[key] = _safe_nested(row, key, EVALUATION_FIELDS)
++                elif key == "capacity":
++                    item[key] = _safe_nested(row, key, CAPACITY_FIELDS)
++                else:
++                    value = row[key]
++                    if _safe_scalar(value):
++                        item[key] = value
++                    else:
++                        item[key] = {"status": "INVALID_VALUE"}
++            identity = item.get("model_id") or item.get("route_name")
++            item["model_id"] = identity
++            item["order"] = index
++            item["record_status"] = (
++                "COMPLETE_IDENTITY"
++                if isinstance(identity, str)
++                and bool(identity.strip())
++                and isinstance(item.get("provider"), str)
++                and bool(item["provider"].strip())
++                else "PARTIAL_IDENTITY"
++            )
++            item["unknown_fields"] = [field for field in EXPECTED_FIELDS if field not in item]
++            models.append(item)
++        ids = [item.get("model_id") for item in models if item.get("model_id")]
++        duplicates = sorted(model for model, count in Counter(ids).items() if count > 1)
++        return {
++            "status": "AVAILABLE",
++            "sha256": hashlib.sha256(raw).hexdigest(),
++            "model_count": len(models),
++            "duplicate_model_ids": duplicates,
++            "models": models,
++            "source": "HERMES_HOME/skills/model-routing-policy/registry.json",
++            "evaluation_interpretation": (
++                "Evaluation fields are displayed as stored registry metadata; they do not "
++                "constitute an approved comparative score or ranking."
++            ),
++        }
++    except (OSError, UnicodeDecodeError, json.JSONDecodeError, ValueError, TypeError):
++        return {"status": "INVALID", "error": "Registry could not be parsed safely", "models": []}
+ 
+ 
+ def main():
+@@ -13,14 +175,19 @@ def main():
+         runtime = home / "plugins/advanced-router-orc/runtime"
+     sys.path.insert(0, str(runtime))
+     from router.intelligence import query
+-    from router.liveness import _unique
++    from router.liveness import _unique as reject_duplicate_keys
+ 
+     db = home / "advanced-router-runtime/router.db"
+     db.parent.mkdir(exist_ok=True)
+-    request = json.loads(sys.stdin.read(), object_pairs_hook=_unique)
++    request = json.loads(sys.stdin.read(), object_pairs_hook=reject_duplicate_keys)
++    if not isinstance(request, dict) or len(request) != 1:
++        raise ValueError("Exactly one Model Intelligence operation is required")
+     if set(request) & {"approve_version", "activate_version", "rollback_to"}:
+         raise ValueError("Use a trusted operator console, not Skill input")
+-    print(json.dumps(query(db, request), indent=2))
++    result = query(db, request)
++    if request.get("inventory") is True:
++        result["configured_registry"] = _configured_registry(home, reject_duplicate_keys)
++    print(json.dumps(result, indent=2, allow_nan=False))
+ 
+ 
+ if __name__ == "__main__":
+diff --git a/tests/test_model_intelligence_e2e.py b/tests/test_model_intelligence_e2e.py
+new file mode 100644
+index 0000000..22ace8c
+--- /dev/null
++++ b/tests/test_model_intelligence_e2e.py
+@@ -0,0 +1,197 @@
++"""Product-flow regression for the on-demand Model Intelligence workflow."""
++
++import json
++import os
++import runpy
++import sqlite3
++import subprocess
++import sys
++from pathlib import Path
++
++
++def _worker_call(worker: Path, home: Path, request: dict) -> tuple[dict, str]:
++    env = dict(os.environ, HERMES_HOME=str(home))
++    result = subprocess.run(
++        [sys.executable, "-IB", str(worker)],
++        input=json.dumps(request),
++        text=True,
++        capture_output=True,
++        check=True,
++        env=env,
++    )
++    return json.loads(result.stdout), result.stdout
++
++
++def _operator_call(
++    operator: Path,
++    home: Path,
++    monkeypatch,
++    operation: str,
++    version: str,
++) -> None:
++    class InteractiveInput:
++        @staticmethod
++        def isatty() -> bool:
++            return True
++
++    monkeypatch.setenv("HERMES_HOME", str(home))
++    monkeypatch.setattr(sys, "argv", [str(operator), operation, version])
++    monkeypatch.setattr(sys, "stdin", InteractiveInput())
++    monkeypatch.setattr("builtins.input", lambda _prompt: f"{operation} {version}")
++    runpy.run_path(str(operator), run_name="__main__")
++
++
++def test_model_intelligence_user_workflow_end_to_end(tmp_path, monkeypatch, capsys):
++    repo = Path(__file__).parents[1]
++    worker = repo / "skills/model-intelligence/worker.py"
++    operator = repo / "scripts/router_operator.py"
++    home = tmp_path / "hermes-home"
++    registry = home / "skills/model-routing-policy/registry.json"
++    registry.parent.mkdir(parents=True)
++    registry.write_text(
++        json.dumps(
++            {
++                "models": [
++                    {
++                        "model_id": "active-model",
++                        "provider": "provider-a",
++                        "enabled": True,
++                        "usage_mode": "active",
++                        "api_key": "must-not-leak",
++                    }
++                ]
++            }
++        )
++    )
++
++    initial, raw_inventory = _worker_call(worker, home, {"inventory": True})
++    assert initial["configured_registry"]["model_count"] == 1
++    assert "must-not-leak" not in raw_inventory
++
++    registered, _ = _worker_call(
++        worker,
++        home,
++        {
++            "register_provider": {
++                "provider": "provider-b",
++                "model_id": "new-model",
++                "evidence_source": "local provider documentation",
++                "facts": {
++                    "rpm": {
++                        "value": 30,
++                        "provenance": "PROVIDER_DOCUMENTED",
++                        "source": "provider limits page",
++                    },
++                    "quota_scope": {
++                        "value": "UNKNOWN",
++                        "provenance": "PROVIDER_DOCUMENTED",
++                        "source": "provider limits page",
++                    },
++                },
++            }
++        },
++    )
++    assert registered["dispatch_status"] == "RESTRICTED"
++    assert registered["enabled"] is False
++
++    inventory, _ = _worker_call(worker, home, {"inventory": True})
++    pending = next(item for item in inventory["pending"] if item["model_id"] == "new-model")
++    assert pending["dispatch_status"] == "RESTRICTED"
++    assert pending["facts"]["quota_scope"]["status"] == "UNKNOWN"
++    assert inventory["configured_registry"]["models"][0]["model_id"] == "active-model"
++
++    report = {
++        "status": "SUCCEEDED",
++        "task_count": 1,
++        "model_calls": 1,
++        "task_outputs": {
++            "task-1": {
++                "status": "success",
++                "acceptance_outcome": "passed",
++                "attempts": [
++                    {
++                        "number": 1,
++                        "selected_model": "active-model",
++                        "provider": "provider-a",
++                        "execution_mode": "AGENTIC",
++                        "adapter_invoked": True,
++                        "invocation_outcome": "COMPLETED_SUCCESSFULLY",
++                        "execution_outcome": "succeeded",
++                        "acceptance_outcome": "passed",
++                        "settlement": "CONSUMED",
++                        "routing": {
++                            "reason": "eligible and preferred",
++                            "rejected": [],
++                            "capability": "VERIFIED",
++                            "quality_source": "registry evidence",
++                            "access": "NORMAL",
++                            "capacity": "AVAILABLE",
++                            "upstream_quota": "UNKNOWN",
++                        },
++                        "token_usage": "UNKNOWN",
++                    }
++                ],
++            }
++        },
++    }
++    context = {
++        "classes": {"task-1": "coding"},
++        "providers": {"active-model": "provider-a"},
++        "policy_version": "initial",
++        "registry_version": "registry-hash",
++        "ranking_version": "ranking-hash",
++    }
++    db = home / "advanced-router-runtime/router.db"
++    with sqlite3.connect(db) as conn:
++        conn.execute(
++            "CREATE TABLE host_runs(run TEXT PRIMARY KEY,context TEXT,report TEXT)"
++        )
++        conn.execute(
++            "INSERT INTO host_runs VALUES(?,?,?)",
++            ("run-e2e", json.dumps(context), json.dumps(report)),
++        )
++
++    latest, _ = _worker_call(worker, home, {"latest_run": True})
++    assert latest["run_id"] == "run-e2e"
++    assert (
++        latest["route_explanation"]["tasks"][0]["attempts"][0]["route_reason"]
++        == "eligible and preferred"
++    )
++    evidence, _ = _worker_call(worker, home, {"evidence_review": "active-model"})
++    assert evidence["samples"] == 1
++    assert evidence["quality_score"] == "NOT_PRODUCED"
++
++    preferences, _ = _worker_call(worker, home, {"preferences": True})
++    assert preferences["preferences"]["global_priority"] == []
++    proposal, _ = _worker_call(
++        worker,
++        home,
++        {"propose_change": {"tasks": {"coding": ["model:active-model"]}}},
++    )
++    version = proposal["version"]
++    validation, _ = _worker_call(worker, home, {"validate_version": version})
++    assert validation["valid"] is True
++    assert validation["fresh"] is True
++    assert validation["activatable"] is False
++
++    _operator_call(operator, home, monkeypatch, "approve_version", version)
++    approved, _ = _worker_call(worker, home, {"validate_version": version})
++    assert approved["approved"] is True
++    assert approved["activatable"] is True
++    _operator_call(operator, home, monkeypatch, "activate_version", version)
++
++    active_preferences, _ = _worker_call(worker, home, {"preferences": True})
++    assert active_preferences["preferences"]["task_priority"]["coding"] == [
++        "model:active-model"
++    ]
++    _operator_call(operator, home, monkeypatch, "rollback_to", "initial")
++    rolled_back, _ = _worker_call(worker, home, {"preferences": True})
++    assert rolled_back["version"] == "initial"
++    assert rolled_back["preferences"]["task_priority"] == {}
++
++    with sqlite3.connect(db) as conn:
++        catalog_exists = conn.execute(
++            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='catalog'"
++        ).fetchone()
++    assert catalog_exists is None
++    assert "must-not-leak" not in capsys.readouterr().out
+diff --git a/tests/test_model_intelligence_workflow.py b/tests/test_model_intelligence_workflow.py
+new file mode 100644
+index 0000000..2887b2b
+--- /dev/null
++++ b/tests/test_model_intelligence_workflow.py
+@@ -0,0 +1,493 @@
++import json
++import sqlite3
++
++import pytest
++
++from router.intelligence import query
++
++
++def make_db(tmp_path):
++    path = tmp_path / "router.db"
++    with sqlite3.connect(path) as db:
++        db.execute(
++            "CREATE TABLE catalog(model_id TEXT PRIMARY KEY,provider TEXT,"
++            "credential_identity TEXT,alias TEXT,upstream_model_id TEXT,"
++            "availability TEXT,live INTEGER,retired INTEGER,retirement_reason TEXT)"
++        )
++        db.execute(
++            "CREATE TABLE access_policy(model_id TEXT PRIMARY KEY,policy TEXT,"
++            "reserved_quota_identity TEXT)"
++        )
++        db.execute(
++            "CREATE TABLE capability_evidence(model_id TEXT,capability_group TEXT,"
++            "task_class TEXT,adapter TEXT,tool_calling TEXT,coding_score TEXT,"
++            "debugging_score TEXT,architecture_score TEXT,review_score TEXT,"
++            "latency_s REAL,token_accounting_confidence TEXT,evidence_source TEXT,"
++            "sample_count INTEGER,evidence_state TEXT)"
++        )
++        db.execute(
++            "INSERT INTO catalog VALUES(?,?,?,?,?,?,?,?,?)",
++            ("known-model", "known-provider", "pool-1", "known", "upstream", "AVAILABLE", 1, 0, None),
++        )
++        db.execute(
++            "INSERT INTO access_policy VALUES(?,?,?)", ("known-model", "NORMAL", "pool-1")
++        )
++        db.execute(
++            "INSERT INTO capability_evidence VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
++            (
++                "known-model", "ROUTINE_CODING", "coding", "AGENTIC", "UNVERIFIED",
++                None, None, None, None, None, "UNKNOWN", "operator notes", 0, "UNVERIFIED",
++            ),
++        )
++    return str(path)
++
++
++def test_registration_is_conservative_and_preserves_sourced_unknowns(tmp_path):
++    db = make_db(tmp_path)
++    registered = query(
++        db,
++        {
++            "register_provider": {
++                "provider": "sample-provider",
++                "model_id": "sample-model",
++                "evidence_source": "provider documentation index",
++                "facts": {
++                    "rpm": {
++                        "value": 30,
++                        "provenance": "PROVIDER_DOCUMENTED",
++                        "source": "https://provider.example/limits",
++                        "observed_at": "2026-12-27",
++                    },
++                    "shared_pool_identity": {
++                        "value": "UNKNOWN",
++                        "provenance": "PROVIDER_DOCUMENTED",
++                        "source": "https://provider.example/limits",
++                    },
++                },
++            },
++        },
++    )
++    assert registered["registration_status"] == "REGISTERED"
++    assert registered["dispatch_status"] == "RESTRICTED"
++    assert registered["enabled"] is False
++    assert registered["facts"]["rpm"]["records"][0]["provenance"] == "PROVIDER_DOCUMENTED"
++    assert registered["facts"]["shared_pool_identity"]["status"] == "UNKNOWN"
++    assert registered["facts"]["concurrency_limit"]["status"] == "UNKNOWN"
++
++    inventory = query(db, {"inventory": True})
++    pending = inventory["pending"][0]
++    assert pending["model_id"] == "sample-model"
++    assert pending["dispatch_status"] == "RESTRICTED"
++    assert pending["evaluation_status"] == "INSUFFICIENT_EVIDENCE"
++    assert pending["ranking"] == "UNRANKED"
++    known = next(row for row in inventory["catalog"] if row["model_id"] == "known-model")
++    assert known["access_policy"]["policy"] == "NORMAL"
++    assert known["capability_evidence"][0]["evidence_state"] == "UNVERIFIED"
++    assert inventory["dispatch_authority"] == "Scheduler"
++
++
++def test_registration_is_idempotent_but_cannot_change_model_provider_identity(tmp_path):
++    db = make_db(tmp_path)
++    payload = {"register_provider": {"provider": "p", "model_id": "m"}}
++    first = query(db, payload)
++    second = query(db, payload)
++    assert first["model_id"] == second["model_id"] == "m"
++    assert len(query(db, {"inventory": True})["pending"]) == 1
++    with pytest.raises(ValueError, match="another provider"):
++        query(db, {"register_provider": {"provider": "other", "model_id": "m"}})
++
++
++def test_provider_facts_preserve_conflicts_and_reject_secret_or_unproven_fields(tmp_path):
++    db = make_db(tmp_path)
++    for rpm, source in ((20, "source-a"), (30, "source-b")):
++        query(
++            db,
++            {
++                "register_provider": {
++                    "provider": "p",
++                    "model_id": "m",
++                    "facts": {
++                        "rpm": {
++                            "value": rpm,
++                            "provenance": "PROVIDER_DOCUMENTED",
++                            "source": source,
++                        }
++                    },
++                }
++            },
++        )
++    facts = query(db, {"inventory": True})["pending"][0]["facts"]["rpm"]
++    assert facts["status"] == "CONFLICTING"
++    assert {record["value"] for record in facts["records"]} == {20, 30}
++    query(
++        db,
++        {
++            "register_provider": {
++                "provider": "p",
++                "model_id": "m",
++                "facts": {
++                    "tpm": {
++                        "value": "UNKNOWN",
++                        "provenance": "PROVIDER_DOCUMENTED",
++                        "source": "source-c",
++                    }
++                },
++            }
++        },
++    )
++    tpm = query(db, {"inventory": True})["pending"][0]["facts"]["tpm"]
++    assert tpm["status"] == "UNKNOWN"
++    with pytest.raises(ValueError, match="Unsupported provider fact field"):
++        query(
++            db,
++            {
++                "register_provider": {
++                    "provider": "p",
++                    "model_id": "m",
++                    "facts": {
++                        "api_key": {
++                            "value": "never-store",
++                            "provenance": "LOCALLY_CONFIGURED",
++                            "source": "config",
++                        }
++                    },
++                }
++            },
++        )
++    with pytest.raises(ValueError, match="allowed provenance"):
++        query(
++            db,
++            {
++                "register_provider": {
++                    "provider": "p",
++                    "model_id": "m",
++                    "facts": {"rpm": {"value": 20, "source": "unclassified"}},
++                }
++            },
++        )
++
++
++def test_route_preferences_and_access_policy_are_projected_separately_and_patch_merged(tmp_path):
++    db = make_db(tmp_path)
++    first = query(
++        db,
++        {
++            "propose_change": {
++                "priority": ["provider:p1"],
++                "tasks": {"consultation": ["model:consult" ]},
++                "disabled": ["model:blocked"],
++            }
++        },
++    )
++    query(db, {"approve_version": first["version"]}, operator=True)
++    query(db, {"activate_version": first["version"]}, operator=True)
++
++    before = query(db, {"preferences": True})
++    assert before["preferences"] == {
++        "global_priority": ["provider:p1"],
++        "task_priority": {"consultation": ["model:consult"]},
++    }
++    assert before["access_policy"] == {
++        "disabled": ["model:blocked"],
++        "critical_only": [],
++    }
++
++    second = query(
++        db,
++        {"propose_change": {"tasks": {"coding": ["model:coder"]}}},
++    )
++    assert second["after"] == {
++        "priority": ["provider:p1"],
++        "tasks": {
++            "consultation": ["model:consult"],
++            "coding": ["model:coder"],
++        },
++        "disabled": ["model:blocked"],
++    }
++    assert second["diff"] == {
++        "preferences": {
++            "task_priority": {
++                "before": {"consultation": ["model:consult"]},
++                "after": {
++                    "consultation": ["model:consult"],
++                    "coding": ["model:coder"],
++                },
++            }
++        }
++    }
++    validated = query(db, {"validate_version": second["version"]})
++    assert validated["valid"] is True
++    assert validated["fresh"] is True
++    assert validated["activatable"] is False
++    query(db, {"approve_version": second["version"]}, operator=True)
++    query(db, {"activate_version": second["version"]}, operator=True)
++    assert query(db, {"preferences": True})["preferences"]["task_priority"]["consultation"] == [
++        "model:consult"
++    ]
++
++
++def test_stale_proposal_cannot_be_approved_after_another_activation(tmp_path):
++    db = make_db(tmp_path)
++    stale = query(db, {"propose_change": {"priority": ["model:a"]}})
++    fresh = query(db, {"propose_change": {"disabled": ["model:b"]}})
++    query(db, {"approve_version": fresh["version"]}, operator=True)
++    query(db, {"activate_version": fresh["version"]}, operator=True)
++    with pytest.raises(ValueError, match="Stale proposal"):
++        query(db, {"approve_version": stale["version"]}, operator=True)
++
++
++def test_history_explanation_and_evidence_review_keep_unknowns_explicit(tmp_path):
++    db = make_db(tmp_path)
++    context = {"classes": {"task-1": "coding"}, "providers": {"m": "p"}}
++    report = {
++        "status": "SUCCEEDED",
++        "task_count": 1,
++        "model_calls": 1,
++        "task_outputs": {
++            "task-1": {
++                "status": "success",
++                "acceptance_outcome": "passed",
++                "attempts": [
++                    {
++                        "number": 1,
++                        "selected_model": "m",
++                        "provider": "p",
++                        "execution_mode": "AGENTIC",
++                        "adapter_invoked": True,
++                        "invocation_outcome": "COMPLETED_SUCCESSFULLY",
++                        "execution_outcome": "succeeded",
++                        "acceptance_outcome": "passed",
++                        "settlement": "CONSUMED",
++                        "routing": {
++                            "reason": "best eligible evidence",
++                            "rejected": [{"model_id": "n", "reasons": ["disabled"]}],
++                            "capability": "VERIFIED",
++                            "quality_source": "local controlled evidence",
++                            "access": "NORMAL",
++                            "capacity": "INTERNAL_CAPACITY_OK",
++                            "upstream_quota": "UNKNOWN",
++                        },
++                        "token_usage": {"accounting": "UNKNOWN", "total_tokens": None},
++                    }
++                ],
++            }
++        },
++    }
++    with sqlite3.connect(db) as conn:
++        conn.execute(
++            "CREATE TABLE host_runs(run TEXT PRIMARY KEY,context TEXT,report TEXT)"
++        )
++        conn.execute(
++            "CREATE TABLE host_delivery(run TEXT PRIMARY KEY,output_hash TEXT,validated_at TEXT)"
++        )
++        conn.execute(
++            "INSERT INTO host_runs VALUES(?,?,?)",
++            ("run-1", json.dumps(context), json.dumps(report)),
++        )
++        conn.execute(
++            "INSERT INTO host_delivery VALUES(?,?,?)", ("run-1", "hash", "validated")
++        )
++        conn.execute(
++            "INSERT INTO host_runs VALUES(?,?,?)", ("run-incomplete", None, None)
++        )
++
++    inspected = query(db, {"inspect_run": "run-1"})
++    attempt = inspected["route_explanation"]["tasks"][0]["attempts"][0]
++    assert inspected["status"] == "SUCCEEDED"
++    assert attempt["route_reason"] == "best eligible evidence"
++    assert attempt["rejected_candidates"][0]["model_id"] == "n"
++    assert attempt["provider_quota_state"] == "UNKNOWN"
++    assert inspected["delivery"]["ui_acknowledged"] == "UNKNOWN"
++
++    evidence = query(db, {"evidence_review": "m"})
++    assert evidence["samples"] == 1
++    assert evidence["evidence_type"] == "CONDITIONAL_EXECUTION_OBSERVATIONS"
++    assert evidence["quality_score"] == "NOT_PRODUCED"
++    assert evidence["comparative_change"] is False
++    report["task_outputs"]["task-1"]["attempts"].append(
++        {"selected_model": "m", "adapter_invoked": "UNKNOWN"}
++    )
++    with sqlite3.connect(db) as conn:
++        conn.execute("UPDATE host_runs SET report=? WHERE run='run-1'", (json.dumps(report),))
++    assert query(db, {"evidence_review": "m"})["samples"] == 1
++
++    latest = query(db, {"latest_run": True})
++    assert latest["run_id"] == "run-incomplete"
++    assert latest["status"] == "INCOMPLETE"
++    assert latest["route_explanation"]["status"] == "INCOMPLETE"
++
++
++def test_legacy_pending_models_schema_migrates_without_losing_records(tmp_path):
++    db = str(tmp_path / "legacy.db")
++    with sqlite3.connect(db) as conn:
++        conn.execute(
++            "CREATE TABLE pending_models(model TEXT PRIMARY KEY,provider TEXT,source TEXT)"
++        )
++        conn.execute(
++            "INSERT INTO pending_models VALUES(?,?,?)", ("legacy-model", "legacy-provider", "old source")
++        )
++    entry = query(db, {"inventory": True})["pending"][0]
++    assert entry["model_id"] == "legacy-model"
++    assert entry["provider"] == "legacy-provider"
++    assert entry["registration_status"] == "REGISTERED"
++    assert entry["dispatch_status"] == "RESTRICTED"
++    assert entry["facts"]["rpm"]["status"] == "UNKNOWN"
++
++
++def test_provider_fact_values_are_bounded_and_non_structured(tmp_path):
++    db = make_db(tmp_path)
++    for value in (None, {"api_key": "not-allowed"}, ["ok", {"nested": "object"}]):
++        with pytest.raises(ValueError):
++            query(
++                db,
++                {
++                    "register_provider": {
++                        "provider": "p",
++                        "model_id": "m",
++                        "facts": {
++                            "quota_scope": {
++                                "value": value,
++                                "provenance": "LOCALLY_CONFIGURED",
++                                "source": "local inventory",
++                            }
++                        },
++                    }
++                },
++            )
++
++
++def test_query_rejects_multiple_or_non_object_operations(tmp_path):
++    db = make_db(tmp_path)
++    with pytest.raises(ValueError, match="Exactly one"):
++        query(db, {"inventory": True, "preferences": True})
++    with pytest.raises(ValueError, match="Exactly one"):
++        query(db, ["inventory"])
++
++
++def test_skill_bridge_reads_current_registry_without_exposing_credentials(tmp_path):
++    import os
++    import subprocess
++    import sys
++    from pathlib import Path
++
++    home = tmp_path / "hermes-home"
++    registry = home / "skills/model-routing-policy/registry.json"
++    registry.parent.mkdir(parents=True)
++    registry.write_text(
++        json.dumps(
++            {
++                "models": [
++                    {
++                        "model_id": "current-model",
++                        "provider": "current-provider",
++                        "route_name": "current-alias",
++                        "usage_mode": "disabled",
++                        "enabled": False,
++                        "shared_quota_group": "pool-1",
++                        "api_key": "must-not-leak",
++                        "credential_identity": "must-not-leak-either",
++                        "capacity": {
++                            "rpm": 12,
++                            "remaining": 4,
++                            "source": "local operator note",
++                            "quota_scope": {"api_key": "hidden-in-malformed-value"},
++                            "api_key": "nested-secret",
++                        },
++                        "evaluation": {
++                            "score": 72,
++                            "method": "controlled sample",
++                            "prompt": "must-not-leak",
++                        },
++                    }
++                ]
++            }
++        )
++    )
++    worker = Path(__file__).parents[1] / "skills/model-intelligence/worker.py"
++    env = dict(os.environ, HERMES_HOME=str(home))
++    result = subprocess.run(
++        [sys.executable, "-IB", str(worker)],
++        input=json.dumps({"inventory": True}),
++        text=True,
++        capture_output=True,
++        check=True,
++        env=env,
++    )
++    output = json.loads(result.stdout)
++    configured = output["configured_registry"]
++    assert configured["status"] == "AVAILABLE"
++    assert configured["model_count"] == 1
++    entry = configured["models"][0]
++    assert entry["model_id"] == "current-model"
++    assert entry["capacity"] == {
++        "rpm": 12,
++        "remaining": 4,
++        "source": "local operator note",
++        "invalid_fields": ["quota_scope"],
++    }
++    assert "approved comparative score or ranking" in configured["evaluation_interpretation"]
++    assert entry["evaluation"] == {
++        "score": 72,
++        "method": "controlled sample",
++    }
++    assert "api_key" not in result.stdout
++    assert "credential_identity" not in result.stdout
++    assert "must-not-leak" not in result.stdout
++    assert "nested-secret" not in result.stdout
++    assert "hidden-in-malformed-value" not in result.stdout
++
++
++def test_skill_bridge_rejects_non_finite_registry_values(tmp_path):
++    import os
++    import subprocess
++    import sys
++    from pathlib import Path
++
++    home = tmp_path / "hermes-home"
++    registry = home / "skills/model-routing-policy/registry.json"
++    registry.parent.mkdir(parents=True)
++    registry.write_text('{"models":[{"model_id":"bad","provider":"p","capacity":{"rpm":NaN}}]}')
++    worker = Path(__file__).parents[1] / "skills/model-intelligence/worker.py"
++    env = dict(os.environ, HERMES_HOME=str(home))
++    result = subprocess.run(
++        [sys.executable, "-IB", str(worker)],
++        input=json.dumps({"inventory": True}),
++        text=True,
++        capture_output=True,
++        check=True,
++        env=env,
++    )
++    output = json.loads(result.stdout)
++    assert output["configured_registry"]["status"] == "INVALID"
++    assert "NaN" not in result.stdout
++
++
++def test_skill_bridge_reports_missing_registry_and_rejects_operator_actions(tmp_path):
++    import os
++    import subprocess
++    import sys
++    from pathlib import Path
++
++    home = tmp_path / "hermes-home"
++    home.mkdir()
++    worker = Path(__file__).parents[1] / "skills/model-intelligence/worker.py"
++    env = dict(os.environ, HERMES_HOME=str(home))
++    inventory = subprocess.run(
++        [sys.executable, "-IB", str(worker)],
++        input=json.dumps({"inventory": True}),
++        text=True,
++        capture_output=True,
++        check=True,
++        env=env,
++    )
++    assert json.loads(inventory.stdout)["configured_registry"]["status"] == "NOT_FOUND"
++    approval = subprocess.run(
++        [sys.executable, "-IB", str(worker)],
++        input=json.dumps({"approve_version": "candidate"}),
++        text=True,
++        capture_output=True,
++        check=False,
++        env=env,
++    )
++    assert approval.returncode != 0
++    assert "trusted operator console" in approval.stderr

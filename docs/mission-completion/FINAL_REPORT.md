@@ -1,3 +1,5 @@
+Historical revision only. M1–M4 remain controlled evidence. See [current status](../PROJECT_STATUS.md).
+
 # Mission completion — checked native execution
 
 ## 1. Executive verdict
