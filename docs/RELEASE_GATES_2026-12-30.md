@@ -1,6 +1,6 @@
 # CLI release gates — 2026-12-30
 
-This is a capability crosswalk, not a count of passed catalog scenarios. The owner requires CLI/CMD only; no Desktop test is authorized. Source is the canonical checkout on master, implementation baseline39132db plus reviewed completion changes. Owner-authorized policy publication03a7ad3 is verified on origin/master; implementation publication follows final gates.
+This is a capability crosswalk, not a count of passed catalog scenarios. The owner requires CLI/CMD only; no Desktop test is authorized. Source is the canonical checkout on master, implementation baseline39132db plus reviewed completion changes. Owner-authorized policy publication03a7ad3 is verified on origin/master; implementation d461934c3d31da99ac0ec25e2f7492a664ecb9ae is also pushed and remote-verified after final gates.
 
 |Required behavior|Concrete evidence|Boundary / remaining gap|
 |---|---|---|
