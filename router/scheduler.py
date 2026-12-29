@@ -573,6 +573,12 @@ class Scheduler:
                     eligible.append(candidate)
                 else:
                     candidate.rejection_reasons.append("internal_capacity_exceeded")
+                    # Completion can free width between the first admission read
+                    # and the contention query. Retry scheduling if it is open now;
+                    # the subsequent reservation still atomically revalidates it.
+                    if self.inventory_order and self._pool_open(
+                            conn, candidate.quota_identity, datetime.now(UTC)):
+                        self.waitable = True
                     if self.inventory_order and (candidate.model_id != self.main_model or len(ranked) == 1):
                         pool = candidate.quota_identity
                         if (contract.constraints or {}).get("wait") and available(

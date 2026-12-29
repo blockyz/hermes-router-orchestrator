@@ -55,6 +55,14 @@ def main():
         if tool_name not in ("delegate_task", "ask_model_once"):
             return  # Allow
 
+        # The documented session-Main exemption must not depend on a legacy DB.
+        # Explicit selectors (including malformed/empty values) remain checked.
+        if tool_name == "delegate_task" and all(
+                task.get("option") is None for task in tool_input.get("tasks", [])):
+            return
+        if tool_name == "ask_model_once" and tool_input.get("model_route") is None:
+            return
+
         # Check SQLite availability
         if not os.path.exists(ROUTER_DB):
             _block(f"ROUTER_DB not found at {ROUTER_DB}")

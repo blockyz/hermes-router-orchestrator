@@ -1,6 +1,6 @@
 # CLI release gates — 2026-12-30
 
-This is a capability crosswalk, not a count of passed catalog scenarios. The owner requires CLI/CMD only; no Desktop test is authorized. Source is the canonical checkout, HEAD39132db plus preserved dirty candidate changes. No commit or publication yet.
+This is a capability crosswalk, not a count of passed catalog scenarios. The owner requires CLI/CMD only; no Desktop test is authorized. Source is the canonical checkout on master, implementation baseline39132db plus reviewed completion changes. Owner-authorized policy publication03a7ad3 is verified on origin/master; implementation publication follows final gates.
 
 |Required behavior|Concrete evidence|Boundary / remaining gap|
 |---|---|---|
@@ -16,9 +16,9 @@ This is a capability crosswalk, not a count of passed catalog scenarios. The own
 |Operator preference/version/rollback/revocation|tests/test_intelligence_flow.py; tests/test_model_intelligence_e2e.py; workflow tests; operator-controls.xml39passed|Controlled operator console and routed runtime, no production activation|
 |Independent review|sa-0-dfcb1852 found one P2, repaired and regression verified; no hook finding|Latest sol xi boundary review found no concrete remaining defect,76focused tests passed; separate usability review found terminal diagnostic misclassification, repaired with RED/GREEN|
 |Initial provider assessment|27 supplied providers, static documentary JSON and report|No new provider tests, no auto-rescoring; incomplete capability remains explicit|
-|Reproducible installation|desktop_router/install.py, cli_acceptance.py, installed offline Host smoke exit0|Fresh disposable-home install and bundled installed-Host offline smoke passed; normal profile not activated. Trusted operator console remains in retained source checkout, explicitly documented|
+|Reproducible installation|desktop_router/install.py, cli_acceptance.py, installed offline Host smoke exit0|Fresh disposable-home install and bundled installed-Host offline smoke passed; normal profile not activated. Both installers now include the exact trusted operator console and adjacent runtime; isolated installed approval/activation/rollback and refusal controls pass|
 |Formal models|Five finite historical TLC checks recorded in checkpoint|Bounded state exploration, not proof of Python/SQLite/upstream|
-|Full regression|solxi-reviewed-full.xml957tests +3subtests198.39s; Ruff and configured Mypy64 plus MI worker passed|Final reviewed diagnostic repair included; subsequent changes are docs only|
+|Full regression|master-final.xml967tests +3subtests247.98s; Ruff, configured Mypy64 plus MI worker, compileall passed|Final reviewed diagnostic repair included; subsequent changes are docs only|
 
 ## Publication policy
 

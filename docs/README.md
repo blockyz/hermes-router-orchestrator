@@ -19,4 +19,8 @@ Read the contract and status before the detailed references. Desktop ingress is 
 - [PRODUCT_VALIDATION_PROTOCOL.md](PRODUCT_VALIDATION_PROTOCOL.md)
 - [PRODUCT_VALUE_AND_DIFFERENTIATION.md](PRODUCT_VALUE_AND_DIFFERENTIATION.md)
 
+Current owner-authorized [static documentary assessment](INITIAL_DOCUMENTARY_ASSESSMENT_2026-12-30.md) lists all27 supplied providers without new provider tests; ordinary execution reports do not refresh scores automatically.
+
+Latest bounded route diagnostics: [2026-12-29](PROVIDER_REVIEW_2026-12-29.md).
+
 Historical only: 07, 08, 10, all dated reports, provider snapshots, readiness/failure/principle matrices, mission-completion and engineering-evidence. Migration instructions and package hashes refer to original bytes.

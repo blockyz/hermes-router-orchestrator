@@ -48,11 +48,34 @@ The managed Router's main-model gate (`desktop_router/worker.py` + `router/regis
 
 Without these, the managed path returns `BLOCKED` ("No authorized route with current capacity and verified binding").
 
-## Feasible engineering resolution (exact next step)
+## Managed binding applied (user-approved, 2026-12-28)
 
-Add the operator-reviewed managed binding for `sealion coding` to the **live** registry, after:
-1. **Backing up** `registry.json` (preserve existing evidence).
-2. **Verifying compatibility** with a controlled test registry (no live model calls).
-3. **User approval** for this production-sensitive change.
+Backup: `.backup/registry.json.pre-managed-binding-20261228-071853` (51,750 bytes).
+Live registry modified to add the operator-reviewed managed binding for `sealion coding`:
 
-Then submit one bounded natural-language task through `/advanced-router-orc` in a new test session and trace it through the managed Host → Scheduler → Admission → Worker → Tool → SQLite ledger → Desktop reply.
+| Field | Value |
+|---|---|
+| `managed_worker` | `true` |
+| `enabled` | `true` |
+| `usage_mode` | `active` |
+| `verified_method` | `AGENTIC` |
+| `verified_capability` | `ROUTINE_CODING` |
+| `evidence_source` | `local-benchmark:2026-12-17T23:46:25Z` |
+| `route_name` | `sealion coding` |
+| `tool_calling` | `true` (bool; was the string `verified`) |
+| `capacity` | fresh operator allocation (rpm=10, concurrency=4, remaining=10, window 60s) |
+
+Modified live registry SHA256: `7195b65d…` (full hash in git log of this edit).
+
+## Controlled verification (no live model calls)
+
+A controlled managed workspace run against the **real** registry (mock wire, temp ledger) confirmed the full managed path:
+- `managed_evidence()` returns `CapabilityEvidence(ROUTINE_CODING, AGENTIC)`.
+- Scheduler discovers and selects `sealion coding` (AGENTIC/coding).
+- Grant issued, `managed_sends` fenced, `pool_calls` recorded, `quota_reservations` created.
+- `adapter_invoked=True`, `invocation_outcome=COMPLETED_SUCCESSFULLY`, `settlement=CONSUMED`.
+- Full test suite still green: `desktop_router/` + `orchestrator/tests/test_runtime.py` = **77 passed**; `desktop_router/test_workspace.py` = **19 passed**.
+
+## Exact next executable step
+
+Submit one bounded natural-language task through `/advanced-router-orc` in a new test session in the running Hermes, with a **workspace contract** (task_class=coding, AGENTIC), `recover:true`, and the `--allow-main` prefix. Refresh the `capacity.observed_at` on `sealion coding` immediately before the send (300 s freshness window). Trace it Host → Scheduler → Admission → Worker → Tool → SQLite ledger → Desktop reply.

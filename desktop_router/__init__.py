@@ -1,6 +1,7 @@
 """Explicit Desktop invocation guard and leased-turn delivery integration."""
 
 import json
+import logging
 import os
 import subprocess
 import sys
@@ -80,14 +81,16 @@ CHILD = {
         "category": {"type": "string", "pattern": "^[a-z][a-z0-9_-]{0,47}$"},
         "dependencies": {"type": "array", "items": {"type": "string"}},
         "expected": {"type": "string"},
-        "deliverable": {"enum": ["text", "json-object"]},
+        "deliverable": {"enum": ["text", "json-object"],
+                        "description": "Terminal text-only child. Never include with workspace, expected or csv_row."},
         "csv_row": {
             "type": "array",
             "minItems": 1,
             "maxItems": 128,
             "items": {"type": "string"},
         },
-        "workspace": WORKSPACE,
+        "workspace": {"oneOf": [WORKSPACE, {"type": "object", "additionalProperties": False,
+                       "required": ["project"], "properties": {"project": {"type": "string"}}}]},
     },
 }
 SCHEMA["parameters"]["properties"]["contract"]["oneOf"].append(
@@ -172,8 +175,15 @@ def register(ctx):
     def check(tool_name, args, session_id="", turn_id="", tool_call_id="", **kw):
         if tool_name != TOOL:
             return
+        logging.getLogger(__name__).info("Managed pre-tool: session=%s turn=%s call_present=%s",
+                                         session_id, turn_id, bool(tool_call_id))
         with lock:
             active, expiry, allow_main = pending.pop(session_id, (None, 0, False))
+            # Native CLI pre_llm hooks may omit user_message. The leased Host
+            # bridge already authenticated this exact session/turn from input.
+            bound = turns.get((session_id, turn_id)) if host else None
+            if active is None and bound is not None and not bound.bare:
+                active, expiry, allow_main = turn_id, bound.deadline, bound.allow_main
             if (
                 not tool_call_id
                 or not turn_id
@@ -219,6 +229,7 @@ def register(ctx):
             if "tasks" not in args.get("contract", {}):
                 return json.dumps({"error": "Managed Host requires tasks schema"})
             turn.fingerprint = delivery.digest(claim[1])
+            turn.invocation = json.loads(claim[1])
             try:
                 result = launch(
                     args, json.dumps([session_id, claim[3]]), allow_main=turn.allow_main,
@@ -258,12 +269,22 @@ def launch(args, origin, *, allow_main=False, main_model=None):
 
     home = get_hermes_home().resolve()
     model = load_config()["model"]
-    if (
-        model.get("base_url") != BASE
-        or model.get("provider") != "cli-proxy"
-        or model.get("key_env") != KEY
-        or not get_env_value(KEY)
-    ):
+    selected = model.get("default") if main_model is None else main_model
+    # This explicitly named credential binds the Worker to BASE, independently
+    # of the session Main provider. Never borrow an unrelated Main credential.
+    key = os.environ.get(KEY) or get_env_value(KEY)
+    if not key and model.get("base_url") == BASE:
+        if model.get("provider") == "cli-proxy" and model.get("key_env") == KEY:
+            key = get_env_value(KEY)
+        elif model.get("provider") == "custom":
+            from hermes_cli.runtime_provider import resolve_runtime_provider
+
+            runtime = resolve_runtime_provider(
+                requested="custom", explicit_base_url=BASE, target_model=selected
+            )
+            if runtime.get("base_url") == BASE:
+                key = runtime.get("api_key")
+    if not isinstance(key, str) or not key.strip():
         return json.dumps({"error": "Configured local proxy unavailable"})
     state = home / "advanced-router-runtime"
     state.mkdir(exist_ok=True)
@@ -273,7 +294,7 @@ def launch(args, origin, *, allow_main=False, main_model=None):
         env["ROUTER_MAIN_MODEL"] = selected
     env["ROUTER_ALLOW_MAIN"] = "1" if allow_main else "0"
     env["ROUTER_ORIGIN"] = origin
-    env[KEY] = get_env_value(KEY)
+    env[KEY] = key
     env["HERMES_HOME"] = str(home)
     env["HERMES_ROUTER_DB"] = str(state / "router.db")
     worker = Path(__file__).with_name("worker.py")

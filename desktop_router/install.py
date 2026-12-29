@@ -13,12 +13,13 @@ mi = home / "skills/model-intelligence"
 if (plugin.exists() or skill.exists() or mi.exists()) and sys.argv[1:] != ["--sync"]:
     raise SystemExit("Refusing to overwrite an existing installation")
 plugin.mkdir(parents=True, exist_ok=True)
-for name in ("plugin.yaml", "__init__.py", "worker.py", "workspace.py", "delivery.py"):
+for name in ("plugin.yaml", "__init__.py", "worker.py", "workspace.py", "project.py", "delivery.py"):
     copyfile(source / name, plugin / name)
 root = source.parent
 for path in [
     root / "wp2a_entry_point.py",
     root / "wp2a_fixture.py",
+    root / "scripts/router_operator.py",
     *(root / "router").glob("*.py"),
     *(root / "orchestrator").glob("*.py"),
 ]:

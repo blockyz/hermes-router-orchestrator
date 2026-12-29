@@ -1,0 +1,55 @@
+# CLI operator guide
+
+Status: candidate, not Product Complete. See [current evidence](CLI_COMPLETION_CHECKPOINT_2026-12-29.md). Run all commands from `X:/hermes-router-orchestrator`. No Desktop restart or test is needed. Do not copy credentials into commands or files.
+
+## Repository-contained acceptance installation
+
+`python3 scripts/cli_acceptance.py`
+
+This calls the installed `hermes config set` CLI and copies the candidate plugin/runtime and invocation skill to `data/runtime/hermes`. It deliberately selects SeaLion/local proxy for **this test home only**, bounds Host retries to one, disables outage recovery and fallback models. It does not provision registry evidence, capacity, project approval or credentials. It overwrites that test home's candidate files. Do not run against an active request. The bundled Windows layout is checked; unsupported installations stop rather than guess.
+
+Set `HERMES_HOME` to the absolute checkout path `X:/hermes-router-orchestrator/data/runtime/hermes` in the invoking shell. Obtain the matching installed Hermes Python/dependencies through the tested `scripts.cli_acceptance.host_environment()` helper; simply changing HERMES_HOME does not reproduce its Python environment on every Windows install.
+
+The tested public command shape is:
+
+`hermes chat --provider custom --base-url http://127.0.0.1:8317/v1 -m "sealion coding" -t advanced_router --ignore-rules --max-turns 4 --run-budget 200 -Q -q "/advanced-router-orc --allow-main --auto Return 17 only"`
+
+Credentials must already be available through the authorized process environment/provider resolver. Do not paste tokens into arguments. `--ignore-rules` is an acceptance-harness setting, not advice to disable project rules for normal work. A failed/unknown Run must be reconciled, not resent.
+
+## Other explicitly selected homes
+
+`desktop_router/install.py` requires HERMES_HOME, refuses existing plugin/skill installations unless explicitly passed `--sync`, and copies the plugin, runtime, invocation skill and model-intelligence skill. `python3 desktop_router/install.py` is a file installation only; enable using `hermes plugins enable advanced-router-orc` with the **same explicit home**. It does not select Main, create approvals or certify routes. Back up and review an existing installation before any authorized sync. Do not change the user's normal profile implicitly.
+
+## Registry and capacity are separate gates
+
+The selected home's `skills/model-routing-policy/registry.json` must contain reviewed exact proxy aliases, active access policy, managed method/capability evidence and shared quota groups. AGENTIC requires tool capability and at least five effective RPM. A one-shot answer is not Agentic qualification. Disabled, protected and retired routes remain excluded; never turn exploratory diagnostic scores into approvals.
+
+Fresh operator snapshot allocations must reflect a separately authorized local call envelope, with a source, observed timestamp, remaining calls, RPM and concurrency. Snapshot evidence expires after 300 seconds; cold CLI startup can outlast it. An explicitly reviewed `allocation_type:"rolling-local"` is instead a standing local rate/concurrency policy, not a claim of remaining upstream quota; current route/config projection and atomic ledger limits are still required. Never refresh an active request's allocation or use a new alias to escape uncertainty. Provider headroom is UNKNOWN unless independently observed. Shared groups coordinate aliases, not unrelated clients outside this ledger.
+
+## Approved project edits
+
+Review the trusted home's `router-projects.json` before sending. Each project ID binds absolute root, existing editable paths, immutable inputs, absolute executable argv checks and explicit `execute_generated_code:true`. Optional operator output budget is integer 1–8192 (default 1024). This executes generated code with user privileges; staging is **not a sandbox**. No secrets or production data. Multi-file delivery is not globally atomic.
+
+The planner supplies `task` and `contract` only. `contract.tasks` contains exactly one criterion per child. Project children contain `workspace:{"project":"approved-id"}`, never `deliverable` as well. `recover`, `parallel` and `wait` belong inside `contract`. Only the literal --allow-main grants Main fallback permission, and normal eligibility still applies.
+
+## Evidence and recovery
+
+The active home's `advanced-router-runtime/router.db` records host_runs, task_history, reservations and managed receipts. Inspect using `/model-intelligence {"inspect_run":"<run_id>"}` or `{"latest_run":true}`. Inspection includes a finite-code `diagnostics` summary with counts, admission blockers and next action, without copying raw error text. `PROHIBITED_UNKNOWN_OUTCOME` / `RECONCILE_WITHOUT_REPLAY` means preserve exposure and obtain authoritative reconciliation; it never authorizes a resend. No accepted output is substituted for a failed managed turn. NULL report or uncertain dispatch means no replay. A CONSUMED reservation means local accounting, not accepted content. A successful delivery requires passed check_fix, matching final candidate, guarded file delivery and Host receipt validation. Preserve rejected outputs and errors; do not grade them as successful transport alone.
+
+## Installed trusted operator console
+
+Both installers package the unchanged trusted console and its runtime. With the intended `HERMES_HOME` and compatible Hermes Python/dependencies, run `python3 -IB "$HERMES_HOME/plugins/advanced-router-orc/runtime/scripts/router_operator.py" <operation> <version_id>` in an interactive terminal. The installed console resolves its adjacent installed runtime; the source checkout is not required. From the canonical checkout, `python3 -IB scripts/router_operator.py <operation> <version_id>` remains supported. Supported operations are `approve_version`, `activate_version` and `rollback_to`. Review the displayed diff and type the exact requested confirmation. Never execute operator changes through chat/Skill input or pipe approval text to stdin. No activation is implied by installation or a passing test.
+
+## Repeatable offline verification
+
+Set TMPDIR/TEMP/TMP to a directory under checkout `data/verification`, then run:
+
+`python3 -B -m pytest -q --ignore=data --tb=short`
+
+`python3 -m ruff check desktop_router router orchestrator scripts/cli_acceptance.py scripts/host_delivery_probe.py`
+
+`python3 -m mypy orchestrator router wp2a_entry_point.py wp2a_fixture.py`
+
+`git diff --check`
+
+Generated third-party tests under data are not repository tests. Controlled fixtures and green offline tests do not establish live provider reliability, >=5 measured RPM, balance, production activation or Product Complete.

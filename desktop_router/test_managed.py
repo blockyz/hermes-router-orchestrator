@@ -93,6 +93,98 @@ def job(tmp_path, monkeypatch):
     return run, rows, wire
 
 
+def test_join_uses_exact_children_whitespace_policy(job):
+    run, _rows, wire = job
+    wire.post.side_effect = [reply('\n\nALPHA'), reply('\n\nBETA')]
+    report = run(child('a', expected='ALPHA'), child('b', expected='BETA'),
+                 joined='ALPHA\nBETA')
+    assert report['parent_accepted']
+    assert report['joined_output'] == chr(10).join(['ALPHA', 'BETA'])
+    assert report['task_outputs']['a']['content'] == chr(10) * 2 + 'ALPHA'
+    import sqlite3
+    from pathlib import Path
+
+    from desktop_router.delivery import validate
+    with sqlite3.connect(registry.ROUTER_DB) as db:
+        fingerprint = db.execute('SELECT fingerprint FROM host_runs').fetchone()[0]
+    assert validate(Path(registry.ROUTER_DB), report['run_id'], fingerprint, report) == 'ALPHA' + chr(10) + 'BETA'
+    from copy import deepcopy
+
+    from desktop_router.delivery import UNKNOWN
+    args = {'task': 'release', 'contract': {'tasks': [child('a', expected='ALPHA'),
+            child('b', expected='BETA')], 'joined': 'ALPHA\nBETA'}}
+    assert validate(Path(registry.ROUTER_DB), report['run_id'], fingerprint, report, args) == 'ALPHA\nBETA'
+    wrong_args = deepcopy(args)
+    wrong_args['contract']['joined'] = 'BETA\nALPHA'
+    assert validate(Path(registry.ROUTER_DB), report['run_id'], fingerprint, report, wrong_args) == UNKNOWN
+    for mutation in ({'joined_parts': [['b', 'BETA'], ['a', 'ALPHA']], 'joined_output': 'BETA\nALPHA'},
+                     {'joined_output': None}, {'joined_output': '\n\nALPHA\nBETA',
+                     'joined_parts': [['a', '\n\nALPHA'], ['b', 'BETA']]}):
+        corrupt = deepcopy(report)
+        corrupt.update(mutation)
+        with sqlite3.connect(registry.ROUTER_DB) as db:
+            db.execute('UPDATE host_runs SET report=?', (json.dumps(corrupt),))
+        assert validate(Path(registry.ROUTER_DB), report['run_id'], fingerprint, corrupt, args) == UNKNOWN
+    for replacement in (None, [['a', 'ALPHA'], ['a', 'BETA']],
+                        [['a', 'ALTERED'], ['b', 'BETA']]):
+        corrupt = deepcopy(report)
+        corrupt['joined_parts'] = replacement
+        with sqlite3.connect(registry.ROUTER_DB) as db:
+            db.execute('UPDATE host_runs SET report=?', (json.dumps(corrupt),))
+        assert validate(Path(registry.ROUTER_DB), report['run_id'], fingerprint, corrupt) == UNKNOWN
+
+
+def test_capacity_released_between_admission_checks_is_retried(job, monkeypatch):
+    from orchestrator.operational_slice import Scheduler
+
+    run, rows, wire = job
+    rows[:] = [rows[-1]]
+    original = Scheduler._pool_open
+    checks = []
+
+    def released(self, conn, pool, now):
+        checks.append(pool)
+        return False if len(checks) == 1 else original(self, conn, pool, now)
+
+    monkeypatch.setattr(Scheduler, '_pool_open', released)
+    result = run(child(), recover=True, wait=True)
+    assert result['parent_accepted'], result
+    assert wire.post.call_count == 1
+
+
+def test_post_context_failure_stays_unknown(job, monkeypatch):
+    import sqlite3
+
+    from desktop_router import worker
+    run, _rows, wire = job
+
+    def uncertain(*args):
+        with sqlite3.connect(registry.ROUTER_DB) as db:
+            db.execute("UPDATE host_runs SET context='{}'")
+        raise ValueError('after dispatch boundary')
+
+    monkeypatch.setattr(worker, '_execute', uncertain)
+    with pytest.raises(ValueError):
+        run(child())
+    with sqlite3.connect(registry.ROUTER_DB) as db:
+        assert db.execute('SELECT report FROM host_runs').fetchone()[0] is None
+    wire.post.assert_not_called()
+
+
+def test_invalid_plan_is_durably_rejected_before_dispatch(job):
+    import sqlite3
+
+    from router import registry
+    run, _rows, wire = job
+    with pytest.raises(ValueError):
+        run(child(workspace={'project': 'absent'}))
+    with sqlite3.connect(registry.ROUTER_DB) as db:
+        report = json.loads(db.execute('SELECT report FROM host_runs').fetchone()[0])
+    assert report['status'] == 'BLOCKED'
+    assert report['model_calls'] == 0
+    wire.post.assert_not_called()
+
+
 @pytest.mark.parametrize("failures", range(4))
 def test_recovery_chain(job, failures):
     run, _, wire = job

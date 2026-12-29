@@ -53,6 +53,7 @@ def test_durable_delivery(job, tmp_path, monkeypatch, fault):  # noqa: F811
         wire,
         origin=json.dumps(["s", "t"]),
     )
+    turn.invocation = args
     turn.fingerprint = gate.digest(json.dumps(args, sort_keys=True))
     if fault == "wrong_contract":
         turn.fingerprint = "different"

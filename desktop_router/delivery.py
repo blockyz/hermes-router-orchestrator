@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import logging
 import sqlite3
 from contextlib import closing
 from contextvars import ContextVar
@@ -19,7 +20,7 @@ def digest(text):
     return hashlib.sha256(text.encode()).hexdigest()
 
 
-def validate(path, run, fingerprint, receipt):
+def validate(path, run, fingerprint, receipt, invocation=None):
     """One read snapshot. No creation, recovery, approval, or retry here."""
     with closing(
         sqlite3.connect(path.as_uri() + "?mode=ro", uri=True, timeout=1)
@@ -68,6 +69,19 @@ def validate(path, run, fingerprint, receipt):
             "SELECT count(*) FROM managed_sends WHERE run=?", (run,)
         ).fetchone()[0]
     outputs = report["task_outputs"]
+    if invocation is not None:
+        if digest(json.dumps(invocation, sort_keys=True)) != fingerprint:
+            return UNKNOWN
+        contract = invocation.get("contract", {})
+        if "joined" in contract:
+            required = [[task["id"], outputs[task["id"]]["content"].strip()
+                         if isinstance(task.get("expected"), str)
+                         else outputs[task["id"]]["content"]]
+                        for task in contract["tasks"]]
+            if (report.get("joined_parts") != required
+                    or report.get("joined_output") != contract["joined"]
+                    or "\n".join(part for _, part in required) != contract["joined"]):
+                return UNKNOWN
     if (
         not outputs
         or len(outputs) != report["task_count"]
@@ -141,7 +155,29 @@ def validate(path, run, fingerprint, receipt):
         if not isinstance(content, str) or not content.strip():
             return UNKNOWN
         results.append(content)
-    return UNKNOWN if evidence or any(remaining.values()) else "\n".join(results)
+    if evidence or any(remaining.values()):
+        return UNKNOWN
+    joined = report.get("joined_output")
+    if joined is not None:
+        parts = report.get("joined_parts")
+        if (report.get("parent_accepted") is not True or not isinstance(joined, str)
+                or not isinstance(parts, list) or len(parts) != len(outputs)):
+            return UNKNOWN
+        seen = set()
+        for item in parts:
+            if not isinstance(item, list) or len(item) != 2:
+                return UNKNOWN
+            task, part = item
+            if not isinstance(task, str) or task in seen or task not in outputs:
+                return UNKNOWN
+            raw = outputs[task]["content"]
+            if not isinstance(part, str) or part not in (raw, raw.strip()):
+                return UNKNOWN
+            seen.add(task)
+        if joined != "\n".join(part for task, part in parts):
+            return UNKNOWN
+        return joined
+    return "\n".join(results)
 
 
 class Turn:
@@ -152,6 +188,7 @@ class Turn:
         self.run = digest(json.dumps([sid, tid]))
         self.db = db
         self.fingerprint = None
+        self.invocation = None
         self.receipt = None
         self.answer = None
         self.started = monotonic()
@@ -192,7 +229,10 @@ class Turn:
                 if self.fingerprint is None or self.receipt == UNAVAILABLE:
                     self.answer = UNAVAILABLE
                 elif self.receipt and monotonic() < self.deadline:
-                    value = validate(self.db, self.run, self.fingerprint, self.receipt)
+                    if self.invocation is None:
+                        return self.answer
+                    value = validate(self.db, self.run, self.fingerprint, self.receipt,
+                                     self.invocation)
                     if isinstance(value, str) and value.strip():
                         if value not in (UNKNOWN, UNAVAILABLE):
                             # Record eligibility, not an unobservable UI acknowledgement.
@@ -237,6 +277,36 @@ def explicit(value):
     )
 
 
+def nested_names(data):
+    """Read the Host's JSON-string-compatible deferred calls envelope."""
+    if not isinstance(data, dict) or set(data) != {"calls"}:
+        return []
+    calls = data["calls"]
+    if isinstance(calls, str):
+        calls = json.loads(calls)
+    if not isinstance(calls, list):
+        return []
+    return [entry["name"] for entry in calls]
+
+
+def schema_discovery(message):
+    """Permit only metadata lookup for this tool, never arbitrary discovery."""
+    try:
+        (call,) = message.tool_calls
+        args = call.function.arguments
+        args = json.loads(args) if isinstance(args, str) else args
+        if call.function.name == "tool_describe":
+            return args == {"names": [TOOL]}
+        if call.function.name == "tool_search":
+            return (isinstance(args, dict) and not args.keys() - {"queries", "limit"}
+                    and args.get("queries") == [TOOL]
+                    and type(args.get("limit", 1)) is int
+                    and args.get("limit", 1) == 1)
+    except (ValueError, TypeError, AttributeError):
+        pass
+    return False
+
+
 def install(loop):
     """Bind once to the leased conversation, not to a disposable ToolRegistry entry."""
     # Re-registering the tool does not replace an in-flight gate.
@@ -263,15 +333,19 @@ def install(loop):
             return tools(agent, **kw)
         msg = kw["assistant_message"]
         msg.content = ""
+        if (schema_discovery(msg) and turn.fingerprint is None
+                and getattr(turn, "discoveries", 0) < 2):
+            turn.discoveries = getattr(turn, "discoveries", 0) + 1
+            return tools(agent, **kw)
         # Only one managed call. No implicit delegation or mixed batches.
         names = [call.function.name for call in msg.tool_calls]
+        logging.getLogger(__name__).info("Managed tool round: names=%s discoveries=%s", names,
+                                         getattr(turn, "discoveries", 0))
         if names == ["tool_call"]:
             try:
                 args = msg.tool_calls[0].function.arguments
                 data = json.loads(args) if isinstance(args, str) else args
-                if set(data) == {"calls"} and [
-                    entry["name"] for entry in data["calls"]
-                ] == [TOOL]:
+                if nested_names(data) == [TOOL]:
                     names = [TOOL]
             except (ValueError, TypeError, KeyError):
                 pass
@@ -297,6 +371,7 @@ def install(loop):
             )
         else:
             verdict = tools(agent, **kw)
+        logging.getLogger(__name__).info("Managed tool verdict: action=%s", getattr(verdict, "action", None))
         verdict.action = "break"
         verdict.final_response = turn.finish()
         append_message(

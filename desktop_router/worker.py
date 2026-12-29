@@ -129,7 +129,15 @@ def plan(spec, run):
             else:
                 sys.path.insert(0, str(Path(__file__).resolve().parent))
                 from workspace import Workspace
-            scope = Workspace(item["workspace"], name)
+            project_scope = set(item["workspace"]) == {"project"}
+            if project_scope:
+                if __package__:
+                    from .project import Project
+                else:
+                    from project import Project
+                scope = Project(item["workspace"], name)
+            else:
+                scope = Workspace(item["workspace"], name)
             scope.iterative = True
             criterion = AcceptanceCriterion(
                 "workspace-cases",
@@ -142,7 +150,9 @@ def plan(spec, run):
                     task_id=name,
                     parent_request_id=run,
                     objective=scope.prompt(item["objective"])
-                    + " First call check_fix with proposed source. Correct failures and return the tested source as JSON.",
+                    + (" First call check_fix with source containing a JSON file mapping. Return the tested files as JSON."
+                       if project_scope else
+                       " First call check_fix with proposed source. Correct failures and return the tested source as JSON."),
                     dependencies=item.get("dependencies", []),
                     expected_artifacts=[Artifact(name, name + ".txt")],
                     required_capability="ROUTINE_CODING",
@@ -153,7 +163,7 @@ def plan(spec, run):
                     fallback_policy="exhaust" if spec.get("recover") else None,
                     constraints={
                         "workspace": item["workspace"],
-                        "max_output_tokens": 1024,
+                        "max_output_tokens": scope.max_output_tokens if project_scope else 1024,
                         "max_iterations": 4,
                     },
                 )
@@ -264,7 +274,19 @@ def execute(args, work, catalog, cfg, inventory, wire, *, origin=None):
         conn.execute(
             "INSERT INTO host_runs(run,fingerprint) VALUES(?,?)", (run, fingerprint)
         )
-    result = _execute(args, work, catalog, cfg, inventory, wire, run)
+    try:
+        result = _execute(args, work, catalog, cfg, inventory, wire, run)
+    except (ValueError, TypeError, KeyError, OSError):
+        # Context is committed before any dispatch. Only preflight failures
+        # may be classified as definitively unsent; later errors stay UNKNOWN.
+        with closing(sqlite3.connect(db)) as conn, conn:
+            conn.execute(
+                "UPDATE host_runs SET report=? WHERE run=? AND context IS NULL",
+                (json.dumps({"run_id": run, "status": "BLOCKED",
+                             "parent_accepted": False, "model_calls": 0,
+                             "outcome": "Preflight rejected; no dispatch"}), run),
+            )
+        raise
     # Keep output artifacts, not planner prompts or injected workspace source.
     result.pop("objective", None)
     if isinstance(result.get("task_results"), dict):
@@ -458,6 +480,10 @@ def _execute(args, work, catalog, cfg, inventory, wire, run):
                     raise ValueError("Ambiguous inventory")
                 models[model] = provider
                 evidence.append(entry)
+                for method in ("AGENTIC", "ONE_SHOT"):
+                    extra = registry.managed_evidence(row, mode=method)
+                    if extra is not None and extra != entry:
+                        evidence.append(extra)
             continue
         if (
             provider == "sealion"
@@ -529,7 +555,7 @@ def _execute(args, work, catalog, cfg, inventory, wire, run):
                 (model, provider),
             ).rowcount
         if current:
-            binding = next((e for e in evidence if e.model_id == model), None)
+            route_evidence = [e for e in evidence if e.model_id == model]
             grants[model] = issue_grant(
                 model,
                 provider,
@@ -537,10 +563,10 @@ def _execute(args, work, catalog, cfg, inventory, wire, run):
                 run,
                 "advanced-router-orc",
                 sum(2 * t.constraints["max_iterations"] - 1 for t in tasks),
-                1024,
+                max(t.constraints["max_output_tokens"] for t in tasks),
                 ttl_minutes=3,
-                execution_modes=binding.adapter if binding else "AGENTIC",
-                allowed_task_classes=binding.task_class if binding else "coding",
+                execution_modes=",".join(sorted({e.adapter for e in route_evidence})) if route_evidence else "AGENTIC",
+                allowed_task_classes=",".join(sorted({e.task_class for e in route_evidence})) if route_evidence else "coding",
                 db_path=db,
             )["grant_id"]
     if not grants:

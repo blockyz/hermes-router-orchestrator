@@ -30,6 +30,7 @@ def test_review_delivery(job, tmp_path):  # noqa: F811
         },
     }
     turn = delivery.Turn(None, "s", "t", db)
+    turn.invocation = args
     turn.fingerprint = delivery.digest(json.dumps(args, sort_keys=True))
     turn.receipt = execute(
         args,

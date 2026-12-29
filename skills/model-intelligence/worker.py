@@ -168,6 +168,94 @@ def _configured_registry(home: Path, unique_hook) -> dict[str, Any]:
         return {"status": "INVALID", "error": "Registry could not be parsed safely", "models": []}
 
 
+# Diagnostic vocabulary is deliberately local and finite: never classify error text.
+DIAGNOSTIC_FAILURES = frozenset({
+    "policy_rejection", "model_unavailable", "quota_exhausted", "rpm_rate_limit",
+    "concurrency_saturation", "auth_credential_failure", "network_failure",
+    "upstream_timeout", "provider_server_error", "empty_malformed_output",
+    "output_truncation", "contract_incompatibility", "quality_validation_failure",
+    "dispatch-claim", "tool-blocked", "unknown-outcome",
+})
+DIAGNOSTIC_BLOCKERS = frozenset({
+    "disabled", "retired", "reserved_requires_grant", "quarantined",
+    "unknown_access_policy", "empty_access_policy", "invalid_access_policy",
+    "unknown_execution_mode", "incompatible_execution_mode", "insufficient_evidence",
+    "unavailable_or_incompatible", "unverified_tool_route", "outside_host_inventory",
+    "agentic_requires_verified_tools_and_5rpm", "unsupported_task_category",
+    "previously_rejected_pool", "main_fallback_not_authorized",
+    "previously_rejected_route_or_pool", "different_continuation_route",
+    "no_current_route_evidence", "internal_capacity_exceeded", "main_held_in_reserve",
+})
+
+
+def _run_diagnostics(result: dict[str, Any]) -> dict[str, Any]:
+    """Project minimum-sufficient metadata; this is not admission or retry consent."""
+    report = result.get("report")
+    report = report if isinstance(report, dict) else {}
+    outputs = report.get("task_outputs")
+    outputs = outputs if isinstance(outputs, dict) else {}
+    tasks = [item for item in outputs.values() if isinstance(item, dict)]
+    attempts = [
+        attempt for task in tasks
+        for raw in [task.get("attempts")]
+        for attempt in (raw if isinstance(raw, list) else [])
+        if isinstance(attempt, dict)
+    ]
+    failures: set[str] = set()
+    blockers: set[str] = set()
+    for item in [*tasks, *attempts]:
+        category = item.get("failure_category")
+        if isinstance(category, str) and category in DIAGNOSTIC_FAILURES:
+            failures.add(category)
+        for field in ("routing", "recovery_routing"):
+            routing = item.get(field)
+            if not isinstance(routing, dict) or routing.get("capacity") != "NO_ELIGIBLE_MODEL":
+                continue
+            rejected = routing.get("rejected")
+            if not isinstance(rejected, list):
+                continue
+            for candidate in rejected:
+                reasons = candidate.get("reasons") if isinstance(candidate, dict) else None
+                if isinstance(reasons, list):
+                    blockers.update(reason for reason in reasons
+                                    if isinstance(reason, str) and reason in DIAGNOSTIC_BLOCKERS)
+    status = result.get("status")
+    if not isinstance(status, str) or status not in {
+        "SUCCEEDED", "PARTIALLY_SUCCEEDED", "BLOCKED", "FAILED", "CANCELLED",
+        "RUNNING", "INCOMPLETE", "UNKNOWN", "UNVERIFIED",
+    }:
+        status = "UNKNOWN"
+    calls = report.get("model_calls")
+    unknown = status in {"UNKNOWN", "INCOMPLETE", "RUNNING"} or any(
+        item.get("invocation_outcome") in ("UNKNOWN", "UNKNOWN_OUTCOME")
+        or item.get("execution_outcome") in ("unknown", "UNKNOWN", "UNKNOWN_OUTCOME")
+        or item.get("settlement") in ("UNKNOWN", "UNKNOWN_OUTCOME")
+        for item in [*tasks, *attempts]
+    )
+    settlements = report.get("settlement")
+    if isinstance(settlements, list):
+        unknown = unknown or any(
+            isinstance(row, (list, tuple)) and bool(row)
+            and row[0] in ("UNKNOWN", "UNKNOWN_OUTCOME") for row in settlements
+        )
+    return {
+        "run_id": result.get("run_id"),
+        "status": status,
+        "counts": {
+            "tasks": len(tasks), "attempts": len(attempts),
+            "model_calls": calls if type(calls) is int and calls >= 0 else "UNKNOWN",
+            "blocked_tasks": sum(task.get("status") == "blocked" for task in tasks),
+        },
+        "failure_categories": sorted(failures),
+        "admission_blockers": sorted(blockers),
+        "replay": "PROHIBITED_UNKNOWN_OUTCOME" if unknown else "NOT_AUTHORIZED",
+        "next_action": (
+            "RECONCILE_WITHOUT_REPLAY" if unknown else
+            "REVIEW_RECORDED_ADMISSION_BLOCKERS" if blockers else "INSPECT_RECORDED_EVIDENCE"
+        ),
+    }
+
+
 def main():
     home = Path(os.environ["HERMES_HOME"]).resolve()
     runtime = Path(__file__).resolve().parents[2]
@@ -191,6 +279,8 @@ def main():
         result = query(str(db), request)
     if request.get("inventory") is True:
         result["configured_registry"] = _configured_registry(home, reject_duplicate_keys)
+    if "inspect_run" in request:
+        result["diagnostics"] = _run_diagnostics(result)
     print(json.dumps(result, indent=2, allow_nan=False))
 
 

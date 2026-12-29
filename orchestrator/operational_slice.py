@@ -1183,10 +1183,20 @@ class OperationalMultiProviderSlice:
         parent_state = (ParentState.CANCELLED
                         if genuine_cancellation
                         else aggregate_parent_result(parent_request, task_results))
+        joined_parts = None
+        joined_output = None
         if parent_state == ParentState.SUCCEEDED and parent_request.expected_joined is not None:
-            combined = "\n".join(task_outputs[t.task_id]["content"] for t in parent_request.tasks)
+            joined_parts = [
+                task_outputs[t.task_id]["content"].strip()
+                if any(c.criterion_id == "exact" and isinstance(c.expected_result, str)
+                       for c in t.acceptance_criteria)
+                else task_outputs[t.task_id]["content"]
+                for t in parent_request.tasks]
+            combined = "\n".join(joined_parts)
             if combined != parent_request.expected_joined:
                 parent_state = ParentState.FAILED
+            else:
+                joined_output = combined
         parent_result = ParentResult(
             parent_request_id=parent_request.parent_request_id,
             state=parent_state,
@@ -1204,6 +1214,9 @@ class OperationalMultiProviderSlice:
             "task_count": len(parent_request.tasks),
             "task_results": parent_result.to_dict(),
             "task_outputs": task_outputs,
+            "joined_output": joined_output,
+            "joined_parts": ([[t.task_id, part] for t, part in zip(parent_request.tasks, joined_parts)]
+                             if joined_output is not None and joined_parts is not None else None),
             "artifacts": artifacts,
             "usage": {"accounting": "UNKNOWN" if self.unknown_usage or not any_executed else "ACTUAL",
                       "known_tokens": self.known_tokens,

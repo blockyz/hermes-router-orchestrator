@@ -116,6 +116,7 @@ def perform(home):
 
     turn = Turn(None, "session", "turn", home / "ledger.db")
     turn.receipt = result
+    turn.invocation = args
     turn.fingerprint = digest(json.dumps(args, sort_keys=True))
     assert turn.finish() == result["task_outputs"]["fix"]["content"], result
     (home / "trace.json").write_text(json.dumps(wire.trace, indent=2))

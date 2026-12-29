@@ -4,6 +4,8 @@ Dated observations below are historical, not current route authority or acceptan
 
 # Route inventory and evidence contract
 
+Latest requested diagnostics and contract-derived assessment: [2026-12-29 review](PROVIDER_REVIEW_2026-12-29.md) and [machine-readable snapshot](provider-assessment-2026-12-29.json). These do not automatically activate operational bindings.
+
 The source is the **existing** active profile `skills/model-routing-policy/registry.json` (`models` in approved order), not this table. `router/registry.py` projects the catalog, capability evidence and access policy into SQLite. `desktop_router/worker.py` intersects managed bindings with the local proxy list and user restrictions, fingerprints inventory/config and provisions run grants. Scheduler joins catalog, evidence and policy by unique model ID and checks the current liveness projection (300 s TTL), capability, adapter, tools, lifecycle and internal pool slots. Grant consumption rechecks the binding at dispatch. Internal admission is never evidence of upstream quota.
 
 ## Operational evidence and missing information (2026-12-26)

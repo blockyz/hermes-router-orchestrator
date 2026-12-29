@@ -204,7 +204,9 @@ def check(case):
             msg["content"] = "ordinary answer"
         elif case == "direct":
             pass
-        elif n == 1 and case != "ordinary":
+        elif n == 1 and case in ("discovery", "nested-string"):
+            msg.update(content="", tool_calls=[{"id": "describe1", "type": "function", "function": {"name": "tool_describe", "arguments": json.dumps({"names": ["advanced_router_run"]})}}])
+        elif (n == 1 or (n == 2 and case in ("discovery", "nested-string"))) and case != "ordinary":
             if case in ("removed", "plugin"):
                 # PluginContext installs into the active profile, not the global map.
                 assert registry.get_entry(plugin.TOOL) is not None
@@ -244,6 +246,10 @@ def check(case):
                     }
                 ],
             )
+            if case in ("discovery", "nested-string"):
+                fn = msg["tool_calls"][0]["function"]
+                entries = [{"name": fn["name"], "arguments": json.loads(fn["arguments"])}]
+                msg["tool_calls"][0]["function"] = {"name": "tool_call", "arguments": json.dumps({"calls": json.dumps(entries) if case == "nested-string" else entries})}
             if case == "delegate":
                 msg["tool_calls"][0]["function"] = {
                     "name": "delegate_task",
@@ -408,7 +414,7 @@ def check(case):
         ["z", "sealion coding"]
         if case == "fallback"
         else ["z"]
-        if case in ("available", "review", "parallel", "gate", "ledger", "unknown")
+        if case in ("available", "review", "parallel", "gate", "ledger", "unknown", "discovery", "nested-string")
         else []
     )
     assert len(started) == int(bool(posts) or case in ("startup", "denied"))
@@ -418,7 +424,7 @@ def check(case):
         FINDING
         if review
         else "17"
-        if case in ("available", "fallback", "parallel")
+        if case in ("available", "fallback", "parallel", "discovery", "nested-string")
         else (
             plugin.delivery.UNKNOWN
             if case in ("gate", "ledger", "unknown")
@@ -430,7 +436,7 @@ def check(case):
         and not events
         and "HOST-SUBSTITUTE" not in str(result.get("messages"))
     ), (case, str(result.get("messages"))[-245:])
-    assert len(calls) == 1 and not cl._router_turns
+    assert len(calls) == (2 if case in ("discovery", "nested-string") else 1) and not cl._router_turns
     if case == "removed":
         registry.register(
             plugin.TOOL,
@@ -442,6 +448,8 @@ def check(case):
 
 
 for scenario in [
+    "discovery",
+    "nested-string",
     "available",
     "review",
     "fallback",

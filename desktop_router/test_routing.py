@@ -75,7 +75,7 @@ def test_width_queue(job):  # noqa: F811
         return reply()
     wire.post.side_effect = delayed
     result = run(child("x"), child("y"), parallel=True)
-    assert result["parent_accepted"] and wire.post.call_count == 2
+    assert result["parent_accepted"] and wire.post.call_count == 2, result
 
 
 def test_category_and_evidence(job):  # noqa: F811

@@ -1,0 +1,851 @@
+{
+  "policy": "owner-static-documentary-v1",
+  "source_sha256": "9fb78ecc4ea0fafd2fa64e77cb07e4caef81c51e247b5fbb781046a992cbad7e",
+  "source": "pasted_content_2026-12-29_20-30-00-068_b90963.txt",
+  "automatic_update": false,
+  "live_provider_tests": 0,
+  "method": "20 points per supplied rate/quota/numeric context/model/tool documentation dimension; coverage only, not quality or routing rank",
+  "providers": [
+    {
+      "provider": "AIHubMix",
+      "facts": {
+        "RPM": "5 (per model)",
+        "RPD": "100",
+        "Daily/Monthly Token Limit": "1,000,000 tokens/day",
+        "Context": "Up to 1,000,000",
+        "Models": "41-44 free models (with -free suffix)"
+      },
+      "provenance": "OWNER_SUPPLIED_DOCUMENTATION_SUMMARY",
+      "documentation_coverage_score": 80,
+      "coverage_dimensions": {
+        "rate": true,
+        "quota": true,
+        "context": true,
+        "models": true,
+        "tools": false
+      },
+      "quality_score": null,
+      "operational_score": null,
+      "missing_fields": [
+        "tools"
+      ],
+      "rpm_documented_lower": 5.0,
+      "agentic_rate_screen": "DOCUMENTED_RATE_CANDIDATE",
+      "designation": "DOCUMENTARY_CANDIDATE",
+      "automatic_update": false,
+      "dispatch_enabled": false,
+      "account_headroom": "UNKNOWN",
+      "tool_workflow": "UNKNOWN"
+    },
+    {
+      "provider": "Agnes AI",
+      "facts": {
+        "RPM": "30 (dynamic based on server capacity)",
+        "Daily/Monthly Token Limit": "Flash models are completely free (shared capacity)",
+        "Context": "512,000",
+        "Models": "4 models (e.g., Agnes-3)"
+      },
+      "provenance": "OWNER_SUPPLIED_DOCUMENTATION_SUMMARY",
+      "documentation_coverage_score": 80,
+      "coverage_dimensions": {
+        "rate": true,
+        "quota": true,
+        "context": true,
+        "models": true,
+        "tools": false
+      },
+      "quality_score": null,
+      "operational_score": null,
+      "missing_fields": [
+        "tools"
+      ],
+      "rpm_documented_lower": 30.0,
+      "agentic_rate_screen": "DOCUMENTED_RATE_CANDIDATE",
+      "designation": "DOCUMENTARY_CANDIDATE",
+      "automatic_update": false,
+      "dispatch_enabled": false,
+      "account_headroom": "UNKNOWN",
+      "tool_workflow": "UNKNOWN"
+    },
+    {
+      "provider": "BazaarLink",
+      "facts": {
+        "RPM": "10 (without top-up), 20 (with top-up)",
+        "Daily/Monthly Token Limit": "60 weighted units/day for completely free accounts",
+        "Context": "128K+",
+        "Models": "5 free models (Qwen, DeepSeek, Nemotron)"
+      },
+      "provenance": "OWNER_SUPPLIED_DOCUMENTATION_SUMMARY",
+      "documentation_coverage_score": 80,
+      "coverage_dimensions": {
+        "rate": true,
+        "quota": true,
+        "context": true,
+        "models": true,
+        "tools": false
+      },
+      "quality_score": null,
+      "operational_score": null,
+      "missing_fields": [
+        "tools"
+      ],
+      "rpm_documented_lower": 10.0,
+      "agentic_rate_screen": "DOCUMENTED_RATE_CANDIDATE",
+      "designation": "DOCUMENTARY_CANDIDATE",
+      "automatic_update": false,
+      "dispatch_enabled": false,
+      "account_headroom": "UNKNOWN",
+      "tool_workflow": "UNKNOWN"
+    },
+    {
+      "provider": "Cohere",
+      "facts": {
+        "RPM": "20 (per model)",
+        "Daily/Monthly Token Limit": "1,000 requests/month (strict monthly cap)",
+        "Context": "128K - 256K",
+        "Models": "Command A+, Command A, Embed, Rerank"
+      },
+      "provenance": "OWNER_SUPPLIED_DOCUMENTATION_SUMMARY",
+      "documentation_coverage_score": 80,
+      "coverage_dimensions": {
+        "rate": true,
+        "quota": true,
+        "context": true,
+        "models": true,
+        "tools": false
+      },
+      "quality_score": null,
+      "operational_score": null,
+      "missing_fields": [
+        "tools"
+      ],
+      "rpm_documented_lower": 20.0,
+      "agentic_rate_screen": "DOCUMENTED_RATE_CANDIDATE",
+      "designation": "DOCUMENTARY_CANDIDATE",
+      "automatic_update": false,
+      "dispatch_enabled": false,
+      "account_headroom": "UNKNOWN",
+      "tool_workflow": "UNKNOWN"
+    },
+    {
+      "provider": "MegaSeek",
+      "facts": {
+        "RPM": "10",
+        "Concurrency": "3",
+        "Daily/Monthly Token Limit": "100,000,000 tokens/day (resets at 00:00 UTC)",
+        "Context": "200,000 (DeepSeek)",
+        "Models": "deepseek-v4.1-flash, Qwen4 35B A3B"
+      },
+      "provenance": "OWNER_SUPPLIED_DOCUMENTATION_SUMMARY",
+      "documentation_coverage_score": 80,
+      "coverage_dimensions": {
+        "rate": true,
+        "quota": true,
+        "context": true,
+        "models": true,
+        "tools": false
+      },
+      "quality_score": null,
+      "operational_score": null,
+      "missing_fields": [
+        "tools"
+      ],
+      "rpm_documented_lower": 10.0,
+      "agentic_rate_screen": "DOCUMENTED_RATE_CANDIDATE",
+      "designation": "DOCUMENTARY_CANDIDATE",
+      "automatic_update": false,
+      "dispatch_enabled": false,
+      "account_headroom": "UNKNOWN",
+      "tool_workflow": "UNKNOWN"
+    },
+    {
+      "provider": "Merkium",
+      "facts": {
+        "RPM": "30",
+        "Daily/Monthly Token Limit": "Undocumented daily quota (subject to sudden locking)",
+        "Context": "Up to 1,000,000",
+        "Models": "Ganymede, MiniMax, etc."
+      },
+      "provenance": "OWNER_SUPPLIED_DOCUMENTATION_SUMMARY",
+      "documentation_coverage_score": 80,
+      "coverage_dimensions": {
+        "rate": true,
+        "quota": true,
+        "context": true,
+        "models": true,
+        "tools": false
+      },
+      "quality_score": null,
+      "operational_score": null,
+      "missing_fields": [
+        "tools"
+      ],
+      "rpm_documented_lower": 30.0,
+      "agentic_rate_screen": "DOCUMENTED_RATE_CANDIDATE",
+      "designation": "DOCUMENTARY_CANDIDATE",
+      "automatic_update": false,
+      "dispatch_enabled": false,
+      "account_headroom": "UNKNOWN",
+      "tool_workflow": "UNKNOWN"
+    },
+    {
+      "provider": "NaraRouter",
+      "facts": {
+        "RPM": "30",
+        "Daily/Monthly Token Limit": "Up to 7,000,000 tokens/day",
+        "Context": "128K+",
+        "Models": "Hermes, Mistral, Grok, Agnes, Claude-compatible"
+      },
+      "provenance": "OWNER_SUPPLIED_DOCUMENTATION_SUMMARY",
+      "documentation_coverage_score": 80,
+      "coverage_dimensions": {
+        "rate": true,
+        "quota": true,
+        "context": true,
+        "models": true,
+        "tools": false
+      },
+      "quality_score": null,
+      "operational_score": null,
+      "missing_fields": [
+        "tools"
+      ],
+      "rpm_documented_lower": 30.0,
+      "agentic_rate_screen": "DOCUMENTED_RATE_CANDIDATE",
+      "designation": "DOCUMENTARY_CANDIDATE",
+      "automatic_update": false,
+      "dispatch_enabled": false,
+      "account_headroom": "UNKNOWN",
+      "tool_workflow": "UNKNOWN"
+    },
+    {
+      "provider": "OpenTyphoon",
+      "facts": {
+        "RPM": "15 - 200 (varies by model)",
+        "TPM": "20,000",
+        "Daily/Monthly Token Limit": "None specified (subject to traffic-based throttling)",
+        "Context": "32K - 128K",
+        "Models": "Typhoon 2, Typhoon 2.1"
+      },
+      "provenance": "OWNER_SUPPLIED_DOCUMENTATION_SUMMARY",
+      "documentation_coverage_score": 80,
+      "coverage_dimensions": {
+        "rate": true,
+        "quota": true,
+        "context": true,
+        "models": true,
+        "tools": false
+      },
+      "quality_score": null,
+      "operational_score": null,
+      "missing_fields": [
+        "tools"
+      ],
+      "rpm_documented_lower": 15.0,
+      "agentic_rate_screen": "DOCUMENTED_RATE_CANDIDATE",
+      "designation": "DOCUMENTARY_CANDIDATE",
+      "automatic_update": false,
+      "dispatch_enabled": false,
+      "account_headroom": "UNKNOWN",
+      "tool_workflow": "UNKNOWN"
+    },
+    {
+      "provider": "OrcaRouter",
+      "facts": {
+        "RPM": "50 (Hacker tier)",
+        "Daily/Monthly Token Limit": "$0.00 per token (shared capacity, prone to 429 errors during peak traffic)",
+        "Context": "Up to 1,000,000+",
+        "Models": "200+ models (with free suffix)"
+      },
+      "provenance": "OWNER_SUPPLIED_DOCUMENTATION_SUMMARY",
+      "documentation_coverage_score": 80,
+      "coverage_dimensions": {
+        "rate": true,
+        "quota": true,
+        "context": true,
+        "models": true,
+        "tools": false
+      },
+      "quality_score": null,
+      "operational_score": null,
+      "missing_fields": [
+        "tools"
+      ],
+      "rpm_documented_lower": 50.0,
+      "agentic_rate_screen": "DOCUMENTED_RATE_CANDIDATE",
+      "designation": "DOCUMENTARY_CANDIDATE",
+      "automatic_update": false,
+      "dispatch_enabled": false,
+      "account_headroom": "UNKNOWN",
+      "tool_workflow": "UNKNOWN"
+    },
+    {
+      "provider": "Requesty",
+      "facts": {
+        "RPM": "20",
+        "RPD": "200 (across all free models)",
+        "Daily/Monthly Token Limit": "Bound by 200 RPD limit",
+        "Context": "Up to 1,000,000 (for specific models)",
+        "Models": "~12 free open-source LLMs"
+      },
+      "provenance": "OWNER_SUPPLIED_DOCUMENTATION_SUMMARY",
+      "documentation_coverage_score": 80,
+      "coverage_dimensions": {
+        "rate": true,
+        "quota": true,
+        "context": true,
+        "models": true,
+        "tools": false
+      },
+      "quality_score": null,
+      "operational_score": null,
+      "missing_fields": [
+        "tools"
+      ],
+      "rpm_documented_lower": 20.0,
+      "agentic_rate_screen": "DOCUMENTED_RATE_CANDIDATE",
+      "designation": "DOCUMENTARY_CANDIDATE",
+      "automatic_update": false,
+      "dispatch_enabled": false,
+      "account_headroom": "UNKNOWN",
+      "tool_workflow": "UNKNOWN"
+    },
+    {
+      "provider": "Sea-Lion",
+      "facts": {
+        "RPM": "1,000",
+        "TPM": "40,000",
+        "Daily/Monthly Token Limit": "None (bound by TPM)",
+        "Context": "Up to 128K",
+        "Models": "SEA-LION v5, Qwen-SEA-LION-OCR-4B"
+      },
+      "provenance": "OWNER_SUPPLIED_DOCUMENTATION_SUMMARY",
+      "documentation_coverage_score": 80,
+      "coverage_dimensions": {
+        "rate": true,
+        "quota": true,
+        "context": true,
+        "models": true,
+        "tools": false
+      },
+      "quality_score": null,
+      "operational_score": null,
+      "missing_fields": [
+        "tools"
+      ],
+      "rpm_documented_lower": 1000.0,
+      "agentic_rate_screen": "DOCUMENTED_RATE_CANDIDATE",
+      "designation": "DOCUMENTARY_CANDIDATE",
+      "automatic_update": false,
+      "dispatch_enabled": false,
+      "account_headroom": "UNKNOWN",
+      "tool_workflow": "UNKNOWN"
+    },
+    {
+      "provider": "UnoRouter",
+      "facts": {
+        "RPM": "~1 (per model, per user)",
+        "Daily/Monthly Token Limit": "Strict upstream + router limits (highly prone to 429 errors)",
+        "Context": "Up to 1,000,000",
+        "Models": "14 models (e.g., deepseek-v4-flash:free)"
+      },
+      "provenance": "OWNER_SUPPLIED_DOCUMENTATION_SUMMARY",
+      "documentation_coverage_score": 80,
+      "coverage_dimensions": {
+        "rate": true,
+        "quota": true,
+        "context": true,
+        "models": true,
+        "tools": false
+      },
+      "quality_score": null,
+      "operational_score": null,
+      "missing_fields": [
+        "tools"
+      ],
+      "rpm_documented_lower": null,
+      "agentic_rate_screen": "BELOW_MINIMUM",
+      "designation": "DOCUMENTARY_CANDIDATE",
+      "automatic_update": false,
+      "dispatch_enabled": false,
+      "account_headroom": "UNKNOWN",
+      "tool_workflow": "UNKNOWN"
+    },
+    {
+      "provider": "Vaaya",
+      "facts": {
+        "RPM": "30",
+        "Daily/Monthly Token Limit": "200,000 tokens/day",
+        "Context": "1,000,000 (DeepSeek), 128,000 (GPT-OSS)",
+        "Models": "6 models (DeepSeek, GPT-OSS)"
+      },
+      "provenance": "OWNER_SUPPLIED_DOCUMENTATION_SUMMARY",
+      "documentation_coverage_score": 80,
+      "coverage_dimensions": {
+        "rate": true,
+        "quota": true,
+        "context": true,
+        "models": true,
+        "tools": false
+      },
+      "quality_score": null,
+      "operational_score": null,
+      "missing_fields": [
+        "tools"
+      ],
+      "rpm_documented_lower": 30.0,
+      "agentic_rate_screen": "DOCUMENTED_RATE_CANDIDATE",
+      "designation": "DOCUMENTARY_CANDIDATE",
+      "automatic_update": false,
+      "dispatch_enabled": false,
+      "account_headroom": "UNKNOWN",
+      "tool_workflow": "UNKNOWN"
+    },
+    {
+      "provider": "APInex",
+      "facts": {
+        "RPM": "Variable (high)",
+        "Daily/Monthly Token Limit": "25,000,000 tokens/day for free models",
+        "Context": "Up to 1,000,000 (Kimi K3)",
+        "Models": "23+ free models"
+      },
+      "provenance": "OWNER_SUPPLIED_DOCUMENTATION_SUMMARY",
+      "documentation_coverage_score": 60,
+      "coverage_dimensions": {
+        "rate": false,
+        "quota": true,
+        "context": true,
+        "models": true,
+        "tools": false
+      },
+      "quality_score": null,
+      "operational_score": null,
+      "missing_fields": [
+        "rate",
+        "tools"
+      ],
+      "rpm_documented_lower": null,
+      "agentic_rate_screen": "RATE_UNRESOLVED",
+      "designation": "DOCUMENTARY_CANDIDATE",
+      "automatic_update": false,
+      "dispatch_enabled": false,
+      "account_headroom": "UNKNOWN",
+      "tool_workflow": "UNKNOWN"
+    },
+    {
+      "provider": "AetherComputee",
+      "facts": {
+        "RPM": "5",
+        "RPD": "1,000",
+        "Daily/Monthly Token Limit": "5,000,000 tokens/day (or up to 50,000,000/month)",
+        "Context": "Varies by model",
+        "Models": "5 models (GLM, Claude Fable, DeepSeek V4.1 Flash)"
+      },
+      "provenance": "OWNER_SUPPLIED_DOCUMENTATION_SUMMARY",
+      "documentation_coverage_score": 60,
+      "coverage_dimensions": {
+        "rate": true,
+        "quota": true,
+        "context": false,
+        "models": true,
+        "tools": false
+      },
+      "quality_score": null,
+      "operational_score": null,
+      "missing_fields": [
+        "context",
+        "tools"
+      ],
+      "rpm_documented_lower": 5.0,
+      "agentic_rate_screen": "DOCUMENTED_RATE_CANDIDATE",
+      "designation": "DOCUMENTARY_CANDIDATE",
+      "automatic_update": false,
+      "dispatch_enabled": false,
+      "account_headroom": "UNKNOWN",
+      "tool_workflow": "UNKNOWN"
+    },
+    {
+      "provider": "AnyAPI",
+      "facts": {
+        "RPM": "~20",
+        "RPD": "~200",
+        "Daily/Monthly Token Limit": "100,000 \"AnyToken\" per day (resets at 00:00 UTC)",
+        "Context": "Varies by model",
+        "Models": "400+ models (free tier access requires login)"
+      },
+      "provenance": "OWNER_SUPPLIED_DOCUMENTATION_SUMMARY",
+      "documentation_coverage_score": 60,
+      "coverage_dimensions": {
+        "rate": true,
+        "quota": true,
+        "context": false,
+        "models": true,
+        "tools": false
+      },
+      "quality_score": null,
+      "operational_score": null,
+      "missing_fields": [
+        "context",
+        "tools"
+      ],
+      "rpm_documented_lower": null,
+      "agentic_rate_screen": "RATE_UNRESOLVED",
+      "designation": "DOCUMENTARY_CANDIDATE",
+      "automatic_update": false,
+      "dispatch_enabled": false,
+      "account_headroom": "UNKNOWN",
+      "tool_workflow": "UNKNOWN"
+    },
+    {
+      "provider": "ElectronHub",
+      "facts": {
+        "RPM": "5",
+        "Daily/Monthly Token Limit": "Weekly free credit equivalent to ~$0.25 (resets every Sunday 21:00 UTC)",
+        "Context": "Varies by model",
+        "Models": "10 open-source models"
+      },
+      "provenance": "OWNER_SUPPLIED_DOCUMENTATION_SUMMARY",
+      "documentation_coverage_score": 60,
+      "coverage_dimensions": {
+        "rate": true,
+        "quota": true,
+        "context": false,
+        "models": true,
+        "tools": false
+      },
+      "quality_score": null,
+      "operational_score": null,
+      "missing_fields": [
+        "context",
+        "tools"
+      ],
+      "rpm_documented_lower": 5.0,
+      "agentic_rate_screen": "DOCUMENTED_RATE_CANDIDATE",
+      "designation": "DOCUMENTARY_CANDIDATE",
+      "automatic_update": false,
+      "dispatch_enabled": false,
+      "account_headroom": "UNKNOWN",
+      "tool_workflow": "UNKNOWN"
+    },
+    {
+      "provider": "FreeModel.in",
+      "facts": {
+        "RPM": "30",
+        "Daily/Monthly Token Limit": "2,000,000 tokens/month",
+        "Context": "Varies by model",
+        "Models": "29-30 open-source models"
+      },
+      "provenance": "OWNER_SUPPLIED_DOCUMENTATION_SUMMARY",
+      "documentation_coverage_score": 60,
+      "coverage_dimensions": {
+        "rate": true,
+        "quota": true,
+        "context": false,
+        "models": true,
+        "tools": false
+      },
+      "quality_score": null,
+      "operational_score": null,
+      "missing_fields": [
+        "context",
+        "tools"
+      ],
+      "rpm_documented_lower": 30.0,
+      "agentic_rate_screen": "DOCUMENTED_RATE_CANDIDATE",
+      "designation": "DOCUMENTARY_CANDIDATE",
+      "automatic_update": false,
+      "dispatch_enabled": false,
+      "account_headroom": "UNKNOWN",
+      "tool_workflow": "UNKNOWN"
+    },
+    {
+      "provider": "Koskon",
+      "facts": {
+        "RPM": "12",
+        "Daily/Monthly Token Limit": "Undocumented",
+        "Context": "Varies by model",
+        "Models": "5 models"
+      },
+      "provenance": "OWNER_SUPPLIED_DOCUMENTATION_SUMMARY",
+      "documentation_coverage_score": 60,
+      "coverage_dimensions": {
+        "rate": true,
+        "quota": true,
+        "context": false,
+        "models": true,
+        "tools": false
+      },
+      "quality_score": null,
+      "operational_score": null,
+      "missing_fields": [
+        "context",
+        "tools"
+      ],
+      "rpm_documented_lower": 12.0,
+      "agentic_rate_screen": "DOCUMENTED_RATE_CANDIDATE",
+      "designation": "DOCUMENTARY_CANDIDATE",
+      "automatic_update": false,
+      "dispatch_enabled": false,
+      "account_headroom": "UNKNOWN",
+      "tool_workflow": "UNKNOWN"
+    },
+    {
+      "provider": "NagaAI",
+      "facts": {
+        "RPM": "10",
+        "RPD": "100",
+        "Daily/Monthly Token Limit": "None specified (bound by RPM/RPD)",
+        "Context": "Varies by model",
+        "Models": "15+ free models"
+      },
+      "provenance": "OWNER_SUPPLIED_DOCUMENTATION_SUMMARY",
+      "documentation_coverage_score": 60,
+      "coverage_dimensions": {
+        "rate": true,
+        "quota": true,
+        "context": false,
+        "models": true,
+        "tools": false
+      },
+      "quality_score": null,
+      "operational_score": null,
+      "missing_fields": [
+        "context",
+        "tools"
+      ],
+      "rpm_documented_lower": 10.0,
+      "agentic_rate_screen": "DOCUMENTED_RATE_CANDIDATE",
+      "designation": "DOCUMENTARY_CANDIDATE",
+      "automatic_update": false,
+      "dispatch_enabled": false,
+      "account_headroom": "UNKNOWN",
+      "tool_workflow": "UNKNOWN"
+    },
+    {
+      "provider": "PiRouter",
+      "facts": {
+        "RPM": "200 (Free Pool), 100 (specific models)",
+        "RPD": "15,000 (specific models)",
+        "Daily/Monthly Token Limit": "$0 balance required (free pool)",
+        "Context": "Varies by model",
+        "Models": "Rotating free models"
+      },
+      "provenance": "OWNER_SUPPLIED_DOCUMENTATION_SUMMARY",
+      "documentation_coverage_score": 60,
+      "coverage_dimensions": {
+        "rate": true,
+        "quota": true,
+        "context": false,
+        "models": true,
+        "tools": false
+      },
+      "quality_score": null,
+      "operational_score": null,
+      "missing_fields": [
+        "context",
+        "tools"
+      ],
+      "rpm_documented_lower": 100.0,
+      "agentic_rate_screen": "EXCLUDED",
+      "designation": "RETIRED_EXCLUDED",
+      "automatic_update": false,
+      "dispatch_enabled": false,
+      "account_headroom": "UNKNOWN",
+      "tool_workflow": "UNKNOWN"
+    },
+    {
+      "provider": "Pollinations",
+      "facts": {
+        "RPM": "20 (per account for zero-price models) / ~1 per 45s per IP (anonymous)",
+        "RPD": "2,000 requests per rolling 24 hours",
+        "Daily/Monthly Token Limit": "None specified",
+        "Context": "Varies by model",
+        "Models": "OpenAI, Claude, Gemini, Flux (via aliases)"
+      },
+      "provenance": "OWNER_SUPPLIED_DOCUMENTATION_SUMMARY",
+      "documentation_coverage_score": 60,
+      "coverage_dimensions": {
+        "rate": true,
+        "quota": true,
+        "context": false,
+        "models": true,
+        "tools": false
+      },
+      "quality_score": null,
+      "operational_score": null,
+      "missing_fields": [
+        "context",
+        "tools"
+      ],
+      "rpm_documented_lower": 1.0,
+      "agentic_rate_screen": "BELOW_MINIMUM",
+      "designation": "DOCUMENTARY_CANDIDATE",
+      "automatic_update": false,
+      "dispatch_enabled": false,
+      "account_headroom": "UNKNOWN",
+      "tool_workflow": "UNKNOWN"
+    },
+    {
+      "provider": "WowRouter",
+      "facts": {
+        "RPM": "1,000 (user noted)",
+        "Daily/Monthly Token Limit": "Based on free NOWPayments credits",
+        "Context": "Varies by model",
+        "Models": "5 models"
+      },
+      "provenance": "OWNER_SUPPLIED_DOCUMENTATION_SUMMARY",
+      "documentation_coverage_score": 60,
+      "coverage_dimensions": {
+        "rate": true,
+        "quota": true,
+        "context": false,
+        "models": true,
+        "tools": false
+      },
+      "quality_score": null,
+      "operational_score": null,
+      "missing_fields": [
+        "context",
+        "tools"
+      ],
+      "rpm_documented_lower": 1000.0,
+      "agentic_rate_screen": "DOCUMENTED_RATE_CANDIDATE",
+      "designation": "DOCUMENTARY_CANDIDATE",
+      "automatic_update": false,
+      "dispatch_enabled": false,
+      "account_headroom": "UNKNOWN",
+      "tool_workflow": "UNKNOWN"
+    },
+    {
+      "provider": "BeatAPI",
+      "facts": {
+        "RPM": "Per-minute rate limits apply (varies by model)",
+        "RPD": "Not explicitly published",
+        "Daily/Monthly Token Limit": "Free models billed at $0, subject to per-minute rate limits + signup credit",
+        "Context": "Varies by model",
+        "Models": "Hunyuan HY4.1 Flash, Kimi K3.2 Flash (Free tier)"
+      },
+      "provenance": "OWNER_SUPPLIED_DOCUMENTATION_SUMMARY",
+      "documentation_coverage_score": 40,
+      "coverage_dimensions": {
+        "rate": false,
+        "quota": true,
+        "context": false,
+        "models": true,
+        "tools": false
+      },
+      "quality_score": null,
+      "operational_score": null,
+      "missing_fields": [
+        "rate",
+        "context",
+        "tools"
+      ],
+      "rpm_documented_lower": null,
+      "agentic_rate_screen": "RATE_UNRESOLVED",
+      "designation": "DOCUMENTARY_CANDIDATE",
+      "automatic_update": false,
+      "dispatch_enabled": false,
+      "account_headroom": "UNKNOWN",
+      "tool_workflow": "UNKNOWN"
+    },
+    {
+      "provider": "Inferway",
+      "facts": {
+        "RPM": "Varies by model",
+        "Daily/Monthly Token Limit": "600,000 - 1,500,000 tokens/day for specific models",
+        "Context": "Varies by model",
+        "Models": "Qwen series, NVFP4 (Zero Data Retention)"
+      },
+      "provenance": "OWNER_SUPPLIED_DOCUMENTATION_SUMMARY",
+      "documentation_coverage_score": 40,
+      "coverage_dimensions": {
+        "rate": false,
+        "quota": true,
+        "context": false,
+        "models": true,
+        "tools": false
+      },
+      "quality_score": null,
+      "operational_score": null,
+      "missing_fields": [
+        "rate",
+        "context",
+        "tools"
+      ],
+      "rpm_documented_lower": null,
+      "agentic_rate_screen": "RATE_UNRESOLVED",
+      "designation": "DOCUMENTARY_CANDIDATE",
+      "automatic_update": false,
+      "dispatch_enabled": false,
+      "account_headroom": "UNKNOWN",
+      "tool_workflow": "UNKNOWN"
+    },
+    {
+      "provider": "Malibu",
+      "facts": {
+        "RPM": "Not explicitly published",
+        "RPD": "Not explicitly published",
+        "Daily/Monthly Token Limit": "1,000,000 free tokens/day (input + output) on eligible accounts",
+        "Context": "Varies by model",
+        "Models": "Uncensored & frontier models"
+      },
+      "provenance": "OWNER_SUPPLIED_DOCUMENTATION_SUMMARY",
+      "documentation_coverage_score": 40,
+      "coverage_dimensions": {
+        "rate": false,
+        "quota": true,
+        "context": false,
+        "models": true,
+        "tools": false
+      },
+      "quality_score": null,
+      "operational_score": null,
+      "missing_fields": [
+        "rate",
+        "context",
+        "tools"
+      ],
+      "rpm_documented_lower": null,
+      "agentic_rate_screen": "RATE_UNRESOLVED",
+      "designation": "DOCUMENTARY_CANDIDATE",
+      "automatic_update": false,
+      "dispatch_enabled": false,
+      "account_headroom": "UNKNOWN",
+      "tool_workflow": "UNKNOWN"
+    },
+    {
+      "provider": "Xkiro",
+      "facts": {
+        "RPM": "Standard (undocumented specific number)",
+        "RPD": "Standard (undocumented specific number)",
+        "Daily/Monthly Token Limit": "1,000,000 tokens/day (free-tier allowance, resets at 00:00 UTC)",
+        "Context": "Varies by model",
+        "Models": "6+ free-tier models"
+      },
+      "provenance": "OWNER_SUPPLIED_DOCUMENTATION_SUMMARY",
+      "documentation_coverage_score": 40,
+      "coverage_dimensions": {
+        "rate": false,
+        "quota": true,
+        "context": false,
+        "models": true,
+        "tools": false
+      },
+      "quality_score": null,
+      "operational_score": null,
+      "missing_fields": [
+        "rate",
+        "context",
+        "tools"
+      ],
+      "rpm_documented_lower": null,
+      "agentic_rate_screen": "RATE_UNRESOLVED",
+      "designation": "DOCUMENTARY_CANDIDATE",
+      "automatic_update": false,
+      "dispatch_enabled": false,
+      "account_headroom": "UNKNOWN",
+      "tool_workflow": "UNKNOWN"
+    }
+  ]
+}

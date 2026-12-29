@@ -1,0 +1,41 @@
+{
+  "models": [
+    {
+      "provider": "sealion",
+      "model_id": "sealion coding",
+      "route_name": "sealion coding",
+      "usage_mode": "active",
+      "rpm": 10,
+      "rate_limit_scope": "model",
+      "shared_quota_group": "sealion",
+      "max_concurrency": 1,
+      "task_categories": [
+        "implementation"
+      ],
+      "tool_calling": true,
+      "agentic": true,
+      "fallback": null,
+      "verification_status": "verified",
+      "notes": "Reviewed narrow approved-project implementation binding; broader historical benchmark claims omitted",
+      "upstream_model_id": "aisingapore/Qwen-SEA-LION-v5-397B-A17B-Plus-NVFP4",
+      "managed_worker": true,
+      "enabled": true,
+      "verified_method": "AGENTIC",
+      "verified_capability": "ROUTINE_CODING",
+      "evidence_source": "live-cli-project:c0beab564ee0c7800eb0b1bbf1b600c6a12efdad48e0093eeb789691f5806001",
+      "review_notes": {
+        "scope": "one approved Python project repair; check_fix, continuation, guarded delivery and Host validation observed",
+        "quality_score": null,
+        "provider_headroom": "UNKNOWN",
+        "rpm_basis": "operator-supplied local ceiling, not measured throughput",
+        "not_qualified": [
+          "broad debugging",
+          "architecture",
+          "review",
+          "ONE_SHOT"
+        ],
+        "activation": "requires explicit target-home approval and separately authorized capacity"
+      }
+    }
+  ]
+}

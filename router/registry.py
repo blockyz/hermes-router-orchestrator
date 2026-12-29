@@ -338,8 +338,16 @@ def migrate_router_db(db_path: str | None = None):
     conn.close()
 
 
-def managed_evidence(row):
+def managed_evidence(row, *, mode=None):
     """Operator-reviewed local proxy bindings, never supplied by the planner."""
+    if mode is not None and mode != row.get("verified_method"):
+        proof = row.get("method_evidence", {}).get(mode, {})
+        if (mode not in (ADAPTER_AGENTIC, ADAPTER_ONE_SHOT)
+                or not isinstance(proof, dict) or not proof.get("source")):
+            return None
+        row = {**row, "verified_method": mode,
+               "verified_capability": proof.get("capability"),
+               "evidence_source": proof["source"]}
     mode = row.get("verified_method")
     source = row.get("evidence_source")
     if not (row.get("managed_worker") is True and row.get("enabled") is True

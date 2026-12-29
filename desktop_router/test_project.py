@@ -1,0 +1,245 @@
+"""Operator-approved project edits, staged checks and guarded final delivery."""
+import json
+import sys
+
+import pytest
+
+from desktop_router.project import Project
+from desktop_router.test_managed import job  # noqa: F401
+
+
+@pytest.fixture
+def project(tmp_path, monkeypatch):
+    home = tmp_path / 'home'
+    home.mkdir()
+    monkeypatch.setenv('HERMES_HOME', str(home))
+    root = tmp_path / 'repo'
+    root.mkdir()
+    (root / 'calc.py').write_text('def add(a, b):\n    return a - b\n')
+    (root / 'verify.py').write_text('import sys\nfrom pathlib import Path\nsys.path.insert(0, str(Path(__file__).parent))\nfrom calc import add\nassert add(2, 3) == 5\n')
+    approval = {'root': str(root), 'allowed': ['calc.py'], 'inputs': ['verify.py'],
+                'checks': [[sys.executable, '-IB', 'verify.py']], 'execute_generated_code': True}
+    (home / 'router-projects.json').write_text(json.dumps({'demo': approval}))
+    scope = Project({'project': 'demo'}, 'build')
+    return scope, root, home
+
+
+def test_project_prompt_names_only_available_tool(project):
+    scope, _root, _home = project
+    prompt = scope.prompt('Repair addition')
+    assert 'The only available tool is check_fix.' in prompt
+    assert 'Do not emit example or placeholder tool calls.' in prompt
+    assert 'Call it once per round' in prompt
+
+
+def test_project_stage_then_commit(project):
+    scope, root, _home = project
+    old = (root / 'calc.py').read_text()
+    files = {'calc.py': 'def add(a, b):\n    return a + b\n'}
+    outcome = scope.check_candidate(json.dumps(files))
+    assert outcome['passed'], outcome
+    assert (root / 'calc.py').read_text() == old
+    from types import SimpleNamespace
+    task = SimpleNamespace(task_id='build', constraints={'workspace': scope.spec},
+                           acceptance_criteria=[SimpleNamespace(expected_result=scope.spec)])
+    assert scope.verify(task, json.dumps({'files': files}))
+    assert (root / 'calc.py').read_text() == files['calc.py']
+    assert scope.report['exit'] == 0
+
+
+def test_project_rejects_unapproved_path(project):
+    scope, _root, _home = project
+    with pytest.raises(ValueError):
+        scope.check_candidate(json.dumps({'../escape.py': 'x=1'}))
+
+
+def test_project_rejects_concurrent_change(project):
+    scope, root, _home = project
+    (root / 'calc.py').write_text('owner changed this\n')
+    with pytest.raises(ValueError):
+        scope.check_candidate(json.dumps({'calc.py': 'def add(a,b): return a+b'}))
+
+
+def test_project_failed_checks_do_not_write(project):
+    scope, root, _home = project
+    before = (root / 'calc.py').read_bytes()
+    assert not scope.check_candidate(json.dumps({'calc.py': 'def add(a,b): return 0'}))['passed']
+    assert (root / 'calc.py').read_bytes() == before
+
+
+def test_project_requires_explicit_execution_permission(project):
+    _scope, _root, home = project
+    manifest = home / 'router-projects.json'
+    data = json.loads(manifest.read_text())
+    data['demo']['execute_generated_code'] = False
+    manifest.write_text(json.dumps(data))
+    with pytest.raises(ValueError):
+        Project({'project': 'demo'}, 'build')
+
+
+def test_project_worker_lifecycle(project, job):  # noqa: F811
+    from desktop_router.test_managed import child, reply, route
+    _scope, root, home = project
+    run, rows, wire = job
+    os_home = str(home)
+    import os
+    os.environ['HERMES_HOME'] = os_home
+    rows[:] = [route('z', 'koskon', 'AGENTIC'), route('sealion coding', 'sealion', 'AGENTIC')]
+    files = {'calc.py': 'def add(a, b):\n    return a + b\n'}
+    calls = [{'id': 'project-check', 'type': 'function', 'function': {
+        'name': 'check_fix', 'arguments': json.dumps({'source': json.dumps(files)})}}]
+    wire.post.side_effect = [reply(None, calls=calls), reply(json.dumps({'files': files}))]
+    task = child(workspace={'project': 'demo'})
+    task.pop('expected')
+    result = run(task, recover=True)
+    assert result['parent_accepted'], result
+    assert result['workspace']['changed'] == ['calc.py']
+    assert (root / 'calc.py').read_text() == files['calc.py']
+
+
+def test_project_operator_output_budget_reaches_dispatch(project, job):  # noqa: F811
+    from desktop_router.test_managed import child, reply, route
+    _scope, _root, home = project
+    manifest = home / 'router-projects.json'
+    policy = json.loads(manifest.read_text())
+    policy['demo']['max_output_tokens'] = 4096
+    manifest.write_text(json.dumps(policy))
+    run, rows, wire = job
+    import os
+    os.environ['HERMES_HOME'] = str(home)
+    rows[:] = [route('sealion coding', 'sealion', 'AGENTIC')]
+    files = {'calc.py': 'def add(a, b):\n    return a + b\n'}
+    calls = [{'id': 'budget-check', 'type': 'function', 'function': {
+        'name': 'check_fix', 'arguments': json.dumps({'source': json.dumps(files)})}}]
+    wire.post.side_effect = [reply(None, calls=calls), reply(json.dumps({'files': files}))]
+    task = child(workspace={'project': 'demo'})
+    task.pop('expected')
+    result = run(task, recover=True)
+    assert result['parent_accepted'], result
+    assert len(wire.post.call_args_list) == 2
+    assert all(json.loads(call.args[2])['max_tokens'] == 4096
+               for call in wire.post.call_args_list)
+
+
+@pytest.mark.parametrize('budget', [True, 0, -1, 8193, '4096'])
+def test_project_rejects_invalid_operator_output_budget(project, budget):
+    _scope, _root, home = project
+    manifest = home / 'router-projects.json'
+    policy = json.loads(manifest.read_text())
+    policy['demo']['max_output_tokens'] = budget
+    manifest.write_text(json.dumps(policy))
+    with pytest.raises(ValueError):
+        Project({'project': 'demo'}, 'build')
+
+
+def test_project_mixed_unknown_tool_batch_has_no_effects(project, job):  # noqa: F811
+    from desktop_router.test_managed import child, reply, route
+    _scope, root, home = project
+    run, rows, wire = job
+    import os
+    os.environ['HERMES_HOME'] = str(home)
+    rows[:] = [route('sealion coding', 'sealion', 'AGENTIC')]
+    original = (root / 'calc.py').read_bytes()
+    calls = [{'id': 'unknown', 'type': 'function', 'function': {
+        'name': 'example_function_name', 'arguments': '{}'}},
+        {'id': 'valid', 'type': 'function', 'function': {
+        'name': 'check_fix', 'arguments': json.dumps({'source': json.dumps({
+            'calc.py': 'def add(a,b): return a+b\n'})})}}]
+    wire.post.return_value = reply(None, calls=calls)
+    task = child(workspace={'project': 'demo'})
+    task.pop('expected')
+    result = run(task, recover=True)
+    assert not result['parent_accepted']
+    assert result['model_calls'] == 1
+    assert result['workspace']['passed'] == 0
+    assert result['workspace']['changed'] == []
+    assert (root / 'calc.py').read_bytes() == original
+
+
+def test_project_mixed_chain_preserves_approved_check_log_input(project, job):  # noqa: F811
+    """Host check capture must not overwrite a legitimately approved input."""
+    import os
+    import sqlite3
+
+    from desktop_router.test_managed import child, reply, route
+    from router import registry
+
+    _scope, root, home = project
+    os.environ['HERMES_HOME'] = str(home)
+    log_name = 'router-check-output.log'
+    (root / log_name).write_text('operator reference data\n')
+    manifest = home / 'router-projects.json'
+    policy = json.loads(manifest.read_text())
+    policy['demo']['inputs'].append(log_name)
+    manifest.write_text(json.dumps(policy))
+    run, rows, wire = job
+    rows[:] = [route('coder', 'koskon', 'AGENTIC'), route('writer', 'wowrouter')]
+    files = {'calc.py': 'def add(a, b):\n    return a + b\n'}
+    final = json.dumps({'files': files})
+    calls = [{'id': 'mixed-check', 'type': 'function', 'function': {
+        'name': 'check_fix', 'arguments': json.dumps({'source': json.dumps(files)})}}]
+
+    def respond(url, headers, body, timeout):
+        payload = json.loads(body)
+        if payload['model'] == 'writer':
+            assert 'tools' not in payload
+            inputs = json.loads(payload['messages'][-1]['content'])['inputs']
+            assert len(inputs) == 1 and inputs[0]['producer'] == 'build'
+            assert json.loads(inputs[0]['content']) == {'files': files}
+            assert (root / 'calc.py').read_text() == files['calc.py']
+            with sqlite3.connect(registry.ROUTER_DB) as db:
+                assert db.execute('SELECT task,status FROM task_history').fetchall() == [('build', 'success')]
+            return reply('verified')
+        observations = [json.loads(m['content']) for m in payload['messages'] if m['role'] == 'tool']
+        if observations:
+            assert observations[-1]['passed']
+            return reply(final)
+        return reply(None, calls=calls)
+
+    wire.post.side_effect = respond
+    result = run({'id': 'build', 'objective': 'Repair addition', 'workspace': {'project': 'demo'}},
+                 child('summary', dependencies=['build'], expected='verified'))
+    assert result['parent_accepted'], result
+    assert result['model_calls'] == 3
+    assert result['task_outputs']['build']['execution_mode'] == 'AGENTIC'
+    assert result['task_outputs']['summary']['execution_mode'] == 'ONE_SHOT'
+    assert (root / log_name).read_text() == 'operator reference data\n'
+    assert result['workspace']['changed'] == ['calc.py']
+
+
+def test_project_mixed_chain_timeout_blocks_dependent_without_commit(project, job):  # noqa: F811
+    import os
+
+    from desktop_router.test_managed import child, reply, route
+
+    _scope, root, home = project
+    os.environ['HERMES_HOME'] = str(home)
+    run, rows, wire = job
+    rows[:] = [route('coder', 'koskon', 'AGENTIC'), route('writer', 'wowrouter')]
+    original = (root / 'calc.py').read_bytes()
+    files = {'calc.py': 'def add(a, b):\n    return a + b\n'}
+    calls = [{'id': 'timeout-check', 'type': 'function', 'function': {
+        'name': 'check_fix', 'arguments': json.dumps({'source': json.dumps(files)})}}]
+    wire.post.side_effect = [reply(None, calls=calls), TimeoutError()]
+    result = run({'id': 'build', 'objective': 'Repair addition', 'workspace': {'project': 'demo'}},
+                 child('summary', dependencies=['build'], expected='verified'), recover=True)
+    assert not result['parent_accepted']
+    assert result['model_calls'] == wire.post.call_count == 2
+    assert result['fallbacks'] == 0
+    assert result['task_outputs']['build']['attempts'][-1]['settlement'] == 'UNKNOWN_OUTCOME'
+    assert result['task_outputs']['summary']['status'] == 'blocked'
+    assert result['task_outputs']['summary']['attempts'] == []
+    assert result['workspace']['changed'] == []
+    assert (root / 'calc.py').read_bytes() == original
+
+
+def test_project_input_symlink_rejected(project):
+    _scope, root, _home = project
+    target = root / 'verify.py'
+    target.unlink()
+    try:
+        target.symlink_to(root / 'calc.py')
+    except OSError:
+        pytest.skip('symlink privilege unavailable')
+    with pytest.raises(ValueError):
+        Project({'project': 'demo'}, 'build')

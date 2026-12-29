@@ -40,7 +40,9 @@ def allocations(rows):
             invalid.add(pool)
             continue
         stamp = cap.get("observed_at")
-        if type(stamp) is not int or not 0 <= time.time() - stamp < 300:
+        local_policy = cap.get("allocation_type") == "rolling-local"
+        if type(stamp) is not int or not (0 <= time.time() - stamp and
+                (local_policy or time.time() - stamp < 300)):
             invalid.add(pool)
             continue
         values = (
@@ -66,6 +68,7 @@ def allocations(rows):
             invalid.add(pool)
             continue
         limit = {
+            "local_policy": local_policy,
             "window_seconds": max(60, window),
             "observed_at": stamp,
             "remaining": values[0],
@@ -96,7 +99,7 @@ def available(conn, pool, limit, active, *, window_wait=False):
     now = time.time()
     if (
         not limit
-        or not 0 <= now - limit["observed_at"] < 300
+        or (not limit.get("local_policy") and not 0 <= now - limit["observed_at"] < 300)
         or active >= limit["width"]
     ):
         return False
@@ -115,7 +118,7 @@ def available(conn, pool, limit, active, *, window_wait=False):
         "FROM pool_calls JOIN quota_reservations ON reservation=id WHERE pool=?",
         (
             now - limit.get("window_seconds", 60),
-            limit["observed_at"],
+            now - limit.get("window_seconds", 60) if limit.get("local_policy") else limit["observed_at"],
             limit["observed_at"],
             pool,
         ),
