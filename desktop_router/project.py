@@ -111,7 +111,8 @@ class Project:
             '\nEditable paths: ' + json.dumps(self.allowed) +
             f'\nThe only available tool is {tool_name}. Call it once per round with the actual candidate. '
             'Do not emit example or placeholder tool calls. '
-            f'Call {tool_name}(source=JSON string mapping approved paths to complete replacement text). '
+            f'Call {tool_name}(source=JSON string mapping edited paths only to full text or [[old,new], ...]). '
+            'Prefer short exact edits: each old must occur once in that file after earlier edits. '
             'Use observations to repair failures. Finally return ONLY {"checked_sha256":"<digest from latest passed check>"}. '
             'No commands, additional paths or changes to verification inputs are permitted.')
 
@@ -123,6 +124,19 @@ class Project:
             require(sum(len(x.encode('utf-8')) for x in value.values() if isinstance(x, str)) <= 262144)
         else:
             require(not value.keys() - set(self.allowed))
+            for name, edits in value.items():
+                if not isinstance(edits, list):
+                    continue
+                require(0 < len(edits) <= 128)
+                text = self.before[name].decode('utf-8')
+                for pair in edits:
+                    require(isinstance(pair, list) and len(pair) == 2
+                            and all(isinstance(part, str) for part in pair))
+                    old, new = pair
+                    require(bool(old) and text.find(old) >= 0 and text.find(old) == text.rfind(old))
+                    text = text.replace(old, new, 1)
+                    require(len(text.encode('utf-8')) <= 65536)
+                value[name] = text
         require(all(isinstance(x, str) and len(x.encode('utf-8')) <= 65536 for x in value.values()))
         require(self.create_tree or any(value[k].encode('utf-8') != self.before[k] for k in value))
         return value

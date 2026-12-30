@@ -49,6 +49,21 @@ def test_project_stage_then_commit(project):
     assert scope.report['exit'] == 0
 
 
+def test_exact_edits_checked_as_complete_files(project):
+    scope, root, _ = project
+    old = (root / 'calc.py').read_bytes()
+    result = scope.check_candidate(json.dumps({'calc.py': [['a - b', 'a + b']]}))
+    assert result['passed'] and scope.checked == {'calc.py': old.decode().replace('a - b', 'a + b')}
+    assert (root / 'calc.py').read_bytes() == old
+    for invalid in [[], [['', 'x']], [['a', 'x']], [['missing', 'x']], [['b', 1]],
+                    [['a - b', 'a + b'], ['a + b', 'a - b']]]:
+        with pytest.raises(ValueError):
+            scope.check_candidate(json.dumps({'calc.py': invalid}))
+        assert scope.checked is None
+    with pytest.raises(ValueError):
+        scope.check_candidate(json.dumps({'verify.py': [['assert', 'pass']]}))
+
+
 def test_project_rejects_unapproved_path(project):
     scope, _root, _home = project
     with pytest.raises(ValueError):
