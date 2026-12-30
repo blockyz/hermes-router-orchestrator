@@ -1,6 +1,6 @@
 # Current project status — 2026-12-30
 
-**Live website acceptance: BLOCKED.** The default installation lacks project support and current managed allocations. See [mission handoff](../note.md) for CLI evidence, independent delivery and remaining requirements. This does not change the earlier narrower verdict below.
+**Live website acceptance: BLOCKED.** The installed project Worker received HTTP 200 after the timeout fix, but the 8192-token response ended with `length` and no usable tool call. Temporary allocations were restored. See [mission handoff](../note.md) for CLI evidence, independent delivery and remaining requirements. This does not change the earlier narrower verdict below.
 
 **Product Complete: GO for initial Windows CLI scope.** Not production activation or live qualification. [Verification and Run IDs](SKILL_CLI_VERIFICATION.md) · [gates](RELEASE_GATES_2026-12-30.md) · [traceability](REQUIREMENT_TRACEABILITY.md) · [handoff](../note.md).
 

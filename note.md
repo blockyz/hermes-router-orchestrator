@@ -23,6 +23,17 @@
 
 تسویه هر دو رزرو CONSUMED از Scheduler تأیید شد؛ نه اثبات موفقیت یا مصرف توکن. snapshot محلی models_clean.json شامل ۳۹ ردیف (۲۰ فعال صریح، ۱۴ غیرفعال، ۵ نامعلوم)، نه ۲۶ فعال تأییدشده. اصلاح desktop_router/worker.py فقط برای پروژه تک‌وظیفه‌ای با سقف مجاز بیش از ۱۰۲۴: timeout از ۱۰۰ به ۱۵۰ و بودجه درخواست از ۱۱۰ به ۱۷۵ ثانیه با محدودسازی زمان باقی‌مانده. RED: [100,100] به‌جای [150,150]. `python3 -m pytest -q desktop_router/test_project.py desktop_router/test_managed.py desktop_router/test_discovery.py` 78 passed در 31.10s، `python3 -m ruff check desktop_router/worker.py desktop_router/test_project.py` سالم. مرحله بعد همگام‌سازی و اجرای مستقل طراحی بصری CSS؛ پذیرش نهایی هنوز خیر.
 
+## آخرین وضعیت — پذیرش سایت خیر؛ مانع فعلی سقف خروجی است
+
+اصلاح `e190d9b7479e9d3ce8b7af04299be2e50b066826` منتشر و SHA تأیید شد؛ `python3 -B desktop_router/install.py --sync` و blob یکسان Worker `6f342b3f9a7b3c349f01f1682749736c6a1ab0ed`. فرمان PowerShell:
+
+```powershell
+hermes.exe chat --cli --oneshot -m "astra xi" --provider custom -s advanced-router-orc -s claude-design -t advanced_router --run-budget 245 -Q -q "/advanced-router-orc --allow-main Use advanced_router_run with contract.tasks and wait:true recover:true. One AGENTIC workspace.project=puzzle-brick task. Pass this exact objective: Change ONLY app/style.css for the existing Persian RTL آجر پازلی landing. Deliver compact complete CSS under 4200 characters. Asymmetric architectural field guide, custom offset brick bond pattern drawn in CSS, clay/ink/paper design tokens including spacing, strong Vazirmatn type hierarchy. No cards. Preserve diagram .joined transform, all hooks, keyboard focus, 44px targets, pressed and reduced motion, no horizontal overflow 320 to 1440. Output tool call immediately. Use check_fix then checked_sha256."; exit $LASTEXITCODE
+```
+
+نشست local-cd394618a0cdac1e55b008159d28995cb8614e52dfbbd9e1393fa6a0d998d58a، astra xi ورودی/خروجی 17348/246، ۳ ابزار، exit 1 MANAGED_EXECUTION_UNAVAILABLE، 166.65s. Run `eebb1e053d3466b6313856cb3c0bd1c2459ae184f665e27d1198a815aae6463a`، style، sealion coding AGENTIC، 1cb1ff5b-ab5 CONSUMED. HTTP 200 در 135.502946s، ACTUAL 13889/8192، finish_reason=length؛ بدون tool_calls و محتوای قابل تحویل در runtime_tasks، contract-incompatible. 136.792s، یک نویسنده، بدون retry یا fallback. router/recovery.py برای رد پاسخ ۲۰۰ فقط ONE_SHOT را پوشش می‌دهد؛ Main در فهرست واجد شرایط نبود. registry بازگردانده شد. سایت تغییری نکرد؛ build و Chrome جدید انجام نشد. نه خرابی Provider اثبات شد نه پذیرش. پیش از اجرای تازه، سیاست خروجی و قابلیت ابزار Route یا متخصص مجاز دیگر بررسی شود؛ سقف 8192 را خودسرانه بالا نبر، همان درخواست را تکرار نکن. امتیازدهی تغییر نکرد. Product Complete: NO. `git log -1 --format=%H -- note.md`.
+
+
 ## ادامه از d50c9f2 — تطبیق پیش از اثر
 
 مالک لاگ CLIProxy با شناسه 0fce516f را ارائه کرد: sealion coding، 01:16:10 تا 01:17:50 ایران، POST /v1/chat/completions، 499 پس از 100s. درخواست به پروکسی رسیده و قطع کلاینت ثبت شده؛ یک مصرف محلی، نه اثبات نتیجه یا هزینه بالادست. فقط رزرو fa983feb-bdc برای تسویه CONSUMED از Scheduler؛ گزارش تاریخی و Run بدون تکرار. طراحی مرحله‌ای با خروجی مستقل README سپس پیاده‌سازی وابسته، یک نویسنده در هر لحظه. D:/cliproxy فقط شاهد عملیاتی، نه منبع توسعه.
