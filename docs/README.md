@@ -1,5 +1,7 @@
 # Documentation index
 
+[Persian landing page: run, build and browser checks](../examples/puzzle-brick/README.md) — independent deliverable, not evidence of a live managed run.
+
 Start with the current normative documents:
 
 1. [Product Definition](PRODUCT_DEFINITION.md) — user-visible behavior and Product Complete criteria.
