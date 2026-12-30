@@ -58,7 +58,7 @@ def plan(spec, run):
         or type(spec.get("parallel", False)) is not bool
         or type(spec.get("wait", False)) is not bool
         or not isinstance(spec["tasks"], list)
-        or not 1 <= len(spec["tasks"]) <= 8
+        or not spec["tasks"]
     ):
         raise ValueError("Invalid plan")
     for item in spec["tasks"]:

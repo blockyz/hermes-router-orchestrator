@@ -625,3 +625,12 @@ def test_main_grant_not_issued_without_consent(job):
             "SELECT grant_id FROM grants WHERE run_id=? AND model_id=?",
             (result["run_id"], "sealion coding"),
         ).fetchall()
+
+
+def test_graph_beyond_eight_children(job):
+    run, _rows, wire = job
+    tasks = [child(f'step{i}', dependencies=[f'step{i-1}'] if i else []) for i in range(9)]
+    result = run(*tasks)
+    assert result['parent_accepted'], result
+    assert wire.post.call_count == 9
+    assert list(result['task_outputs']) == [task['id'] for task in tasks]

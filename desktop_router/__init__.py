@@ -99,7 +99,7 @@ SCHEMA["parameters"]["properties"]["contract"]["oneOf"].append(
         "additionalProperties": False,
         "required": ["tasks"],
         "properties": {
-            "tasks": {"type": "array", "minItems": 1, "maxItems": 8, "items": CHILD},
+            "tasks": {"type": "array", "minItems": 1, "items": CHILD},
             "providers": {"type": "array", "minItems": 1, "items": {"type": "string"}},
             "joined": {"type": "string"},
             "parallel": {"type": "boolean"},
