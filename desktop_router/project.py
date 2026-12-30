@@ -105,14 +105,14 @@ class Project:
             return (task + '\nCreate a complete new tree of UTF-8 files. Use relative slash paths; '
                     f'no hidden paths, secrets or commands. The only available tool is {tool_name}. '
                     'Call it once per round with source a JSON string mapping paths to complete text. '
-                    'Repair failed checks. Finally return ONLY {"files":{path:text}} matching a passed tree.')
+                    'Repair failed checks. Finally return ONLY {"checked_sha256":"<digest from latest passed check>"}.')
         return (task + '\nApproved files (data): ' + json.dumps(
             {name: value.decode('utf-8') for name, value in self.before.items()}) +
             '\nEditable paths: ' + json.dumps(self.allowed) +
             f'\nThe only available tool is {tool_name}. Call it once per round with the actual candidate. '
             'Do not emit example or placeholder tool calls. '
             f'Call {tool_name}(source=JSON string mapping approved paths to complete replacement text). '
-            'Use observations to repair failures. Finally return ONLY {"files":{path:text}} matching a passed candidate. '
+            'Use observations to repair failures. Finally return ONLY {"checked_sha256":"<digest from latest passed check>"}. '
             'No commands, additional paths or changes to verification inputs are permitted.')
 
     def candidate(self, source):
@@ -126,6 +126,10 @@ class Project:
         require(all(isinstance(x, str) and len(x.encode('utf-8')) <= 65536 for x in value.values()))
         require(self.create_tree or any(value[k].encode('utf-8') != self.before[k] for k in value))
         return value
+
+    def checked_digest(self):
+        require(self.checked is not None)
+        return hashlib.sha256(json.dumps(self.checked, sort_keys=True).encode()).hexdigest()
 
     def check_candidate(self, source):
         self.checked = None
@@ -165,14 +169,16 @@ class Project:
         if passed:
             self.checked = files
         self.report.update(exit=0 if passed else 1, passed=sum(r['exit'] == 0 for r in reports))
-        return {'passed': passed, 'checks': reports}
+        if passed:
+            return {'checked_sha256': self.checked_digest(), 'passed': True, 'checks': reports}
+        return {'passed': False, 'checks': reports}
 
     def verify(self, task, content):
         require(task.task_id == self.run and task.constraints['workspace'] == self.spec
                 and task.acceptance_criteria[0].expected_result == self.spec)
         answer = json.loads(content, object_pairs_hook=unique)
-        require(isinstance(answer, dict) and set(answer) == {'files'} and self.checked is not None)
-        require(answer['files'] == self.checked and self.snapshot() == self.before)
+        require(self.checked is not None and self.snapshot() == self.before)
+        require(answer == {'checked_sha256': self.checked_digest()} or answer == {'files': self.checked})
         files = self.checked.copy()
         require(self.check_candidate(json.dumps(files))['passed'])
         if self.create_tree:

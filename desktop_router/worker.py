@@ -175,7 +175,7 @@ def plan(spec, run):
                     task_id=name,
                     parent_request_id=run,
                     objective=(scope.prompt(item["objective"], tool_name) if project_scope else scope.prompt(item["objective"]))
-                    + (f" First call {tool_name} with source containing a JSON file mapping. Return the tested files as JSON."
+                    + (f" First call {tool_name} with source containing a JSON file mapping. Return the checked_sha256 JSON receipt."
                        if project_scope else
                        f" First call {tool_name} with proposed source. Correct failures and return the tested source as JSON."),
                     dependencies=item.get("dependencies", []),

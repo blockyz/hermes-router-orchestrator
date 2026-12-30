@@ -257,6 +257,35 @@ def fresh(project, monkeypatch):
     return target
 
 
+def test_checked_digest_via_worker(job, fresh):  # noqa: F811
+    import hashlib
+
+    from desktop_router.test_managed import reply, route
+    run, rows, wire = job
+    rows[:] = [route('coder', 'koskon', 'AGENTIC')]
+    files = {'src/doc.fa': 'ok', 'notes/intro': 'آجر'}
+    digest = hashlib.sha256(json.dumps(files, sort_keys=True).encode()).hexdigest()
+    calls = [{'id': 'check', 'type': 'function', 'function': {
+        'name': 'check_fix', 'arguments': json.dumps({'source': json.dumps(files)})}}]
+    wire.post.side_effect = [reply(None, calls=calls), reply(json.dumps({'checked_sha256': digest}))]
+    result = run({'id': 'docs', 'objective': 'Write docs', 'workspace': {'project': 'fresh'}})
+    assert result['parent_accepted'], result
+    assert digest in str(wire.post.call_args)
+    assert (fresh / 'notes/intro').read_text(encoding='utf-8') == 'آجر'
+
+
+def test_stale_digest_rejected(fresh):
+    from types import SimpleNamespace
+    scope = Project({'project': 'fresh'}, 'docs')
+    first = scope.check_candidate(json.dumps({'src/doc.fa': 'ok'}))
+    assert scope.check_candidate(json.dumps({'src/doc.fa': 'ok', 'extra': 'new'}))['passed']
+    task = SimpleNamespace(task_id='docs', constraints={'workspace': scope.spec},
+                           acceptance_criteria=[SimpleNamespace(expected_result=scope.spec)])
+    with pytest.raises(ValueError):
+        scope.verify(task, json.dumps({'checked_sha256': first['checked_sha256']}))
+    assert not fresh.exists()
+
+
 def test_create_verified_tree_via_worker(job, fresh):  # noqa: F811
     from desktop_router.test_managed import reply, route
     run, rows, wire = job
