@@ -1002,6 +1002,11 @@ def query(db: str, request: Any, *, operator: bool = False) -> dict[str, Any]:
     if not isinstance(request, dict) or len(request) != 1:
         raise ValueError("Exactly one Model Intelligence operation is required")
     (op, arg), = request.items()
+    if op == "assess_evidence":
+        # JSON cannot confer trust; only the application API accepts a review.
+        from .scoring_evidence import assess_evidence
+
+        return assess_evidence(arg)
     if op == "score_snapshot":
         # Explicit offline calculation; do not open/create/migrate the ledger.
         from .scoring import assess, json_safe

@@ -27,7 +27,14 @@ All paths below are relative to the repository, and retained `data/` artifacts a
 
 This table is retained historical audit evidence for baseline `1a8ce89`, not the current mission's release verdict. Current mission starts at fetched `9e537b4ef7df43755a20bd68620fb78cf0e1cddd`. The owner now explicitly accepts the compatible Hermes plugin as an external prerequisite: historical recommendations to build Host-owned replacement enforcement are superseded and must not be implemented. See [Product Contract](PRODUCT_CONTRACT.md). Final implementation and CLI evidence will be linked from [current status](PROJECT_STATUS.md).
 
-## Current mission implementation traceability
+## Continuation traceability — current over prior audit
+
+- Evidence ingestion/matrices: `router/scoring_evidence.py`, `router/scoring_matrices.py`, `intelligence.query(assess_evidence)`; `tests/test_scoring_evidence*.py`. [Exact trust boundaries](MISSION_ASSESSMENT_INTEGRATION.md). External adjudication still required; no automatic ledger qualification.
+- Incomplete fallback restart: `RuntimeCheckpoints.save_progress/load_progress`, `OperationalMultiProviderSlice.execute_task`; eight `tests/test_fallback_continuation.py` cases. [Evidence](MISSION_RECOVERY_CONTINUATION.md). Active interrupted tool conversations remain fenced.
+- Public CLI modes/RPM/queue/Specialist/UNKNOWN: `scripts/offline_cli_scenarios.py` and extended harness; [CLI evidence](MISSION_CLI_CONTINUATION.md). Seven public scenarios pass; standalone MI reopen is supplemental. Cold missing/disabled/incompatible refusal fails in all three cases. No alternate Host gate is authorized; historical Host-replacement recommendations below are non-operative.
+- Final integrated gates and remaining release blockers: [current verification](CONTINUATION_FINAL_VERIFICATION.md).
+
+## Prior mission implementation traceability
 
 | Requirement | Current source / tests | Evidence boundary |
 |---|---|---|

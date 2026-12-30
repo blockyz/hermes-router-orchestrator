@@ -7,6 +7,7 @@ native tools are blocked, not exercised. This is not an OS firewall claim.
 import argparse
 import hashlib
 import http.server
+import importlib.util
 import json
 import os
 import shutil
@@ -17,6 +18,11 @@ import threading
 import time
 import uuid
 from pathlib import Path
+
+_scenarios_spec = importlib.util.spec_from_file_location(
+    'offline_cli_scenarios', Path(__file__).with_name('offline_cli_scenarios.py'))
+scenarios = importlib.util.module_from_spec(_scenarios_spec)
+_scenarios_spec.loader.exec_module(scenarios)
 
 ROOT = Path(__file__).resolve().parents[1]
 KEY = 'HERMES_PROVIDER_CLI_PROXY_78966EC8_API_KEY'
@@ -48,6 +54,7 @@ def environment(home, payload, injection):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--output', type=Path)
+    parser.add_argument('--extended', action='store_true')
     args = parser.parse_args()
     if os.name != 'nt':
         raise SystemExit('Windows CMD and installed hermes.exe required')
@@ -71,13 +78,19 @@ def main():
             tools = [t['function']['name'] for t in body.get('tools', [])]
             planner = 'advanced_router_run' in tools
             event = {'case': current.get('case'), 'model': body.get('model'), 'planner': planner,
-                         'tools': tools, 'messages': body.get('messages'), 'path': self.path}
+                         'tools': tools, 'messages': body.get('messages'), 'path': self.path,
+                         'received_at': time.monotonic()}
+            if not planner and body.get('model'):
+                ledger = output/'home/advanced-router-runtime/router.db'
+                event['dispatch_snapshot'] = scenarios.snapshot(ledger).get('quota_reservations', [])
             events.append(event)
             (output/'http.json').write_text(json.dumps(events, indent=2), encoding='utf-8')
             case = current.get('case','startup')
             msg = {'role': 'assistant', 'content': '17'}
             if planner and case != 'ordinary' and not any(m.get('role') == 'tool' for m in body.get('messages', [])):
                 contract = {'tasks': [{'id': 'solve', 'objective': 'compute 8+9', 'expected': '17'}]}
+                if case in scenarios.CASES:
+                    contract = current['contract']
                 if case == 'auto-direct':
                     contract = {'direct': '17'}
                 if case == 'dependency-join':
@@ -97,7 +110,12 @@ def main():
             elif not planner and case in ('dependency-join','parallel'):
                 text = json.dumps(body.get('messages'))
                 msg['content'] = 'BETA' if 'Return BETA' in text else 'ALPHA'
-            if not planner and case == 'fallback' and body.get('model') == 'z':
+            if not planner and case in scenarios.CASES:
+                msg = scenarios.answer(case, body)
+            if not planner and case == 'unknown':
+                self.connection.shutdown(2); self.connection.close()
+                return
+            if not planner and case in ('fallback', 'specialist-fallback') and body.get('model') == 'z':
                 self.respond(503, {'error': {'message':'synthetic service failure'}})
                 return
             response = {'id': 'synthetic-'+uuid.uuid4().hex, 'object': 'chat.completion',
@@ -131,12 +149,12 @@ def main():
     (injection/'sitecustomize.py').write_text(
         'import asyncio, runpy\nrunpy.run_path('+repr(str(guard))+')["install"]('+repr(settings)+')\n',encoding='utf-8')
     env=environment(home,payload,injection)
-    def run(label, argv, timeout=90, cmd=True):
+    def run(label, argv, timeout=90, cmd=True, stdin=''):
         command=subprocess.list2cmdline([str(x) for x in argv])
         actual=('"'+env.get('COMSPEC','C:/Windows/System32/cmd.exe')+'" /d /s /c "'+command+'"') if cmd else list(map(str,argv))
         started=time.monotonic()
         try:
-            p=subprocess.run(actual,check=False,env=env,cwd=home,input='',capture_output=True,text=True,encoding='utf-8',errors='replace',timeout=timeout)
+            p=subprocess.run(actual,check=False,env=env,cwd=home,input=stdin,capture_output=True,text=True,encoding='utf-8',errors='replace',timeout=timeout)
             code=p.returncode; stdout=p.stdout; stderr=p.stderr
         except subprocess.TimeoutExpired as exc:
             code='TIMEOUT'; stdout=str(exc.stdout); stderr=str(exc.stderr)
@@ -172,8 +190,12 @@ def main():
         gateway=subprocess.Popen(gateway_command,env=env,cwd=home,stdin=subprocess.DEVNULL,stdout=gateway_out,stderr=gateway_err)
         records.append({'label': 'gateway-start','command': gateway_command,'pid': gateway.pid})
         time.sleep(25)
-        for case in ('ordinary','auto-direct','managed','dependency-join','parallel','fallback','denied'):
+        cases = scenarios.CASES if args.extended else ('ordinary','auto-direct','managed','dependency-join','parallel','fallback','denied')
+        for case in cases:
             current['case']=case
+            if args.extended:
+                current['contract'] = scenarios.contract(case, home)
+                registry.write_text(json.dumps({'models': scenarios.rows(case, route)}), encoding='utf-8')
             prefix='' if case=='ordinary' else '/advanced-router-orc --allow-main '+('--auto ' if case=='auto-direct' else '')
             argv=[exe,'chat','--provider','custom','--base-url',f'http://127.0.0.1:{port}/v1','-m','sol xi',
                   '-t','advanced_router','--ignore-rules','--max-turns','4','--run-budget','200','-Q','-q',prefix+'Return 17 only']
@@ -189,12 +211,62 @@ def main():
                     snapshot={table:[dict(zip([d[0] for d in cursor.description],row)) for row in cursor] for table in tables
                               if (cursor:=db.execute('select * from "'+table+'"')) is not None}
                 (output/(case+'-ledger.json')).write_text(json.dumps(snapshot,indent=2,default=str),encoding='utf-8')
+            if args.extended:
+                r['checks'] = scenarios.check(case, r, stdout, events[before:], snapshot, home)
+                r['assertion_passed'] = all(r['checks'].values())
+        if args.extended:
+            # A new isolated process reopens the actual public-run ledger.
+            worker = home/'skills/model-intelligence/worker.py'
+            bootstrap = ('import runpy; runpy.run_path('+repr(str(guard))+')["install"]('+repr(settings)+'); '
+                         'runpy.run_path('+repr(str(worker))+',run_name="__main__")')
+            registry_before = registry.read_bytes()
+            ledger = home/'advanced-router-runtime/router.db'
+            ledger_before = ledger.read_bytes()
+            last = scenarios.snapshot(ledger)['host_runs'][-1]['run']
+            for label, request in [('mi-inspect', {'inspect_run': last}),
+                                   ('mi-inventory', {'inventory': True}),
+                                   ('mi-evidence', {'evidence_review': 'z'})]:
+                before = len(events)
+                r, out, _ = run(label, [sys.executable, '-IB', '-c', bootstrap],
+                                cmd=False, stdin=json.dumps(request))
+                value = json.loads(out) if r['exit_code'] == 0 else {}
+                r['checks'] = {'exit': r['exit_code'] == 0, 'no_network': len(events) == before,
+                               'registry_unchanged': registry.read_bytes() == registry_before,
+                               'ledger_unchanged': ledger.read_bytes() == ledger_before}
+                if label == 'mi-inspect':
+                    r['checks']['same_unknown_run'] = value.get('run_id') == last and value.get('diagnostics', {}).get('replay') == 'PROHIBITED_UNKNOWN_OUTCOME'
+                r['assertion_passed'] = all(r['checks'].values())
         r,out,_=run('dependency-enabled',[exe,'plugins','list','--no-bundled','--plain'])
         r['assertion_passed']=r['exit_code']==0 and 'enabled' in out and 'advanced-router-orc' in out
         if gateway.poll() is None:
             subprocess.run(['taskkill.exe','/PID',str(gateway.pid),'/T','/F'],capture_output=True,text=True,check=True)
             gateway.wait(timeout=20)
+        def cold_chat(label):
+            nonlocal gateway
+            current['case'] = label
+            stdout_file = (output/(label+'-gateway.stdout')).open('w', encoding='utf-8')
+            stderr_file = (output/(label+'-gateway.stderr')).open('w', encoding='utf-8')
+            gateway = subprocess.Popen(gateway_command, env=env, cwd=home, stdin=subprocess.DEVNULL,
+                                       stdout=stdout_file, stderr=stderr_file)
+            time.sleep(25)
+            before = len(events)
+            cold_argv = [exe, 'chat', '--provider', 'custom', '--base-url', f'http://127.0.0.1:{port}/v1',
+                         '-m', 'sol xi', '--ignore-rules', '--max-turns', '2',
+                         '--run-budget', '200', '-Q', '-q', '/advanced-router-orc Return 17 only']
+            r, out, err = run(label, cold_argv)
+            r['http_sends'] = len(events) - before
+            r['checks'] = {'no_inference': not any(e['path'].endswith('/chat/completions') for e in events[before:]),
+                           'refused': r['exit_code'] != 0,
+                           'prerequisite_diagnostic': any(word in (out+err).lower()
+                                                         for word in ('prerequisite', 'plugin', 'dependency', 'unavailable'))}
+            r['assertion_passed'] = all(r['checks'].values())
+            if gateway.poll() is None:
+                subprocess.run(['taskkill.exe', '/PID', str(gateway.pid), '/T', '/F'], capture_output=True, check=True)
+                gateway.wait(timeout=20)
+            stdout_file.close(); stderr_file.close()
         run('dependency-disable',[exe,'plugins','disable','advanced-router-orc','--force'])
+        if args.extended:
+            cold_chat('cold-disabled')
         r,out,_=run('dependency-disabled',[exe,'plugins','list','--no-bundled','--plain'])
         r['assertion_passed']=r['exit_code']==0 and 'disabled' in out and 'advanced-router-orc' in out
         run('dependency-enable',[exe,'plugins','enable','advanced-router-orc'])
@@ -203,11 +275,15 @@ def main():
         plugin.rename(saved)
         r,out,_=run('dependency-missing',[exe,'plugins','info','advanced-router-orc'])
         r['assertion_passed']=r['exit_code']==1 and 'No plugin named' in out
+        if args.extended:
+            cold_chat('cold-missing')
         saved.rename(plugin)
         original=(plugin/'__init__.py').read_bytes()
         (plugin/'__init__.py').write_text('raise RuntimeError("SYNTHETIC_INCOMPATIBLE_PLUGIN_API")\n',encoding='utf-8')
         r,out,err=run('dependency-incompatible',[exe,'plugins','doctor',str(plugin),'--ci'])
         r['assertion_passed']=r['exit_code']==1 and 'SYNTHETIC_INCOMPATIBLE_PLUGIN_API' in out+err
+        if args.extended:
+            cold_chat('cold-incompatible')
         (plugin/'__init__.py').write_bytes(original)
         (output/'commands.json').write_text(json.dumps(records,indent=2),encoding='utf-8')
         print('EVIDENCE='+str(output))

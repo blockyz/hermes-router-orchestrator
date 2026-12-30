@@ -20,7 +20,7 @@ The current implementation includes an explicit on-demand `score_snapshot` opera
 
 - Submitted provenance, independence and comparability assertions are not independently established by arithmetic.
 - Ordinary execution-history review still returns `quality_score: NOT_PRODUCED`; no ledger-to-qualified-evidence adapter or automatic scoring/promotion was added.
-- Four canonical presentation matrices, trusted evidence ingestion/validation and actual route qualification remain incomplete.
+- Static `assess_evidence` ingestion validates fingerprints, identities, provenance and conflicts; an out-of-band application review binds the exact bundle digest. JSON cannot supply that authority. Four sparse A–D matrix views derive from the same assessments. See [integration evidence](MISSION_ASSESSMENT_INTEGRATION.md). Actual source authenticity/adjudication, route qualification and ledger-to-benchmark conversion are not established by this validation.
 - All contract calibration parameters remain PROVISIONAL. Documentary coverage and stored evaluation metadata are not empirical quality scores.
 - The numerical calculation pipeline is implemented; the complete evidence-to-assessment product pipeline is not yet established.
 

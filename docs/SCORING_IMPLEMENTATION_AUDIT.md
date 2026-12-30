@@ -1,6 +1,10 @@
 # Scoring implementation audit
 
-## Current implementation checkpoint — 2026-12-30
+## Continuation integration checkpoint — 2026-12-30
+
+Static evidence validation and four derived A–D matrix views are now implemented in `router/scoring_evidence.py` and `router/scoring_matrices.py`, exposed by `intelligence.query(assess_evidence)`. [Integration report](MISSION_ASSESSMENT_INTEGRATION.md) records schema, tests and the exact external-attestation boundary. This supersedes the missing-matrix statements in the prior checkpoint below, not its formula audit. JSON is always unreviewed; only trusted application code may supply a digest-bound external review. No actual adjudication, automatic ledger-to-benchmark conversion, empirical calibration or route qualification is claimed. Numerical scoring formulas are unchanged; all calibration remains PROVISIONAL.
+
+## Prior numerical implementation checkpoint — 2026-12-30
 
 Source baseline `9e537b4ef7df43755a20bd68620fb78cf0e1cddd`, canonical `X:/hermes-router-orchestrator`, `master`. This checkpoint supersedes the implementation-status claims in the **historical read-only audit** below; its formula crosswalk and provenance remain retained evidence. The frozen contract has not been edited.
 

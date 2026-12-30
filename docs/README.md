@@ -35,6 +35,10 @@ Current verification and operator references:
 - [Same-Run recovery evidence](MISSION_RECOVERY_EVIDENCE.md) — deterministic restart, checkpoint and no-replay verification
 - [Public CLI synthetic evidence](MISSION_CLI_EVIDENCE.md) — installed `hermes.exe` through Windows CMD with contained synthetic transport
 - [Final implementation-tree verification](MISSION_FINAL_VERIFICATION.md) — exact regression/CLI gates, preservation hashes and NO-GO limitations
+- [Assessment ingestion and matrices](MISSION_ASSESSMENT_INTEGRATION.md) — static validation and external review boundary; no fabricated route qualification
+- [Fallback restart and active-tool audit](MISSION_RECOVERY_CONTINUATION.md) — safe definitive fallback checkpoints; active tools remain fenced
+- [Expanded public CLI acceptance](MISSION_CLI_CONTINUATION.md) — seven additional scenarios pass; three cold dependency refusals fail
+- [Continuation final verification](CONTINUATION_FINAL_VERIFICATION.md) — integrated gates, preservation and publication checkpoint
 - [Current mission checkpoint](../note.md)
 - [Static documentary provider assessment](INITIAL_DOCUMENTARY_ASSESSMENT_2026-12-30.md) — coverage only, not quality or admission
 - [132-scenario catalog](04-cloud-test-scenarios-132-fa.md) — retained scenario identities, not a passed-scenario count

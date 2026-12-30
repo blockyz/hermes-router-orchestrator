@@ -54,6 +54,7 @@ class RuntimeCheckpoints:
             db.execute("BEGIN IMMEDIATE")
             db.execute("CREATE TABLE IF NOT EXISTS runtime_requests(run TEXT PRIMARY KEY, fingerprint TEXT NOT NULL)")
             db.execute("CREATE TABLE IF NOT EXISTS runtime_tasks(run TEXT, task TEXT, response TEXT NOT NULL, criteria TEXT NOT NULL, PRIMARY KEY(run,task))")
+            db.execute("CREATE TABLE IF NOT EXISTS runtime_progress(run TEXT, task TEXT, payload TEXT NOT NULL, PRIMARY KEY(run,task))")
             row = db.execute("SELECT fingerprint FROM runtime_requests WHERE run=?", (self.run,)).fetchone()
             if row and row[0] != fingerprint:
                 raise ValueError("Original runtime contract changed")
@@ -92,6 +93,37 @@ class RuntimeCheckpoints:
                                    path.read_bytes() != expected[path.relative_to(root)]):
                 raise ValueError("Persisted artifact content changed")
         return root.resolve()
+
+    def save_progress(self, task, response, attempts):
+        """Retain a definitive Router-approved boundary, never dispatch permission."""
+        payload = json.dumps({"response": response, "attempts": attempts}, allow_nan=False)
+        with closing(sqlite3.connect(self.db_path)) as db, db:
+            db.execute("INSERT OR REPLACE INTO runtime_progress VALUES(?,?,?)",
+                       (self.run, task.task_id, payload))
+
+    def load_progress(self, task):
+        with closing(sqlite3.connect(self.db_path)) as db:
+            row = db.execute("SELECT payload FROM runtime_progress WHERE run=? AND task=?",
+                             (self.run, task.task_id)).fetchone()
+            if row is None:
+                return None
+            payload = json.loads(row[0])
+            # Every retained invocation must have definitive settlement. A saved
+            # decision is not sufficient if accounting is missing/ambiguous.
+            previous = None
+            for number, attempt in enumerate(payload["attempts"], 1):
+                state = db.execute("SELECT status,model_id,quota_identity,run_id,idempotency_key FROM quota_reservations WHERE id=?",
+                                   (attempt["reservation_id"],)).fetchone()
+                expected_key = f"recovery/{previous}" if previous else f"{self.run}:{task.task_id}"
+                if (not state or state[0] not in ("RELEASED", "CONSUMED") or
+                        tuple(state[1:]) != (attempt["selected_model"], attempt["quota_identity"], self.run, expected_key)
+                        or attempt["run_id"] != self.run or attempt["task_id"] != task.task_id
+                        or attempt["number"] != number):
+                    raise ValueError("Continuation checkpoint lacks definitive settlement or lineage")
+                previous = attempt["reservation_id"]
+            if not previous or payload["response"]["reservation_id"] != previous:
+                raise ValueError("Continuation checkpoint lacks definitive settlement or lineage")
+        return payload
 
     def save(self, task, response, result):
         criteria = [asdict(c) for c in result.criterion_results] if result else []

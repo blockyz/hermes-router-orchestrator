@@ -704,6 +704,30 @@ class OperationalMultiProviderSlice:
         prior = None
         previous = None
         attempts: list[dict[str, Any]] = []
+        progress = self.checkpoints.load_progress(task_contract) if self.checkpoints else None
+        if progress:
+            attempts = progress["attempts"]
+            prior = progress["response"]
+            # Re-run existing Router policy, not a persisted model decision.
+            scheduler = recovery_scheduler(self.db_path, task_contract.fallback_policy, attempts[-1])
+            if scheduler is None or any("tools" in a for a in attempts):
+                raise ValueError("Unsafe continuation checkpoint")
+            scheduler.main_model = self.scheduler.main_model
+            scheduler.inventory_order = self.scheduler.inventory_order
+            scheduler.rejected_pools = self.scheduler.rejected_pools | {
+                a["quota_identity"] for a in attempts
+                if a["execution_outcome"] == "failed" or a["acceptance_outcome"] == "rejected"}
+            previous = prior["reservation_id"]
+            adapter = SchedulerAdapter(scheduler)
+            lifecycle = ExecutionLifecycleCoordinator(
+                self.protected_adapter, SchedulerReservationAPI(adapter), self.trace_store, run_id)
+            coordinator = ExecutionIntegrationCoordinator(self.protected_adapter, adapter, lifecycle)
+            for attempt in attempts:
+                usage = attempt.get("token_usage") or {}
+                if usage.get("accounting") == "ACTUAL" and type(usage.get("total_tokens")) is int:
+                    self.known_tokens += usage["total_tokens"]
+                else:
+                    self.unknown_usage = True
         while True:
             if self.token_limit is not None:
                 conversation.remaining = self.token_limit - self.known_tokens
@@ -786,6 +810,8 @@ class OperationalMultiProviderSlice:
                     scheduler = None  # Never migrate an active tool session across providers.
             if scheduler is None or self.is_cancelled():
                 break
+            if self.checkpoints and not conversation.seen:
+                self.checkpoints.save_progress(task_contract, response, attempts)
             # Terminal lifecycle records stay immutable. A fresh attempt shares the
             # original task, run, trace store, protected boundary and reservation DB.
             scheduler.main_model = self.scheduler.main_model

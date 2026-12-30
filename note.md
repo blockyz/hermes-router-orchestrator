@@ -1,6 +1,16 @@
 # Product completion mission — 2026-12-30
 
-## Current authority and preservation checkpoint
+## Current continuation checkpoint
+
+- Owner requested remaining work, updated checkpoint and push to `master`.
+- Verified source `X:/hermes-router-orchestrator`, `master` → `origin/master`; intake HEAD and independently queried remote both `2f1e2c9824935adc1403efbcda8c5f1ca450e7b1`; intake tree clean. Stale detached worktree registration remains untouched/unused.
+- Three independent scopes are active in the canonical checkout: trusted on-demand assessment/matrices; expanded contained public CLI acceptance; safe interrupted Agentic/fallback recovery. Parent owns integration, final gates, documentation and publication. No production activation, live provider requests, credential/profile edits or historical UNKNOWN replay is authorized.
+- Preservation rechecked read-only at continuation intake: retained `data/runtime/hermes/advanced-router-runtime/router.db` SHA256 `9a79c7e192e5a75dbbcf14f08d0e08e98a3273ff79cec9d4c0f5e24ed9e3b723`, integrity `ok`, `quota_reservations` 16 CONSUMED + 1 UNKNOWN_OUTCOME. Frozen Bible/scoring hashes match the prior checkpoint. An initial read-only query used the wrong table name (`reservations`); corrected to `quota_reservations`, with no writes.
+- Implementation scopes completed: evidence validation/four matrices and definitive fallback recovery added; active tool resume remains fenced. Extended actual public CLI: seven new public scenarios pass; cold disabled/missing/incompatible refusal fails (ordinary inference17/exit0), no alternate Host gate authorized. Focused reports linked from docs/README.md.
+- Independent review found two ingestion defects (normalized unresolved Route/fingerprint values and incomplete subtype could qualify). Parent reproduced 14 failures/10 passes, repaired meaningful-reference validation and explicit subtype requirement; 39 combined evidence tests pass in 2.18 s, Ruff/Mypy pass. Fresh reviewed-source default CLI runs as `proc_39a3c7dd7b36` under `data/verification/continuation-reviewed-default-cli`. Existing full regression began before the review fix; credit its snapshot honestly plus affected final-tree reruns.
+- Final regression **1092 passed +3 subtests in1167.57s**, exit0; XML `data/verification/continuation-final-all.xml`, SHA256 `811bb062dfc123c708aa3786430454b2d3e8afbde3bc6f0d60c646cf616f7b50`; independently1092 unique cases/no failure/error/skip. Earlier broad import failure repaired with explicit sibling-file loading; final harness shard7 pass. Final public CLI `continuation-final-import-cli` exit0,11/11 assertions,46/46 parity. Scoring shard123 pass; Ruff/Mypy71/compile/docs122links pass. No jobs remain pending. Reviewed25 paths prepared for commit/push; Product Complete NO-GO.
+
+## Prior mission authority and preservation checkpoint
 
 - Canonical source only: `X:/hermes-router-orchestrator`, existing `master`, upstream `origin/master`.
 - Intake HEAD and fetched/independently queried remote: `9e537b4ef7df43755a20bd68620fb78cf0e1cddd`. No commits exist after that requested baseline on origin/master. Intake working tree clean. One stale prunable detached worktree registration remains untouched and unused.

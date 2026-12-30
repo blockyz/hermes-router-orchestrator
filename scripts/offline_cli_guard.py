@@ -78,7 +78,7 @@ def install(settings):
         if command and Path(str(command[0])).name.lower() in ('python.exe','python3.exe') and '-c' in command:
             index=command.index('-c')
             original_code=command[index+1]
-            boot=('import asyncio,runpy; runpy.run_path('+repr(str(Path(__file__).resolve()))+')["install"]('+repr(settings)+'); '+original_code)
+            boot=('import asyncio,runpy; runpy.run_path('+repr(str(Path(__file__).resolve()))+')["install"]('+repr(settings)+');\n'+original_code)
             event('contained_python_probe')
             return popen([*command[:index+1],boot,*command[index+2:]],*positional,**kwargs)
         event('blocked_subprocess', command=str(args)[:300])
