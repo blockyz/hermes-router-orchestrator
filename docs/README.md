@@ -1,6 +1,6 @@
 # Documentation index
 
-[Persian landing page: run, build and browser checks](../examples/puzzle-brick/README.md) — independent deliverable, not evidence of a live managed run.
+[Persian landing page: run, build and browser checks](../examples/puzzle-brick/README.md) — managed redesign verified via [CLI evidence](../note.md).
 
 Start with the current normative documents:
 

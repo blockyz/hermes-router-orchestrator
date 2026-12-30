@@ -1,6 +1,10 @@
 # ادامه مأموریت Router و سایت آجر پازلی — ۲۰۲۶/۱۲/۳۱
 
-**وضعیت: ناتمام.** این فایل را اول بخوان. سابقه کامل قبلی در `git show b01b1d1f9d6548c94bbebc41c6ec0cdbca97e6e5:note.md` شامل دستورهای PowerShell، تست‌های سایت و شواهد قبلی است. پذیرش تاریخی نسخه اولیه به معنی پذیرش این مأموریت نیست.
+**پذیرش فنی اجرای مدیریت‌شده و سایت: PASS.** تأیید مالک و انتشار دامنه جداست. بخش‌های شکست پایین‌تر تاریخی‌اند. از 9abcad7، اصلاح c104bb8d144f85a7ed0cc5c6511096c4258c6856 روی master منتشر و sync شد؛ سپس نشست local-d80d88975da3045562659762af56c0270f2caa0669675c85eedc083df752cf49، astra xi/custom با 17240/336 توکن، یک Task با دو فراخوانی sealion coding (06d7ba8f-c55 و 87cc679b-b98، هر دو CONSUMED، 200)، ACTUAL 14424/7081، 120.205s، بدون موازی‌سازی، retry یا fallback. parent_accepted=true، SHA سه فایل با گزارش SQLite برابر، registry به c0493194ef780a019e070e46634438aa2ea86867 برگشت. ادامه واقعی بعد از ابزار؛ ادامه پس از length و fallback فقط در تست کنترل‌شده. بدون امتیاز جدید و بدون ادعای Product Complete سراسری.
+
+PowerShell در examples/puzzle-brick: `pnpm.cmd build` سپس `pnpm.cmd start -H 127.0.0.1 -p 3174` و `pnpm.cmd test` با SITE_URL=https://brick.example.org/ (دامنه آزمایشی، 5/5 در 16.461s) و بدون SITE_URL (5/5 در 17.385s). دو build موفق، HTML پیش‌رندر، H1، JSON-LD، canonical/noindex، تعامل و RTL بدون سرریز در هر پنج عرض. بازبینی تصویر 320 و 1440؛ ناوبری 320 فشرده است. قبل از انتشار، مشخصات تولیدکننده و جزئیات اجرای دیوار با متخصص تأیید و دامنه واقعی تنظیم شود. هیچ رتبه‌ای تضمین نشده. SHA نهایی با `git log -1 --format=%H -- note.md`.
+
+**سابقه مأموریت:** این فایل را اول بخوان. سابقه کامل قبلی در `git show b01b1d1f9d6548c94bbebc41c6ec0cdbca97e6e5:note.md` شامل دستورهای PowerShell، تست‌های سایت و شواهد قبلی است. پذیرش تاریخی نسخه اولیه به معنی پذیرش این مأموریت نیست.
 
 ## منبع حقیقت و انتشار
 
@@ -39,6 +43,14 @@ hermes.exe chat --cli --oneshot -m "astra xi" --provider custom -s advanced-rout
 سهمیه و منابع در انتخاب و تخصیص لحاظ شوند، نه کم‌مصرف کردن اجباری Task. حذف سقف سراسری ۸۱۹۲، ادامهٔ محدود با پذیرش تازه و fallback واجد شرایط پیش از اثر. هیچ تغییر مستقیم در سایت یا بازپخش قبلی مجاز نیست.
 
 اصلاح سقف پروژه، محدودیت grant طبق رکورد Route و capacity، متن فارسی بدون escape اضافی، ادامه روی length و fallback پیش از اثر. RED چهار مورد و متن فارسی؛ `python3 -m pytest -q desktop_router/test_project.py desktop_router/test_managed.py desktop_router/test_discovery.py desktop_router/test_workspace.py orchestrator/tests/test_product.py --tb=short` 137 passed در 67.79s. Ruff شش فایل، Mypy سه فایل و 145 لینک سالم. مرحله بعد sync و اجرای واقعی یکپارچه با قرارداد جدید، همان مجوز پروژه و سقف محلی هر فراخوانی، بدون بازپخش Run قبلی.
+
+اجرای واقعی پس از sync اصلاح c104bb8: Run eb487a38856428db5574e5e33f2337241b153f5089fb89a013b55fba8792f513، خروجی درست ابزار و تغییر سه فایل سایت، exit 0 در 149.36s. فرمان:
+
+```powershell
+hermes.exe chat --cli --oneshot -m "astra xi" --provider custom -s advanced-router-orc -s claude-design -t advanced_router --run-budget 245 -Q -q "/advanced-router-orc --allow-main Use advanced_router_run with contract.tasks and wait:true recover:true. One AGENTIC workspace.project=puzzle-brick task. Pass this exact objective: Implement a coordinated Persian RTL architectural guide for محمدپویا عیوضخانی in app/page.jsx, app/style.css and README.md. Preserve all tests, SEO, JSON-LD, single H1 آجر پازلی and interactive Assembly. Add Qazvin production, material selection, dimensional accuracy, sample checks, conditional dry laying and cost guidance from https://tolid-ajorpazeli.rqo.ir/ and /blog/1/; source expired, address disputed. No invented contacts, price, rankings or guarantees. Distinct asymmetric brick bond motif, Vazirmatn, responsive 320-1440, focus/pressed states, 44px targets, reduced motion. Document matching CSS tokens, spacing, type, components and states in README and preserve build instructions. No generic cards. Start with actual tool call. /no_think Use check_fix then checked_sha256."; exit $LASTEXITCODE
+```
+
+مرحله بعد build و ارزیابی Chrome، هنوز بدون ادعای پذیرش نهایی.
 
 ## ادامه از d50c9f2 — تطبیق پیش از اثر
 

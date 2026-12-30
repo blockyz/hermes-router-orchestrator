@@ -1,6 +1,6 @@
 # Current project status — 2026-12-30
 
-**Live website acceptance: BLOCKED.** The installed project Worker received HTTP 200 after the timeout fix, but the 8192-token response ended with `length` and no usable tool call. Temporary allocations were restored. See [mission handoff](../note.md) for CLI evidence, independent delivery and remaining requirements. This does not change the earlier narrower verdict below.
+**Managed website CLI acceptance: PASS (2026-12-31).** Run `eb487a38856428db5574e5e33f2337241b153f5089fb89a013b55fba8792f513` delivered three hash-matched files; two production builds and five Chrome widths each passed. [Commands and evidence](../note.md). Not deployment or full product recertification.
 
 **Product Complete: GO for initial Windows CLI scope.** Not production activation or live qualification. [Verification and Run IDs](SKILL_CLI_VERIFICATION.md) · [gates](RELEASE_GATES_2026-12-30.md) · [traceability](REQUIREMENT_TRACEABILITY.md) · [handoff](../note.md).
 
