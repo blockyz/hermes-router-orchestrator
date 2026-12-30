@@ -250,6 +250,29 @@ def test_project_mixed_chain_preserves_approved_check_log_input(project, job):  
     assert result['workspace']['changed'] == ['calc.py']
 
 
+def test_hybrid_large_project_keeps_window_after_accepted_input(job, project):  # noqa: F811
+    from desktop_router.test_managed import child, reply, route
+
+    _, root, home = project
+    manifest = home / 'router-projects.json'
+    policy = json.loads(manifest.read_text())
+    policy['demo']['max_output_tokens'] = 12000
+    manifest.write_text(json.dumps(policy))
+    run, rows, wire = job
+    rows[:] = [route('coder', 'koskon', 'AGENTIC'), route('review', 'wowrouter')]
+    files = {'calc.py': 'def add(a, b):\n    return a + b\n'}
+    calls = [{'id': 'add', 'type': 'function', 'function': {
+        'name': 'check_fix', 'arguments': json.dumps({'source': json.dumps(files)})}}]
+    wire.post.side_effect = [reply('5'), reply(None, calls=calls), reply(json.dumps({'files': files}))]
+    result = run(child('example', expected='5'), {'id': 'build', 'objective': 'repair',
+                 'workspace': {'project': 'demo'}, 'dependencies': ['example']}, recover=True)
+    assert result['parent_accepted']
+    assert (root / 'calc.py').read_text() == files['calc.py']
+    review, build, continuation = wire.post.call_args_list
+    assert json.loads(build.args[2])['messages'][-1]['content'].find('example') >= 0
+    assert [c.args[3] for c in (review, build, continuation)] == [100, 150, 150]
+
+
 def test_project_mixed_chain_timeout_blocks_dependent_without_commit(project, job):  # noqa: F811
     import os
 

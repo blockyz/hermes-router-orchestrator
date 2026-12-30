@@ -52,6 +52,12 @@ hermes.exe chat --cli --oneshot -m "astra xi" --provider custom -s advanced-rout
 
 مرحله بعد build و ارزیابی Chrome، هنوز بدون ادعای پذیرش نهایی.
 
+## مأموریت جدید از be5c788 — مالک ظاهر و نام قبلی را نپذیرفت
+
+رج‌چین: ONE_SHOT بررسی مستقل محاسبه متراژ و پرت، سپس AGENTIC پیاده‌سازی وابسته با یک نویسنده؛ HYBRID واقعی. تأیید مالک: Uno فقط ONE_SHOT مشترک ۱ RPM، SeaLion AGENTIC ۵ RPM، هر استخر هم‌زمانی ۱؛ موقت و بازگشت دقیق. هیچ مسیر محافظت‌شده یا فعال‌سازی دائمی. ۷ CONSUMED در شروع. ابتدا رفع تفاوت مهلت پروژه‌های ترکیبی با تکی. مجوز ریشه قبلی بدون تغییر؛ گسترش مجوز از خروجی مدل مجاز نیست.
+
+RED مهلت HYBRID برابر 100/100/100، اصلاح و GREEN 100/150/150. `python3 -m pytest -q desktop_router/test_project.py desktop_router/test_managed.py desktop_router/test_discovery.py desktop_router/test_capacity.py --tb=short`: 94 passed در 38.85s، Ruff سالم. بعد از sync اجرای واقعی با alias مطابق inventory پروکسی و بازگردانی تنظیمات.
+
 ## ادامه از d50c9f2 — تطبیق پیش از اثر
 
 مالک لاگ CLIProxy با شناسه 0fce516f را ارائه کرد: sealion coding، 01:16:10 تا 01:17:50 ایران، POST /v1/chat/completions، 499 پس از 100s. درخواست به پروکسی رسیده و قطع کلاینت ثبت شده؛ یک مصرف محلی، نه اثبات نتیجه یا هزینه بالادست. فقط رزرو fa983feb-bdc برای تسویه CONSUMED از Scheduler؛ گزارش تاریخی و Run بدون تکرار. طراحی مرحله‌ای با خروجی مستقل README سپس پیاده‌سازی وابسته، یک نویسنده در هر لحظه. D:/cliproxy فقط شاهد عملیاتی، نه منبع توسعه.

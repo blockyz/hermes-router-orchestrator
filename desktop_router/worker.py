@@ -630,9 +630,10 @@ def _execute(args, work, catalog, cfg, inventory, wire, run):
         raise ValueError("No authorized pool")
     # Only an operator-approved large project gets the longer non-streaming
     # window. Leave time for checks and a fresh continuation before grant expiry.
-    large_project = (managed and len(tasks) == 1
-                     and "project" in tasks[0].constraints.get("workspace", {})
-                     and tasks[0].constraints["max_output_tokens"] > 1024)
+    large_project = managed and any(
+        "project" in task.constraints.get("workspace", {})
+        and task.constraints["max_output_tokens"] > 1024 for task in tasks
+    )
     if large_project:
         upstream = wire
         deadline = time.monotonic() + 175
@@ -642,6 +643,9 @@ def _execute(args, work, catalog, cfg, inventory, wire, run):
                 remaining = deadline - time.monotonic()
                 if remaining <= 0:
                     raise TimeoutError("Project deadline exceeded")
+                # A sibling review does not inherit the project writer's timeout.
+                if json.loads(body)["max_tokens"] <= 1024:
+                    timeout_s = min(timeout_s, 100)
                 return upstream.post(url, headers, body, min(timeout_s, remaining))
 
         wire = ProjectWire()
