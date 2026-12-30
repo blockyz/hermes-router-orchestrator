@@ -243,3 +243,60 @@ def test_project_input_symlink_rejected(project):
         pytest.skip('symlink privilege unavailable')
     with pytest.raises(ValueError):
         Project({'project': 'demo'}, 'build')
+
+
+@pytest.fixture
+def fresh(project, monkeypatch):
+    _, root, home = project
+    monkeypatch.setenv('HERMES_HOME', str(home))
+    target = root / 'new'
+    check = 'from pathlib import Path; assert Path("src/doc.fa").read_bytes() == b"ok"'
+    policy = {'root': str(target), 'create_tree': True, 'execute_generated_code': True,
+              'checks': [[sys.executable, '-IB', '-c', check]]}
+    (home / 'router-projects.json').write_text(json.dumps({'fresh': policy}))
+    return target
+
+
+def test_create_verified_tree_via_worker(job, fresh):  # noqa: F811
+    from desktop_router.test_managed import reply, route
+    run, rows, wire = job
+    rows[:] = [route('coder', 'koskon', 'AGENTIC')]
+    files = {f'content/{n}.md': str(n) for n in range(40)}
+    files['src/doc.fa'] = 'ok'
+    calls = [{'id': 'tree-check', 'type': 'function', 'function': {
+        'name': 'check_fix', 'arguments': json.dumps({'source': json.dumps(files)})}}]
+    wire.post.side_effect = [reply(None, calls=calls), reply(json.dumps({'files': files}))]
+    result = run({'id': 'docs', 'objective': 'Create a publication', 'workspace': {'project': 'fresh'}})
+    assert result['parent_accepted'], result
+    assert set(result['workspace']['changed']) == set(files)
+    assert {f.relative_to(fresh).as_posix(): f.read_bytes() for f in fresh.rglob('*')
+            if f.is_file()} == {k: v.encode() for k, v in files.items()}
+
+
+@pytest.mark.parametrize('name', ['../outside', '/root', 'C:/temp', 'a:b', 'a//b', 'a/./b',
+                                  'dir./x', 'dir /x', 'NUL.txt', '.env', 'a/.git/config', 'a\\b'])
+def test_fresh_denies_unsafe_paths(fresh, name):
+    scope = Project({'project': 'fresh'}, 'docs')
+    with pytest.raises(ValueError):
+        scope.check_candidate(json.dumps({name: 'x'}))
+    assert not fresh.exists()
+
+
+def test_fresh_checks_and_destination_race(fresh):
+    from types import SimpleNamespace
+    scope = Project({'project': 'fresh'}, 'docs')
+    for files in ({'a': 'x', 'A': 'z'}, {'a': 'x', 'A/b': 'z'}):
+        with pytest.raises(ValueError):
+            scope.check_candidate(json.dumps(files))
+    assert not scope.check_candidate(json.dumps({'src/doc.fa': 'wrong'}))['passed']
+    files = {'src/doc.fa': 'ok'}
+    assert scope.check_candidate(json.dumps(files))['passed']
+    assert not fresh.exists()
+    fresh.mkdir()
+    (fresh / 'owner').write_bytes(b'keep')
+    task = SimpleNamespace(task_id='docs', constraints={'workspace': scope.spec},
+                           acceptance_criteria=[SimpleNamespace(expected_result=scope.spec)])
+    with pytest.raises(ValueError):
+        scope.verify(task, json.dumps({'files': files}))
+    assert (fresh / 'owner').read_bytes() == b'keep'
+    assert not (fresh / 'src').exists()

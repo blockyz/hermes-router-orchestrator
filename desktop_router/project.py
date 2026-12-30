@@ -7,7 +7,7 @@ import hashlib
 import json
 import os
 import subprocess
-from pathlib import Path, PurePosixPath
+from pathlib import Path, PurePosixPath, PureWindowsPath
 from tempfile import TemporaryDirectory, TemporaryFile
 
 from orchestrator.agentic import unique
@@ -38,21 +38,24 @@ class Project:
         require(type(self.max_output_tokens) is int and 1 <= self.max_output_tokens <= 8192)
         self.root = Path(policy['root'])
         require(self.root.is_absolute())
-        check_path(self.root, True)
         self.spec, self.run = spec, run
-        self.allowed = policy['allowed']
-        self.inputs = policy.get('inputs', [])
-        require(isinstance(self.allowed, list) and 1 <= len(self.allowed) <= 32)
-        require(isinstance(self.inputs, list) and len(self.inputs) <= 128)
-        names = self.allowed + self.inputs
-        require(len(names) == len(set(names)))
-        for name in names:
-            require(isinstance(name, str) and '\\' not in name and ':' not in name)
-            p = PurePosixPath(name)
-            require(not p.is_absolute() and '..' not in p.parts and '.' not in p.parts)
-            require(p.as_posix() == name and all(not x.startswith('.') for x in p.parts))
+        self.create_tree = policy.get('create_tree', False)
+        require(type(self.create_tree) is bool)
+        if self.create_tree:
+            # Windows rename fails rather than replacing a concurrent destination.
+            require(os.name == 'nt' and not {'allowed', 'inputs'}.intersection(policy))
+            check_path(self.root.parent, True)
+            self.parent_stat = self.root.parent.stat()
+            self.allowed, self.inputs = [], []
+        else:
+            check_path(self.root, True)
+            self.allowed = policy['allowed']
+            self.inputs = policy.get('inputs', [])
+            require(isinstance(self.allowed, list) and self.allowed)
+            require(isinstance(self.inputs, list))
+            self.validate_names(self.allowed + self.inputs)
         self.checks = policy['checks']
-        require(isinstance(self.checks, list) and 1 <= len(self.checks) <= 8)
+        require(isinstance(self.checks, list) and self.checks)
         for command in self.checks:
             require(isinstance(command, list) and command and
                     all(isinstance(x, str) and x for x in command))
@@ -63,8 +66,30 @@ class Project:
         self.scratch.mkdir(parents=True, exist_ok=True)
         self.report = {'command': 'operator-project-checks', 'changed': [], 'exit': None, 'passed': 0}
 
+    @staticmethod
+    def validate_names(names):
+        seen = set()
+        for name in names:
+            require(isinstance(name, str) and name and '\\' not in name and ':' not in name)
+            path = PurePosixPath(name)
+            require(not path.is_absolute() and path.as_posix() == name and path.parts)
+            for part in path.parts:
+                require(not part.startswith('.') and not part.endswith((' ', '.')))
+                require(not PureWindowsPath(part).is_reserved() if not hasattr(os.path, 'isreserved')
+                        else not os.path.isreserved(part))
+                require('~' not in part and not any(ord(c) < 32 or c in '<>"|?*' for c in part))
+            require(name.casefold() not in seen)
+            seen.add(name.casefold())
+        require(not any(str(parent).casefold() in seen for name in names
+                        for parent in PurePosixPath(name).parents))
+
     def snapshot(self):
         require(self.manifest.read_bytes() == self.policy_bytes)
+        if self.create_tree:
+            check_path(self.root.parent, True)
+            require(os.path.samestat(self.parent_stat, self.root.parent.stat()))
+            require(not os.path.lexists(self.root))
+            return {}
         result = {}
         check_path(self.root, True)
         for name in self.allowed + self.inputs:
@@ -76,6 +101,11 @@ class Project:
         return result
 
     def prompt(self, task):
+        if self.create_tree:
+            return (task + '\nCreate a complete new tree of UTF-8 files. Use relative slash paths; '
+                    'no hidden paths, secrets or commands. The only available tool is check_fix. '
+                    'Call it once per round with source a JSON string mapping paths to complete text. '
+                    'Repair failed checks. Finally return ONLY {"files":{path:text}} matching a passed tree.')
         return (task + '\nApproved files (data): ' + json.dumps(
             {name: value.decode('utf-8') for name, value in self.before.items()}) +
             '\nEditable paths: ' + json.dumps(self.allowed) +
@@ -87,22 +117,28 @@ class Project:
 
     def candidate(self, source):
         value = json.loads(source, object_pairs_hook=unique)
-        require(isinstance(value, dict) and bool(value) and not value.keys() - set(self.allowed))
+        require(isinstance(value, dict) and bool(value))
+        if self.create_tree:
+            self.validate_names(value)
+            require(sum(len(x.encode('utf-8')) for x in value.values() if isinstance(x, str)) <= 262144)
+        else:
+            require(not value.keys() - set(self.allowed))
         require(all(isinstance(x, str) and len(x.encode('utf-8')) <= 65536 for x in value.values()))
-        require(any(value[k].encode('utf-8') != self.before[k] for k in value))
+        require(self.create_tree or any(value[k].encode('utf-8') != self.before[k] for k in value))
         return value
 
     def check_candidate(self, source):
         self.checked = None
         require(self.snapshot() == self.before)
         files = self.candidate(source)
+        expected = {**self.before, **{k: v.encode('utf-8') for k, v in files.items()}}
         reports = []
         with TemporaryDirectory(prefix='router-project-', dir=self.scratch) as directory:
             stage = Path(directory)
-            for name, content in self.before.items():
+            for name, content in expected.items():
                 dest = stage / name
                 dest.parent.mkdir(parents=True, exist_ok=True)
-                dest.write_bytes(files[name].encode('utf-8') if name in files else content)
+                dest.write_bytes(content)
             env = {k: os.environ[k] for k in ('SYSTEMROOT', 'WINDIR', 'PATH') if k in os.environ}
             env.update(TMP=str(stage), TEMP=str(stage), TMPDIR=str(stage), PYTHONUTF8='1')
             for command in self.checks:
@@ -120,10 +156,10 @@ class Project:
                 if reports[-1]['exit'] != 0:
                     break
             # Checks cannot rewrite the candidate or read-only test inputs unnoticed.
-            for name, content in self.before.items():
+            for name, content in expected.items():
                 path = stage / name
                 check_path(path)
-                require(path.read_bytes() == (files[name].encode('utf-8') if name in files else content))
+                require(path.read_bytes() == content)
         require(self.snapshot() == self.before)
         passed = len(reports) == len(self.checks) and all(r['exit'] == 0 for r in reports)
         if passed:
@@ -139,6 +175,22 @@ class Project:
         require(answer['files'] == self.checked and self.snapshot() == self.before)
         files = self.checked.copy()
         require(self.check_candidate(json.dumps(files))['passed'])
+        if self.create_tree:
+            with TemporaryDirectory(prefix='router-delivery-', dir=self.root.parent) as directory:
+                # Never deliver check side effects or unrequested build outputs.
+                tree = Path(directory) / 'tree'
+                tree.mkdir()
+                for name, text in files.items():
+                    path = tree / name
+                    path.parent.mkdir(parents=True, exist_ok=True)
+                    with path.open('xb') as stream:
+                        stream.write(text.encode('utf-8'))
+                require(self.snapshot() == self.before)
+                tree.rename(self.root)
+            self.report['changed'] = list(files)
+            self.report['sha256'] = {k: hashlib.sha256(v.encode('utf-8')).hexdigest()
+                                     for k, v in files.items()}
+            return True
         current = self.before.copy()
         for name, text in files.items():
             require(self.snapshot() == current)
