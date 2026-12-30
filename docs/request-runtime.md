@@ -1,6 +1,8 @@
 [Contract](PRODUCT_CONTRACT.md) · [Status and scope](PROJECT_STATUS.md)
 
-Received final HTTP 500/503 is a failed, counted invocation. Preserve evidence and Task Contract, exclude route/pool and request fresh Scheduler selection. After Specialist exhaustion evaluate authorized, admitted sealion coding as final main_worker, never recursively. Timeout after possible send remains UNKNOWN_OUTCOME; never blindly redispatch.
+> **Supplemental legacy reference, not current execution instructions.** [Product definition](PRODUCT_DEFINITION.md), [contract](PRODUCT_CONTRACT.md) and [current status](PROJECT_STATUS.md) govern. Desktop gates, phase-specific restrictions, fixed Main aliases, external checkout instructions and reported-but-unreproduced findings below describe older targets/revisions only; they do not override CLI-only acceptance, session-bound Main or the single canonical checkout. [Original bytes and migration record](DOCUMENTATION_MIGRATION.md) are preserved. No readiness or execution claim is refreshed by this label.
+
+Received final HTTP 500/503 is a failed, counted invocation. Preserve evidence and Task Contract, exclude route/pool and request fresh Scheduler selection. After Specialist exhaustion evaluate authorized, admitted session-pinned Main as final main_worker, never recursively. Timeout after possible send remains UNKNOWN_OUTCOME; never blindly redispatch.
 
 # Request runtime — integration branch
 
@@ -24,6 +26,6 @@ Construct one `orchestrator.runtime.RequestRuntime(db_path=..., run_id=..., gran
 
 [Desktop setup](../desktop_router/README.md) uses the same RequestRuntime but a separate explicit-turn guard. Trusted host parameters `inventory_order` and `main_model` are not planner arguments. Scheduler uses the approved order after eligibility when evidence is incomparable, not alphabetical quality. Legacy unordered callers retain deterministic ID ties. `exhaust` lets Router request a fresh selection on definitive 402, managed nonstream 429 or final 500/503 before tools in the isolated Candidate. Exclude rejected pools and keep continuations pinned. Only after eligible specialists are exhausted (including none available) may a compatible authorized Main run, never recursively. It receives task input, not the planner conversation. Timeout after possible send, lost response, tool failure, authentication failure and acceptance rejection do not authorize blind migration. No same-route retries.
 
-## Local reproduction
+## Historical local reproduction — not a current run instruction
 
 Run `python -m pytest -q orchestrator/tests router/tests` from the repository with a disposable temporary directory and isolated HERMES_ROUTER_DB. `test_runtime.py` and `test_product.py` exercise real SQLite and loopback HTTP. The host registry is a test boundary, not live Desktop. No scoring, provider probing or main model changes.

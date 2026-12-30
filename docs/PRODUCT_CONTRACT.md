@@ -1,42 +1,102 @@
 # Hermes managed execution contract
 
-An explicitly managed session should take a normal request and return completed work with evidence, not a plan, model name or HTTP status. Ordinary sessions stay ordinary. This describes required behavior; [status](PROJECT_STATUS.md) separates installed, isolated and target behavior.
+This document defines runtime enforcement obligations for the product described in [PRODUCT_DEFINITION.md](PRODUCT_DEFINITION.md). It is normative for the managed execution boundary. It does not replace Hermes' native planner or Agent lifecycle.
 
-Authority: current user decisions → this contract → [approved scoring v1.0](Hermes-Initial-Model-Intelligence-Scoring-Contract-v1.0.md) for mathematics → [exactly 15 principles](advanced-router-bible.md) → detailed normative references → dated status → historical evidence. Never promote a report, implementation shortcut or expired allocation into authority.
+## 1. Authority and source precedence
 
-## Who does what
+Current explicit user decisions govern. The active authority set is:
 
-Hermes understands intent, plans and owns the native agent and tool loop. Explicit `--auto` permits a simple self-contained Main answer without Worker inference. Complex requests use the managed graph. Managed Agentic routes require at least 5 effective RPM, including shared limits. A task category narrows the eligible set for every attempt. Default to one Task; split only for distinct outcomes, dependencies, independent checks or safe scope isolation. Parallel readiness never implies admission. ONE_SHOT is a self-contained inference, AGENTIC uses observations and independently admitted continuations, HYBRID combines justified modes without changing obligations. No automatic extra judge. Open-ended work stays managed; return UNVERIFIED or request human review where no executable oracle exists.
+1. Current user decisions and session-scoped Main model assignment.
+2. [Product Definition](PRODUCT_DEFINITION.md) for user-visible target behavior.
+3. This contract for runtime invariants and execution authority.
+4. [Canonical 15-principle Bible](advanced-router-bible.md).
+5. [Model Intelligence Scoring Contract v1.0](Hermes-Initial-Model-Intelligence-Scoring-Contract-v1.0.md) for scoring mathematics only, as adopted in [the implementation guide](06-model-provider-intelligence-and-scoring.md).
+6. Detailed architecture and verification references.
+7. Current dated status and historical evidence.
 
-Hermes creates and Runtime validates one Task Contract: stable identity, original input, capabilities, mode, constraints, dependencies, artifacts, permissions, workspace, acceptance criteria and bounds. Never substitute planner chat, relax criteria or silently drop tools. Parent aggregation requires accepted dependencies and verified outputs. See [architecture](01-target-architecture.md), [ownership](02-execution-policies-and-ownership.md) and [system map](SYSTEM-ARCHITECTURE.md).
+A historical path, hard-coded provider name, implementation shortcut, old mission report, or provider coverage number must not override the current user decision or this active contract.
 
-## Request path and proof boundary
+## 2. Execution ownership
 
-Paths below refer to W in [status](PROJECT_STATUS.md), not an installed extension. Target order: Desktop → trusted activation → Host gate → Hermes plan → validated Runtime → Scheduler → Resource Coordination → protected dispatch → Provider/tools → acceptance → final response. SQLite records transitions throughout, before as well as after effects.
+| Concern | Authority |
+|---|---|
+| User intent, planning proposal, task decomposition, native DAG and Agent lifecycle | Hermes |
+| Task Contract validation and managed enforcement | Managed Runtime |
+| Final eligible Route selection | Scheduler only |
+| Capacity, shared pools, reservations and grants | Resource Coordination |
+| Bounded retry and classified fallback | Existing Router recovery authority |
+| Per-Task lifecycle and acceptance | Orchestrator + validated Task Contract |
+| Durable execution history and settlement | SQLite ledger |
+| Scoring/evidence review | Independent on-demand Model Intelligence (advisory only) |
 
-|Boundary|Actual symbol and trusted input|Evidence and gap|
-|---|---|---|
-|Desktop / Agent|Bundled run_agent.AIAgent inherits agent.turn_facade.TurnFacadeMixin.run_conversation. Explicit /advanced-router-orc parent text; real session, pending turn and persisted message UID, not model-supplied authority.|live/submit.py exercised Python CLI with context files skipped. Desktop composer, automatic project reading and restart not proved.|
-|Host|host/agent/turn_facade.py:132 → managed_gate.managed_turn; turn_api_call.perform_api_call → guard_terminal. Persist managed intent across child, resume, compression and restart; never inherit dispatch authority.|HOST_CORE.patch; hostfinal.log prior negative controls. Installed facade lacks this call. Missing plugin must block managed inference.|
-|Plugin|candidate/desktop_router/__init__.py register → managed_contract → delivery.Turn.admit / claim_worker → launch. Root lineage + UID, request and plan digests. Only explicit user --allow-main plus recover on structured path, never planner permission.|test_host_main_opt_in; direct mode only approved request digest, fixed repair contract, not a native planner.|
-|Worker|desktop_router/worker.py execute → _execute → plan creates TaskContract; orchestrator.runtime.RequestRuntime.execute → operational_slice.OperationalMultiProviderSlice.execute_task.|test_recovery_chain; original live plugin binds reviewed-repository to Naga, not general editing.|
-|Routing and effects|router.scheduler.Scheduler.schedule → create_reservation / claim; orchestrator.cliproxy_adapter.ManagedTransport.post fences before wire. worker._record_tool and repository.Repository.act / verify for staged repair.|test_server_recovery, test_failed_receipt_prevents_recovery; live/host.log only failed POST.|
-|Acceptance and reply|ExecutionLifecycleCoordinator and task criteria, Worker host_runs report, delivery.Turn.finish → validate → managed_turn final_response.|Controlled SQLite validation does not prove UI receipt. No ordinary answer on failed managed turns.|
+No component may acquire another component's authority by implication. Planner output cannot grant capacity, permissions, tools, route eligibility, workspace roots, fallback consent, or shell/network rights.
 
-## Selection and recovery
+## 3. Main and Task Contract
 
-The existing Scheduler alone filters by capability evidence, mode, tools, permissions, context, route health, access, budget and capacity. Apply approved preference only among eligible Specialists. [Model Intelligence](06-model-provider-intelligence-and-scoring.md) is independent and on demand: inspect prior Run versions after restart; test coding preference, Critical-only restrictions, active-run pinning and rollback separately. It cannot schedule, dispatch, settle, change contracts or promote unqualified evidence.
+The Main model is pinned from the current Hermes session for the request. Preserve it for the request lifecycle; never replace it with a static provider default. Main may answer simple work directly and may coordinate a complex graph through Hermes' native Agent lifecycle.
 
-Resource Coordination must revalidate live restrictions, grant and allocation before each physical send. Atomically reserve and claim against stable shared pools, separate pending/in-flight, rolling exposure and uncertainty. Expired allocations need fresh evidence, never a new pool alias. Each new Attempt or continuation needs distinct invocation, reservation and scoped debit. Preserve Run, Task, acceptance and permissions. No active tool-session migration or replay of partial writes.
+Every managed Task must have one validated contract containing stable Job/Task identity, objective, original input/references, scope, task class/subtype, required capabilities, role, execution mode, constraints, dependencies, tool and side-effect permissions, workspace/resource access, expected outputs, acceptance criteria, and applicable context/output/time/resource bounds.
 
-Final received 500/503: retain receipt and FAILED provider_server_error, conservatively count the physical call CONSUMED, not a pre-start release or inferred billing. Exclude failed route/pool and ask Scheduler for the next eligible Specialist. At exhaustion (including none initially), evaluate only the **session Main** pinned by the Host as final main_worker, outside Specialist ranking. Require trusted bounded consent, compatibility and fresh admission; never recurse. If unavailable, explain the exact blocker. No hidden ordinary inference. Product requires this chain; legacy on_rejection and contracts without exhaust do not provide it. Never retrofit a persisted contract silently.
+The initial plan remains one Task. Split only for distinct deliverables, actual dependencies, materially different capability/mode needs, independent acceptance criteria, or lifecycle boundaries improving correctness. No hidden classifier, Worker, judge, or aggregation call without a defined requirement.
 
-Lost response after possible send → UNKNOWN_OUTCOME. Preserve exposure, reconcile authoritatively, no blind retry on timeout, receipt loss, crash or redelivery. A pre-send persistence failure blocks dispatch. Bind SQLite Run → Task → Attempt → Invocation, Tool actions, grants, receipts, acceptance and settlement to policy, Registry, allocation and evaluation versions. Reconstruct by logical identity, preserve accepted children and report ACTUAL, ESTIMATED and UNKNOWN separately. See [runtime](request-runtime.md) and [state](09-open-decisions-and-state-policy.md).
+## 4. Modes and prepared inventory
 
-Authorize each tool effect independently. Restrict roots, paths, commands and child privileges; reject traversal and unsafe links including hardlinks. No implicit shell, network or destructive permission. Keep credentials, prompts and private payloads out of evidence. No protected OAuth, production changes, installation or release by implication.
+Execution mode belongs to each Task:
 
-## Acceptance
+- `ONE_SHOT`: bounded single invocation; only valid when the same full Task Contract can be met without iterative observations.
+- `AGENTIC`: iterative model/tool/observation/continuation lifecycle; requires verified execution capability and admission for every invocation.
+- `HYBRID`: explicitly linked bounded and iterative stages with preserved dependency and acceptance semantics.
 
-Owner scope update (2026-12-30): the canonical delivery source is `master` in `X:/hermes-router-orchestrator`. Publish verified implementation tasks to `origin/master` with updated `note.md`. When provider access is unavailable, record live-provider acceptance as an **accepted external verification limitation**, not an implementation/publication blocker. Complete deterministic integration, fault, concurrency, restart, installation and operator checks without provider calls. Keep implementation verification, live operational qualification and production activation separate: this exception neither fabricates a live PASS nor permits UNKNOWN replay, capacity bypass, protected-provider use or production activation. Repository defects remain blocking until repaired; missing provider access alone does not.
+The versioned inventory must distinguish Model, Provider and exact Route; record per-task/role/mode evidence; record tool and adapter compatibility; and keep capability, provider access policy, current availability, and current capacity separate.
 
-[Cases](03-use-cases-and-scenario-catalog.md) · [verification](05-verification-and-acceptance-plan.md). Working Vertical Slice requires real Hermes input and planning, preserved contract through failure and fallback, authorized edits, passing checks, acceptance, durable recovery after restart and visible delivery. Operationally Stable additionally requires concurrency, capacity, idempotency, crash/UNKNOWN handling, session isolation, safe tools and accurate accounting. Product Complete also requires principal cases, both MI workflows, reproducible isolated package, operator controls, documented ingress and no open P0. Never infer a higher level from a lower one.
+A managed AGENTIC Route must have at least 5 effective RPM after all applicable account/provider/model/route/shared-pool/local restrictions. This floor is necessary, not sufficient. A route below the floor, including approximately 1 RPM, may be selected for ONE_SHOT if all contract requirements and capability evidence are satisfied. Unknown effective RPM must not be treated as >=5. Missing Provider documentation must not block implementation or synthetic verification, but it cannot be fabricated into live qualification.
+
+## 5. Eligibility, preference, capacity, dispatch
+
+For each Task, the Scheduler applies hard eligibility before preference: task class/capability evidence, role and mode evidence, tools/protocol, context/output, adapter, permissions, Provider/Route status, protected/retired policy, and other contract constraints. It excludes ineligible candidates first.
+
+Only then may approved, scoped Model Intelligence preference influence selection among eligible candidates. The scoring contract is advisory and does not itself grant capacity or dispatch authority.
+
+Resource Coordination then revalidates live RPM, TPM, concurrency, shared pool, daily/monthly quota, cooldown/reset, local reservations, protected capacity, deadline and budget immediately before physical dispatch. A parallel-safe task may wait in a queue; do not bypass capacity or rewrite logical dependencies. Every continuation requires a new invocation identity and fresh admission.
+
+SQLite must commit the pre-dispatch intent/reservation/claim before sending. If the required ledger write fails, dispatch is blocked. After a provider response, receipt-write failure must not cause provider replay.
+
+## 6. Parallel safety and queueing
+
+Parallel scheduling requires established independent dependencies, compatible shared state, no unsafe write/write or read/write conflict, no unhandled side-effect ordering, enforceable isolation, safe aggregation and capacity. A planner declaration alone is not proof of isolation.
+
+Keep logical parallelism in the Task graph even when physical dispatch is serialized by Provider RPM or concurrency. Queue/wait only where a valid admission may later become available. If the dependency/resource ordering is unknown or no safe order exists, isolate, reconcile, or block.
+
+## 7. Retry, fallback and UNKNOWN
+
+Use existing bounded retries and explicit failure classification. A retry is a new Attempt and physical invocation. After retry exhaustion:
+
+1. Preserve prior failure and exposure records.
+2. Exclude the failed Route/shared pool as required.
+3. Ask Scheduler for the next qualified eligible candidate for the same Task profile.
+4. Preserve the exact Task Contract, permissions and acceptance criteria.
+5. Re-admit and re-grant before dispatch.
+
+Only after qualified Specialist alternatives are exhausted may the same request's session Main be used as final Main worker. Require explicit trusted permission, compatibility and fresh admission; never recurse. If none is available, report the reason instead of hidden ordinary inference.
+
+A definitive received HTTP 500/503 is a failed counted physical invocation and normally excludes the failed route/pool from the next fallback decision. A timeout/lost response after possible send is `UNKNOWN_OUTCOME`; hold/reconcile the exposure and do not replay. A pre-send persistence failure prevents the send. No TTL, local cancellation, missing receipt, or process restart alone proves that a provider did not receive the request.
+
+## 8. Accounting, persistence and acceptance
+
+SQLite is execution truth and must preserve Job → Task → Attempt → Invocation, route/model/provider, mode, grants/reservations, dispatch receipts, tool effects, timing, failure, fallback lineage, acceptance and settlement. Persist sufficiently at each state transition for restart reconstruction.
+
+Token/resource usage is separated into input/output and labeled `ACTUAL`, `ESTIMATED`, or `UNKNOWN` with provenance. Failed calls, continuations, retries, fallback and repeated context remain attributable. Never substitute zero for UNKNOWN or double count inclusive usage.
+
+A Task is accepted only against its original acceptance criteria. HTTP 200 or non-empty output is not acceptance. Parent success requires all required dependencies and outputs accepted. Preserve partial results honestly. No fallback may relax acceptance.
+
+Normal responses are concise. Detailed reports are generated from the ledger on demand, not by an extra per-request LLM invocation. Retain minimum sufficient, redacted evidence.
+
+## 9. Model Intelligence boundary
+
+Model Intelligence assesses exact Route/task/role/mode profiles using the frozen v1.0 methodology. It remains advisory and on demand. It cannot schedule, dispatch, admit, retry, settle, change the session Main, or automatically promote/demote a candidate. Ordinary execution appends attributable evidence only.
+
+Do not claim numerical model quality scores until the v1.0 formulas are actually implemented and the applicable evidence gates pass. Documentation coverage, route access, provider RPM and capability flags are not model quality scores.
+
+## 10. Acceptance surface
+
+The required acceptance interface is Hermes CLI under Windows CMD/PowerShell. Desktop UI testing is not required. Public Hermes CLI end-to-end proof is distinct from a direct Python harness. Provider-unavailable live checks are recorded as external limitations; they do not block model-independent implementation, offline fault tests, CLI tests, or publication. Production activation remains separate from product implementation/publication.

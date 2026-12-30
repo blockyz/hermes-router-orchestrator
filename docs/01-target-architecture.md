@@ -1,5 +1,7 @@
 [Contract](PRODUCT_CONTRACT.md) · [Status and scope](PROJECT_STATUS.md)
 
+> **Supplemental legacy reference, not current execution instructions.** [Product definition](PRODUCT_DEFINITION.md), [contract](PRODUCT_CONTRACT.md) and [current status](PROJECT_STATUS.md) govern. Desktop gates, phase-specific restrictions, fixed Main aliases, external checkout instructions and reported-but-unreproduced findings below describe older targets/revisions only; they do not override CLI-only acceptance, session-bound Main or the single canonical checkout. [Original bytes and migration record](DOCUMENTATION_MIGRATION.md) are preserved. No readiness or execution claim is refreshed by this label.
+
 # Hermes Router & Orchestrator — Detailed Target Architecture
 
 ## 1. Core domain entities
@@ -49,7 +51,7 @@ The decision sequence is:
 2. Validate requested capability/task-class identifiers; reject or explicitly handle unknown values.
 3. Apply hard eligibility: capability evidence, tool/mode support, context/output fit, policy/permission, current Provider/Route state, and other hard constraints.
 4. Exclude ineligible candidates before any preference/ranking step.
-5. Apply only an approved preference policy among eligible candidates. Before Pre-4/Phase 4, do not invent or claim a new quality-scoring formula. If reliable preference evidence is absent, preserve that uncertainty and use only an explicitly approved baseline.
+5. Apply only an approved preference policy among eligible candidates under the frozen v1.0 scoring authority linked from PRODUCT_DEFINITION.md. Historical phase labels do not authorize new formulas. If reliable preference evidence is absent, preserve that uncertainty and use only an explicitly approved baseline.
 6. Apply live resource admission at the correct Provider/Model/Route/Account/shared-bucket scope.
 7. Dispatch only after permission, Grant, reservation, and lifecycle preconditions pass.
 
@@ -73,7 +75,7 @@ Execution Mode is selected per Task, not once for the entire Job.
 
 ## 6. Provider limits and 1-RPM routes
 
-A Route with 1 RPM can make a multi-call Agentic loop slow or unusable. The system must understand the required call pattern before dispatch and compare valid alternatives.
+A Route with 1 RPM is ineligible for managed AGENTIC dispatch under the current >=5 effective-RPM floor. It may qualify for ONE_SHOT only if the unchanged Task Contract can be met. The system must understand the required call pattern before dispatch and compare valid alternatives.
 
 One-shot substitution is valid only if:
 
@@ -137,7 +139,7 @@ A Reservation is an internal claim. It does not prove Provider receipt, executio
 
 ## 11. Task/Attempt lifecycle, failure, retry and fallback
 
-Received final HTTP 500/503 is a failed, counted invocation. Preserve evidence and Task Contract, exclude route/pool and request fresh Scheduler selection. After Specialist exhaustion evaluate authorized, admitted sealion coding as final main_worker, never recursively. Timeout after possible send remains UNKNOWN_OUTCOME; never blindly redispatch.
+Received final HTTP 500/503 is a failed, counted invocation. Preserve evidence and Task Contract, exclude route/pool and request fresh Scheduler selection. After Specialist exhaustion evaluate authorized, admitted session-pinned Main as final main_worker, never recursively. Timeout after possible send remains UNKNOWN_OUTCOME; never blindly redispatch.
 
 Failure classes include rate limit, quota exhausted, Provider unavailable, network before send, timeout before dispatch, timeout after possible dispatch, malformed response, tool failure, acceptance rejection, capability mismatch, context overflow, and no eligible fallback.
 

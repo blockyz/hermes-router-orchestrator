@@ -1,0 +1,2 @@
+# Historical evidence retains exact bytes, including original whitespace.
+docs/archive/documentation-history/** -text whitespace=-blank-at-eol

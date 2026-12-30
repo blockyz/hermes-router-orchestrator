@@ -1,6 +1,6 @@
 # CLI operator guide
 
-Status: candidate, not Product Complete. See [current evidence](CLI_COMPLETION_CHECKPOINT_2026-12-29.md). Run all commands from `X:/hermes-router-orchestrator`. No Desktop restart or test is needed. Do not copy credentials into commands or files.
+Status: candidate, not Product Complete. See [current status](PROJECT_STATUS.md), [CLI evidence](CANONICAL_CLI_EVIDENCE.md) and [release gates](RELEASE_GATES_2026-12-30.md). Source commands below use the canonical checkout `X:/hermes-router-orchestrator`; the installed operator console described below does not require that checkout. No Desktop restart or test is needed. Do not copy credentials into commands or files.
 
 ## Repository-contained acceptance installation
 

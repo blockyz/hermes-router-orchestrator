@@ -1,5 +1,7 @@
 [Contract](PRODUCT_CONTRACT.md) · [Status and scope](PROJECT_STATUS.md)
 
+> **Supplemental legacy reference, not current execution instructions.** [Product definition](PRODUCT_DEFINITION.md), [contract](PRODUCT_CONTRACT.md) and [current status](PROJECT_STATUS.md) govern. Desktop gates, phase-specific restrictions, fixed Main aliases, external checkout instructions and reported-but-unreproduced findings below describe older targets/revisions only; they do not override CLI-only acceptance, session-bound Main or the single canonical checkout. [Original bytes and migration record](DOCUMENTATION_MIGRATION.md) are preserved. No readiness or execution claim is refreshed by this label.
+
 # Execution Policies and Component Ownership
 
 ## 1. Decision order
@@ -35,7 +37,7 @@ Execution Mode is independent of Task count and parent strategy. A single Task m
 
 ## 4. One-shot alternative policy
 
-For a limited Agentic Route (e.g. 1 RPM), test whether the same Task can be executed One-shot by an eligible Route. Substitution is valid only if the same Contract, capability, context, tool needs, side effects, and acceptance criteria are met. If not, use another eligible Agentic Route, queue/pacing, or stop safely. Never fabricate tool use, drop requirements, split a task artificially, or exceed Provider limits to make a route appear workable.
+A Route below 5 effective RPM is not eligible for managed AGENTIC dispatch. For a low-rate Route (e.g. 1 RPM), test whether the same Task can be executed One-shot by an eligible Route. Substitution is valid only if the same Contract, capability, context, tool needs, side effects, and acceptance criteria are met. If not, use another eligible Agentic Route, queue/pacing, or stop safely. Never fabricate tool use, drop requirements, split a task artificially, or exceed Provider limits to make a route appear workable.
 
 ## 5. Parallel execution policy
 
@@ -81,4 +83,4 @@ Normal execution returns a concise outcome. Detailed report is generated only on
 
 Hermes owns intent, planning, Task creation, agent lifecycle and native tools. Runtime validates and enforces. Scheduler alone selects; Resource Coordination admits and reserves. Router owns recovery. Each tool effect requires separate authority. SQLite records evidence; acceptance follows the original contract. MI only advises.
 
-Received final HTTP 500/503 is a failed, counted invocation. Preserve evidence and Task Contract, exclude route/pool and request fresh Scheduler selection. After Specialist exhaustion evaluate authorized, admitted sealion coding as final main_worker, never recursively. Timeout after possible send remains UNKNOWN_OUTCOME; never blindly redispatch.
+Received final HTTP 500/503 is a failed, counted invocation. Preserve evidence and Task Contract, exclude route/pool and request fresh Scheduler selection. After Specialist exhaustion evaluate authorized, admitted session-pinned Main as final main_worker, never recursively. Timeout after possible send remains UNKNOWN_OUTCOME; never blindly redispatch.

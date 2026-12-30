@@ -1,25 +1,27 @@
-# CLI release gates — 2026-12-30
+# Current CLI release gates — 2026-12-30
 
-This is a capability crosswalk, not a count of passed catalog scenarios. The owner requires CLI/CMD only; no Desktop test is authorized. Source is the canonical checkout on master, implementation baseline39132db plus reviewed completion changes. Owner-authorized policy publication03a7ad3 is verified on origin/master; implementation d461934c3d31da99ac0ec25e2f7492a664ecb9ae is also pushed and remote-verified after final gates.
+Baseline `1a8ce89492efba83ccb32bb8350fda8abbac2a23` on canonical `master`; current mission has not changed runtime behavior. The publication SHA will be verified after commit/push. These are capability gates, not a count of passed catalog scenarios. No Desktop gate or production activation.
 
-|Required behavior|Concrete evidence|Boundary / remaining gap|
+| Gate | Current measured result | Scope / limitation |
 |---|---|---|
-|Simple optional Main answer|Host direct-answer regressions and installed offline Host smoke|Controlled; prior CLI17 direct result historical|
-|Single Agentic project edit with tools|Live Run c0beab564ee0c7800eb0b1bbf1b600c6a12efdad48e0093eeb789691f5806001, checked edit and independent verifier|Live prior tree; project staging is not an OS sandbox|
-|Several independent outcomes|Live Run0e7679379929fb8a7e703ebf225604a82a66bb81bca4ded7a82944797d0e769c, two accepted children102tokens and validated exact delivery|Pool concurrency1; not overlap proof|
-|Contract-bound accepted aggregation|Independent P2 reproduced/repaired; join-contract-final.xml full929+3; final-tree live Run0e7679…769c|Checked invocation retained separately, fingerprint/order/normalization/expected output verified|
-|Dependency and mixed execution modes|desktop_router/test_managed.py workspace chain, test_project.py lifecycle; hybrid-controlled.xml61passed|Live hybrid Run32cfccce…625ff timed out after possible send; dependent blocked, UNKNOWN exposure retained; no replay|
-|Specialist failure → eligible alternative → session Main|desktop_router/test_routing.py::test_server_recovery statuses500/503; grants/settlement/receipts and Main-last assertions|Controlled transport, not observed live provider outage chain; do not manufacture a provider failure|
-|UNKNOWN containment, no replay|test_receipt_loss, host delivery fault matrix, installed offline smoke|Controlled failures plus actual live hybrid UNKNOWN containment; prior NULL reports preserved; ledger16CONSUMED+1UNKNOWN_OUTCOME|
-|Capacity/queue/RPM/shared quota|width_queue, capacity-release race regression, local rolling-policy and scheduler concurrency tests|No measured sustainable upstream >=5RPM or remaining account headroom; documentary rate is not account balance|
-|On-demand durable model reporting|Four fresh CLI worker processes inspect/latest/evidence/inventory against real accepted Run; report exact match and registry unchanged|Post-process reporting proven; no scores updated|
-|Operator preference/version/rollback/revocation|tests/test_intelligence_flow.py; tests/test_model_intelligence_e2e.py; workflow tests; operator-controls.xml39passed|Controlled operator console and routed runtime, no production activation|
-|Independent review|sa-0-dfcb1852 found one P2, repaired and regression verified; no hook finding|Latest sol xi boundary review found no concrete remaining defect,76focused tests passed; separate usability review found terminal diagnostic misclassification, repaired with RED/GREEN|
-|Initial provider assessment|27 supplied providers, static documentary JSON and report|No new provider tests, no auto-rescoring; incomplete capability remains explicit|
-|Reproducible installation|desktop_router/install.py, cli_acceptance.py, installed offline Host smoke exit0|Fresh disposable-home install and bundled installed-Host offline smoke passed; normal profile not activated. Both installers now include the exact trusted operator console and adjacent runtime; isolated installed approval/activation/rollback and refusal controls pass|
-|Formal models|Five finite historical TLC checks recorded in checkpoint|Bounded state exploration, not proof of Python/SQLite/upstream|
-|Full regression|master-final.xml967tests +3subtests247.98s; Ruff, configured Mypy64 plus MI worker, compileall passed|Final reviewed diagnostic repair included; subsequent changes are docs only|
+| Full deterministic regression | CONTROLLED PASS: `python3 -B -m pytest -q --ignore=data --tb=short --junitxml=data/verification/canonical-docs-1230/full.xml`, exit 0; 967 tests + 3 subtests, 346.24 s | XML independently parsed: 967 testcase records, 0 failures, 0 errors; SHA256 `cfaea10588e733e4c5306a3f2e82122da0e3ce78f85943a8fca55a0f1ae3d95c`. No live-provider qualification inferred. |
+| Existing Ruff scope | PASS: `python3 -m ruff check orchestrator router desktop_router wp2a_entry_point.py wp2a_fixture.py`, exit 0 | Source lint, not behavioral acceptance. |
+| Existing configured Mypy | PASS: `python3 -m mypy orchestrator router wp2a_entry_point.py wp2a_fixture.py`, exit 0, 64 source files; MI worker separately 1 file PASS | `check_untyped_defs=False`, not strict whole-product proof. |
+| Expanded Mypy including plugin | FAIL: 2 `no-redef` errors, `desktop_router/project.py:18` (`check_path`, `require`) | Expanded 84-file check is outside prior gate; unchanged baseline source has conditional import declarations. Retain limitation rather than report whole-product typing PASS. |
+| Byte compilation | PASS: `python3 -m compileall -q orchestrator router desktop_router scripts skills/model-intelligence`, exit 0 | No execution proof. |
+| Canonical doc links | PASS: canonical local-path checker, final count recorded at closeout | Historical provenance links, anchors and remote availability are outside this checker. |
+| Public installed CLI | Metadata commands PASS; public managed-chat acceptance NOT RUN; see [CLI evidence](CANONICAL_CLI_EVIDENCE.md) | Direct AIAgent/Host smoke is supplemental, never public-command proof. |
+| Requirement behavior gates | See [14-behavior traceability](REQUIREMENT_TRACEABILITY.md) | Distinguish implemented components, controlled tests, historical LIVE and unexercised public CLI surfaces. |
+| Frozen scoring formula | NOT_IMPLEMENTED as a complete numerical pipeline; [audit](SCORING_IMPLEMENTATION_AUDIT.md) | `quality_score: NOT_PRODUCED`; metadata/operator preference and documentation coverage are not graded quality. |
+| UNKNOWN no replay | Historical hybrid exposure held; read-only reconciliation in [CLI evidence](CANONICAL_CLI_EVIDENCE.md) | No provider call, release, alternate-pool escape or ambiguous replay. |
+| Live-provider qualification | UNKNOWN / external verification limitation | Successful live hybrid, actual failure/fallback and upstream overlap/capacity not manufactured; unavailable access does not block deterministic implementation/publication. |
 
-## Publication policy
+## Audit integration
 
-Implementation/publication follows the owner's 2026-12-30 acceptance of provider-unavailable limitations in PRODUCT_CONTRACT.md. Principal132-scenario catalog, S01–S45 historical scenarios and capability gates remain separate inventories; no inferred mapping, renumbering or manufactured live PASS. Live hybrid success, actual provider fallback/overlap and upstream capacity qualification are explicitly deferred when access is unavailable; they do not halt offline implementation or publication. Existing UNKNOWN exposure remains preserved and unreplayable. Finish repository defects, deterministic checks, packaging and operator workflows before publishing to origin/master. Production activation is separate and not authorized. Preserve retired routes, protected OAuth/XAI, credentials, historical effects and the current session Main. No automatic empirical promotion.
+Read-only retained ledger: 16 CONSUMED + 1 UNKNOWN_OUTCOME, one null Host report, SHA256 unchanged `9a79c7e192e5a75dbbcf14f08d0e08e98a3273ff79cec9d4c0f5e24ed9e3b723`. Public CLI version/help exit 0; 11 focused offline cases passed in 7.85 s. These cases are included in the full suite, not additional unique coverage. Existing persistent installs are stale; cold plugin absence/sticky intent, same-Run crash continuation and an egress-contained public-chat runner remain repository/integration work. They are not excused as provider-access limitations.
+
+## Completion decision
+
+**Product Complete NOT ESTABLISHED.** Current [status](PROJECT_STATUS.md) and [traceability](REQUIREMENT_TRACEABILITY.md) state concrete implementation/CLI gaps. Green regression and publication do not close these gaps. Preserve original scenario IDs, frozen scoring bytes, canonical 15 principles, provider evidence, source provenance and unresolved effects. No automatic rescoring, no normal-profile mutation.
+
+[Historical release crosswalk](archive/canonicalization-baseline/RELEASE_GATES_2026-12-30.md) retains earlier exact Run identities and claims without promoting them to fresh current-tree evidence.

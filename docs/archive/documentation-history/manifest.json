@@ -1,0 +1,114 @@
+{
+  "baseline": "1a8ce89492efba83ccb32bb8350fda8abbac2a23",
+  "policy": "Exact original bytes; links inside originals resolve in original path context, not archive context. No historical instruction is current authority.",
+  "files": [
+    {
+      "source": "docs/ACCEPTANCE_STATE_2026-12-29.md",
+      "archive": "docs/archive/documentation-history/docs/ACCEPTANCE_STATE_2026-12-29.md",
+      "sha256": "1e78a67acec0e7754f7dfb735047acb48e2396a753cbda5d1148b6495dbe4744",
+      "bytes": 11067
+    },
+    {
+      "source": "docs/CLI_COMPLETION_CHECKPOINT_2026-12-29.md",
+      "archive": "docs/archive/documentation-history/docs/CLI_COMPLETION_CHECKPOINT_2026-12-29.md",
+      "sha256": "82ba066928a91fb6dfd8fc63c30e24fc7640f04fcf539bf8377fed4f7e55ace4",
+      "bytes": 14212
+    },
+    {
+      "source": "wp2a_final_report.md",
+      "archive": "docs/archive/documentation-history/wp2a_final_report.md",
+      "sha256": "530d7ddbbc3ee1fdfabd92eb0b4538e4be2528705c639b41961a9dec5ee5b769",
+      "bytes": 16887
+    },
+    {
+      "source": "wp2a_closeout.md",
+      "archive": "docs/archive/documentation-history/wp2a_closeout.md",
+      "sha256": "adf295202aa72b94650c20ce6ef34d9191ae053cda363c65fc617e0119d7c43a",
+      "bytes": 7032
+    },
+    {
+      "source": "phase3_continuation_report.md",
+      "archive": "docs/archive/documentation-history/phase3_continuation_report.md",
+      "sha256": "8869efdda5fb83925ebdc2aee6be1cf7ad37fac00f08d5c2d4a92497ea53a677",
+      "bytes": 28015
+    },
+    {
+      "source": "docs/phase3-final-report.md",
+      "archive": "docs/archive/documentation-history/docs/phase3-final-report.md",
+      "sha256": "1b456df32bc0bf5f798c76a2f70230d28b8f69ae62f3734740cf74e75c3402ee",
+      "bytes": 29829
+    },
+    {
+      "source": "docs/operational-closeout.md",
+      "archive": "docs/archive/documentation-history/docs/operational-closeout.md",
+      "sha256": "d1d6ca74ae7d01fbd722f1dc7a22d5335e233e8eeaa0cac1929679b5600f76b2",
+      "bytes": 7251
+    },
+    {
+      "source": "docs/mission-completion/FINAL_REPORT.md",
+      "archive": "docs/archive/documentation-history/docs/mission-completion/FINAL_REPORT.md",
+      "sha256": "0e10ce847f40e1e4d5620da8115e7cbcdcdf09030c0ec9a87f5f502d03110e70",
+      "bytes": 8016
+    },
+    {
+      "source": "docs/mission-completion/verification.md",
+      "archive": "docs/archive/documentation-history/docs/mission-completion/verification.md",
+      "sha256": "197e39d4855e76069d10aa85ca1e5af8a8d8cc20d477c6b38cb218f00209d65e",
+      "bytes": 2126
+    },
+    {
+      "source": "docs/mission-completion/TLC.md",
+      "archive": "docs/archive/documentation-history/docs/mission-completion/TLC.md",
+      "sha256": "7a1b869bb727465a1c72b802392cee7d02aab1d216cc8174873a4d84b165794c",
+      "bytes": 5341
+    },
+    {
+      "source": "docs/Mission-Supersession-Checkpoint-2026-12-28.md",
+      "archive": "docs/archive/documentation-history/docs/Mission-Supersession-Checkpoint-2026-12-28.md",
+      "sha256": "c646ee2d966549489adcc06b8638db09ba04e4b2d521ede27a6b2ce00dbb7cdd",
+      "bytes": 5711
+    },
+    {
+      "source": "docs/MIGRATION-MANIFEST.md",
+      "archive": "docs/archive/documentation-history/docs/MIGRATION-MANIFEST.md",
+      "sha256": "7cc765a76ea2983b32b40220a3b1eb1b194b0115b21e80fc0895665fec93c771",
+      "bytes": 3961
+    },
+    {
+      "source": "docs/SYSTEM-ARCHITECTURE.md",
+      "archive": "docs/archive/documentation-history/docs/SYSTEM-ARCHITECTURE.md",
+      "sha256": "0487691bf7f128e211de88aa51748a710a51ffeaafd268ca7505289ea1c2255a",
+      "bytes": 8737
+    },
+    {
+      "source": "docs/request-runtime.md",
+      "archive": "docs/archive/documentation-history/docs/request-runtime.md",
+      "sha256": "6ce0d86224a24e6db404f0fbd82877d86e68b7abfe7d2cd810b5c10bb9aad465",
+      "bytes": 5371
+    },
+    {
+      "source": "docs/01-target-architecture.md",
+      "archive": "docs/archive/documentation-history/docs/01-target-architecture.md",
+      "sha256": "bed0b182d037caaf43dfb787956ebbd2a3316d2672bebbf30e72c2e4b99457d0",
+      "bytes": 13979
+    },
+    {
+      "source": "docs/02-execution-policies-and-ownership.md",
+      "archive": "docs/archive/documentation-history/docs/02-execution-policies-and-ownership.md",
+      "sha256": "13a76373db7df81ac37446f1fbd4281ebd6125b6bc1ba1f77a79761d1901adf6",
+      "bytes": 6753
+    },
+    {
+      "source": "docs/05-verification-and-acceptance-plan.md",
+      "archive": "docs/archive/documentation-history/docs/05-verification-and-acceptance-plan.md",
+      "sha256": "5e0ef866ceaa87e8459e5b45767ff566d1db00fe0209887270b67ab7f90d165a",
+      "bytes": 11689
+    },
+    {
+      "source": "docs/09-open-decisions-and-state-policy.md",
+      "archive": "docs/archive/documentation-history/docs/09-open-decisions-and-state-policy.md",
+      "sha256": "5140963417f12a79279c04cdff2419116d1b45739bd5cc3feea6ce326619cf5d",
+      "bytes": 7152
+    }
+  ]
+}

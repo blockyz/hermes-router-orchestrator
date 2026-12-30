@@ -1,5 +1,7 @@
 [Contract](PRODUCT_CONTRACT.md) · [Status and scope](PROJECT_STATUS.md)
 
+> **Supplemental legacy reference, not current execution instructions.** [Product definition](PRODUCT_DEFINITION.md), [contract](PRODUCT_CONTRACT.md) and [current status](PROJECT_STATUS.md) govern. Desktop gates, phase-specific restrictions, fixed Main aliases, external checkout instructions and reported-but-unreproduced findings below describe older targets/revisions only; they do not override CLI-only acceptance, session-bound Main or the single canonical checkout. [Original bytes and migration record](DOCUMENTATION_MIGRATION.md) are preserved. No readiness or execution claim is refreshed by this label.
+
 # Verification and Acceptance Plan
 
 **Purpose:** prove integrated system behavior, not merely existence of classes, documents, or isolated passing tests.
@@ -22,7 +24,7 @@ Start from the closest actual application entry path established by source and o
 
 Separately establish concrete Production Adapter implementations and verify request construction, authentication integration (without exposing credentials), response parsing, error/status mapping, timeout, streaming/tool support, quota/rate-limit mapping, and usage evidence. Any real Provider call requires separate explicit authorization and a bounded budget. No Provider probe is authorized by this document.
 
-### Hermes Desktop operational E2E
+### Historical Desktop operational E2E — not a current acceptance gate
 
 Code-level E2E does not prove Hermes Desktop invokes the path or Advanced Delegation activates a Sub-Agent. The operational test must observe the actual tool invocation, root/child call path, contract/permission propagation, child activation, result return, parent aggregation, cancellation/stop, and final report in a dedicated safe workspace. A manually pasted prompt or a textual claim of delegation is not proof.
 
@@ -180,7 +182,7 @@ For parallel work, elapsed time follows the critical path while total resource c
 
 ## 11. Test environments and safety
 
-- Always use a separate copy/workspace (e.g. `E:\hermes-test\`) and isolated temporary DB/log paths.
+- Use the canonical checkout `X:/hermes-router-orchestrator` only. Keep isolated test DB/log/staging artifacts beneath it; do not create or resume external checkouts or worktrees.
 - Never test Hook against live `E:\hermes`, original `router.db`, production Shadow Log, credentials, or services.
 - The test Hook may accept explicitly configured test paths; production defaults must remain unchanged.
 - Use Fake Adapters for deterministic Provider errors and resource behavior.
@@ -188,7 +190,7 @@ For parallel work, elapsed time follows the critical path while total resource c
 - No live Provider calls, quota probes, or restarts without explicit authorization and a defined budget.
 - Canary secrets in security tests must be synthetic and must not appear in logs/traces.
 
-## 12. Phase 3 acceptance gates
+## 12. Historical Phase 3 acceptance gates — retained for evidence interpretation
 
 Phase 3 can be accepted only after:
 
@@ -207,4 +209,4 @@ Phase 3 can be accepted only after:
 
 A Phase 3-A report or a green subset of tests does not alone satisfy these gates.
 
-Use the three release levels in PRODUCT_CONTRACT.md. Require live input, fallback, edits, checks, acceptance, restart and visible delivery separately; controls do not close Desktop gates.
+Current acceptance is CLI-only under [Product Definition §§11–12](PRODUCT_DEFINITION.md#11-cli-only-product-acceptance) and [current status](PROJECT_STATUS.md). Prove the public CLI and installed Host path, fallback, authorized edits, checks, acceptance, restart and delivery separately. Desktop UI is waived. Unavailable live providers are external verification limitations, not permission to skip deterministic gates or claim live qualification.

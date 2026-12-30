@@ -1,26 +1,40 @@
-# Documentation entrypoint
+# Documentation index
 
-[Contract](PRODUCT_CONTRACT.md) · [Status and scope](PROJECT_STATUS.md) · [Agent instructions](../AGENTS.md) · [Reading inventory](INTAKE.csv) · [Archive](archive/2026-12-28/originals.zip)
+Start with the current normative documents:
 
-Read the contract and status before the detailed references. Desktop ingress is documented in the contract, not this file.
+1. [Product Definition](PRODUCT_DEFINITION.md) — user-visible behavior and Product Complete criteria.
+2. [Product Contract](PRODUCT_CONTRACT.md) — execution authority, admission, recovery, acceptance and accounting.
+3. [Canonical 15 Principles](advanced-router-bible.md) — immutable principles and supporting policies.
+4. [Model Intelligence and Scoring Adoption](06-model-provider-intelligence-and-scoring.md) — exact adoption/status of the frozen math.
+5. [Scoring Contract v1.0](Hermes-Initial-Model-Intelligence-Scoring-Contract-v1.0.md) — sole mathematical authority.
+6. [Project Status](PROJECT_STATUS.md) — current verified state, gaps and next safe work.
+7. [Agent Instructions](../AGENTS.md) — mandatory operating instructions for every Agent.
 
-- [00-project-overview.md](00-project-overview.md)
-- [01-target-architecture.md](01-target-architecture.md)
-- [02-execution-policies-and-ownership.md](02-execution-policies-and-ownership.md)
-- [03-use-cases-and-scenario-catalog.md](03-use-cases-and-scenario-catalog.md)
-- [04-cloud-test-scenarios-132-fa.md](04-cloud-test-scenarios-132-fa.md)
-- [05-verification-and-acceptance-plan.md](05-verification-and-acceptance-plan.md)
-- [06-model-provider-intelligence-and-scoring.md](06-model-provider-intelligence-and-scoring.md)
-- [09-open-decisions-and-state-policy.md](09-open-decisions-and-state-policy.md)
-- [Hermes-Initial-Model-Intelligence-Scoring-Contract-v1.0.md](Hermes-Initial-Model-Intelligence-Scoring-Contract-v1.0.md)
-- [advanced-router-bible.md](advanced-router-bible.md)
-- [SYSTEM-ARCHITECTURE.md](SYSTEM-ARCHITECTURE.md)
-- [request-runtime.md](request-runtime.md)
-- [PRODUCT_VALIDATION_PROTOCOL.md](PRODUCT_VALIDATION_PROTOCOL.md)
-- [PRODUCT_VALUE_AND_DIFFERENTIATION.md](PRODUCT_VALUE_AND_DIFFERENTIATION.md)
+Architecture and execution references:
 
-Current owner-authorized [static documentary assessment](INITIAL_DOCUMENTARY_ASSESSMENT_2026-12-30.md) lists all27 supplied providers without new provider tests; ordinary execution reports do not refresh scores automatically.
+- [Target Architecture](01-target-architecture.md)
+- [Execution Policies and Ownership](02-execution-policies-and-ownership.md)
+- [Use Cases and Scenario Catalog](03-use-cases-and-scenario-catalog.md)
+- [Verification and Acceptance Plan](05-verification-and-acceptance-plan.md)
+- [Product Validation Protocol](PRODUCT_VALIDATION_PROTOCOL.md)
+- [System Architecture](SYSTEM-ARCHITECTURE.md)
+- [Request Runtime](request-runtime.md)
+- [Open Decisions and State Policy](09-open-decisions-and-state-policy.md)
 
-Latest bounded route diagnostics: [2026-12-29](PROVIDER_REVIEW_2026-12-29.md).
+Historical reports, dated checkpoints, source snapshots and engineering evidence are non-normative. They must never override the current Product Definition, Product Contract, the exact 15-principle Bible, or the frozen v1.0 scoring mathematics. The current status page identifies the latest verified report and explicitly marks historical material.
 
-Historical only: 07, 08, 10, all dated reports, provider snapshots, readiness/failure/principle matrices, mission-completion and engineering-evidence. Migration instructions and package hashes refer to original bytes.
+Current verification and operator references:
+
+- [Requirement-to-code/test/CLI traceability](REQUIREMENT_TRACEABILITY.md)
+- [Scoring implementation audit](SCORING_IMPLEMENTATION_AUDIT.md)
+- [Public CLI evidence and reconciliation](CANONICAL_CLI_EVIDENCE.md)
+- [Current release gates](RELEASE_GATES_2026-12-30.md)
+- [CLI operator guide](CLI_OPERATOR_GUIDE.md)
+- [Documentation migration inventory](DOCUMENTATION_MIGRATION.md)
+- [Current mission checkpoint](../note.md)
+- [Static documentary provider assessment](INITIAL_DOCUMENTARY_ASSESSMENT_2026-12-30.md) — coverage only, not quality or admission
+- [132-scenario catalog](04-cloud-test-scenarios-132-fa.md) — retained scenario identities, not a passed-scenario count
+- [Historical status baseline](archive/canonicalization-baseline/PROJECT_STATUS.md)
+- [Historical mission chronology](archive/canonicalization-baseline/note.md)
+
+Run `python3 scripts/check_canonical_docs.py` to check local path targets in current canonical guides. It does not validate historical provenance links, remote availability or Markdown anchors.
