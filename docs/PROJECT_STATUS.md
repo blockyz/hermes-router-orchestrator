@@ -1,5 +1,7 @@
 # Current project status — 2026-12-30
 
+**Live website acceptance: BLOCKED.** The default installation lacks project support and current managed allocations. See [mission handoff](../note.md) for CLI evidence, independent delivery and remaining requirements. This does not change the earlier narrower verdict below.
+
 **Product Complete: GO for initial Windows CLI scope.** Not production activation or live qualification. [Verification and Run IDs](SKILL_CLI_VERIFICATION.md) · [gates](RELEASE_GATES_2026-12-30.md) · [traceability](REQUIREMENT_TRACEABILITY.md) · [handoff](../note.md).
 
 Installed public CMD checks passed: default 11/11 and extended 18/18 including supplemental controls, 46/46 file parity. Regression 1093 passed plus three subtests, 1208.41 s. Ruff, configured Mypy (72), compilation and local link checks passed. No outstanding mandatory defect identified under the corrected contract.
