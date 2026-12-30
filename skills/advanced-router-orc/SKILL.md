@@ -5,7 +5,7 @@ metadata:
   hermes:
     requires_tools: [advanced_router_run]
 ---
-Before planning an explicit invocation, check for the callable `advanced_router_run` tool. If deferred, use `tool_search` and `tool_describe` to resolve it. If absent, disabled, incompatible or not callable, stop and reply exactly:
+Before planning an explicit invocation, check for the callable `advanced_router_run` tool. If already callable, skip discovery. If deferred, use separate single-call rounds: `tool_search` with exactly `{"queries":["advanced_router_run"],"limit":1}` then `tool_describe` with exactly `{"names":["advanced_router_run"]}`. Never batch these or add other queries. For an approved project, carry relevant design Skill constraints, source facts, verification requirements and deliverable paths into the child objective: Workers do not inherit planner Skill context. Do not stop after announcing a plan. If absent, disabled, incompatible or not callable, stop and reply exactly:
 
 Required Hermes plugin advanced-router-orc is unavailable. Ask me to install or enable it.
 
