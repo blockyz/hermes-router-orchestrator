@@ -34,6 +34,12 @@ hermes.exe chat --cli --oneshot -m "astra xi" --provider custom -s advanced-rout
 نشست local-cd394618a0cdac1e55b008159d28995cb8614e52dfbbd9e1393fa6a0d998d58a، astra xi ورودی/خروجی 17348/246، ۳ ابزار، exit 1 MANAGED_EXECUTION_UNAVAILABLE، 166.65s. Run `eebb1e053d3466b6313856cb3c0bd1c2459ae184f665e27d1198a815aae6463a`، style، sealion coding AGENTIC، 1cb1ff5b-ab5 CONSUMED. HTTP 200 در 135.502946s، ACTUAL 13889/8192، finish_reason=length؛ بدون tool_calls و محتوای قابل تحویل در runtime_tasks، contract-incompatible. 136.792s، یک نویسنده، بدون retry یا fallback. router/recovery.py برای رد پاسخ ۲۰۰ فقط ONE_SHOT را پوشش می‌دهد؛ Main در فهرست واجد شرایط نبود. registry بازگردانده شد. سایت تغییری نکرد؛ build و Chrome جدید انجام نشد. نه خرابی Provider اثبات شد نه پذیرش. پیش از اجرای تازه، سیاست خروجی و قابلیت ابزار Route یا متخصص مجاز دیگر بررسی شود؛ سقف 8192 را خودسرانه بالا نبر، همان درخواست را تکرار نکن. امتیازدهی تغییر نکرد. Product Complete: NO. `git log -1 --format=%H -- note.md`.
 
 
+## تصمیم مالک پس از 9abcad7
+
+سهمیه و منابع در انتخاب و تخصیص لحاظ شوند، نه کم‌مصرف کردن اجباری Task. حذف سقف سراسری ۸۱۹۲، ادامهٔ محدود با پذیرش تازه و fallback واجد شرایط پیش از اثر. هیچ تغییر مستقیم در سایت یا بازپخش قبلی مجاز نیست.
+
+اصلاح سقف پروژه، محدودیت grant طبق رکورد Route و capacity، متن فارسی بدون escape اضافی، ادامه روی length و fallback پیش از اثر. RED چهار مورد و متن فارسی؛ `python3 -m pytest -q desktop_router/test_project.py desktop_router/test_managed.py desktop_router/test_discovery.py desktop_router/test_workspace.py orchestrator/tests/test_product.py --tb=short` 137 passed در 67.79s. Ruff شش فایل، Mypy سه فایل و 145 لینک سالم. مرحله بعد sync و اجرای واقعی یکپارچه با قرارداد جدید، همان مجوز پروژه و سقف محلی هر فراخوانی، بدون بازپخش Run قبلی.
+
 ## ادامه از d50c9f2 — تطبیق پیش از اثر
 
 مالک لاگ CLIProxy با شناسه 0fce516f را ارائه کرد: sealion coding، 01:16:10 تا 01:17:50 ایران، POST /v1/chat/completions، 499 پس از 100s. درخواست به پروکسی رسیده و قطع کلاینت ثبت شده؛ یک مصرف محلی، نه اثبات نتیجه یا هزینه بالادست. فقط رزرو fa983feb-bdc برای تسویه CONSUMED از Scheduler؛ گزارش تاریخی و Run بدون تکرار. طراحی مرحله‌ای با خروجی مستقل README سپس پیاده‌سازی وابسته، یک نویسنده در هر لحظه. D:/cliproxy فقط شاهد عملیاتی، نه منبع توسعه.

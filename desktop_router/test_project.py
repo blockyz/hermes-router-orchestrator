@@ -26,7 +26,9 @@ def project(tmp_path, monkeypatch):
 
 def test_project_prompt_names_only_available_tool(project):
     scope, _root, _home = project
+    scope.before['calc.py'] = 'آجر پازلی'.encode()
     prompt = scope.prompt('Repair addition')
+    assert 'آجر پازلی' in prompt
     assert 'The only available tool is check_fix.' in prompt
     assert 'Do not emit example or placeholder tool calls.' in prompt
     assert 'Call it once per round' in prompt
@@ -123,7 +125,46 @@ def test_project_operator_output_budget_reaches_dispatch(project, job):  # noqa:
                for call in wire.post.call_args_list)
 
 
-@pytest.mark.parametrize('budget', [True, 0, -1, 8193, '4096'])
+@pytest.mark.parametrize('budget,cap', [(16384, 12000), (16384, 24000)])
+def test_project_route_ceiling(job, project, budget, cap):  # noqa: F811
+    from desktop_router.test_managed import reply, route
+    _, _, home = project
+    manifest = home / 'router-projects.json'
+    policy = json.loads(manifest.read_text())
+    policy['demo']['max_output_tokens'] = budget
+    manifest.write_text(json.dumps(policy))
+    run, rows, wire = job
+    rows[:] = [dict(route('z', 'koskon', 'AGENTIC'), max_output_tokens=cap)]
+    wire.post.return_value = reply('invalid')
+    run({'id': 'fix', 'objective': 'repair', 'workspace': {'project': 'demo'}})
+    assert json.loads(wire.post.call_args.args[2])['max_tokens'] == min(budget, cap)
+
+
+@pytest.mark.parametrize('fragment', ['', 'unfinished draft'])
+def test_length_then_qualified_fallback(job, project, fragment):  # noqa: F811
+    from desktop_router.test_managed import reply, route
+    from orchestrator.cliproxy_adapter import HttpResponse
+    run, rows, wire = job
+    rows[:] = [route('z', 'koskon', 'AGENTIC'), route('a', 'wowrouter', 'AGENTIC')]
+    files = {'calc.py': 'def add(a, b):\n    return a + b\n'}
+    calls = [{'id': 'fix', 'type': 'function', 'function': {
+        'name': 'check_fix', 'arguments': json.dumps({'source': json.dumps(files)})}}]
+    truncated = HttpResponse(200, {}, reply(fragment).body.replace(b'"stop"', b'"length"'))
+    wire.post.side_effect = [truncated, truncated, reply(None, calls=calls), reply(json.dumps({'files': files}))]
+    result = run({'id': 'fix', 'objective': 'repair', 'workspace': {'project': 'demo'}}, recover=True)
+    assert result['parent_accepted'] and result['fallbacks'] == 1
+    requests = [json.loads(c.args[2]) for c in wire.post.call_args_list]
+    first, second, third, last = requests
+    assert first['model'] == second['model'] != third['model'] == last['model']
+    assert len(second['messages']) > len(first['messages'])
+    assert first['messages'] == third['messages']
+    attempts = result['task_outputs']['fix']['attempts']
+    assert len({a['reservation_id'] for a in attempts}) == 4
+    assert [a['kind'] for a in attempts] == ['initial', 'continuation', 'fallback', 'continuation']
+    assert all(a['settlement'] == 'CONSUMED' for a in attempts)
+
+
+@pytest.mark.parametrize('budget', [True, 0, -1, 2**63, '4096'])
 def test_project_rejects_invalid_operator_output_budget(project, budget):
     _scope, _root, home = project
     manifest = home / 'router-projects.json'

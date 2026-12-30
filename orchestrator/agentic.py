@@ -54,6 +54,7 @@ class Conversation:
             self.history.append({"role": "user", "content": json.dumps({"inputs": inputs})})
         self.remaining: int | None = None
         self.seen: set[str] = set()
+        self.truncated = False
 
     def prepare(self, result):
         """Validate the entire batch without mutating conversation state."""

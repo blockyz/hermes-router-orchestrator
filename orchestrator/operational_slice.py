@@ -728,6 +728,7 @@ class OperationalMultiProviderSlice:
                     self.known_tokens += usage["total_tokens"]
                 else:
                     self.unknown_usage = True
+        initial_history = conversation.history.copy()
         while True:
             if self.token_limit is not None:
                 conversation.remaining = self.token_limit - self.known_tokens
@@ -778,7 +779,8 @@ class OperationalMultiProviderSlice:
                            reported_model=invocation.evidence.get("reported_model") if invocation else None,
                            routing=active_scheduler.receipt,
                            role="main_worker" if attempt["selected_model"] == self.scheduler.main_model else "specialist",
-                           kind="initial" if not attempts else "continuation" if "tools" in attempts[-1] else "fallback")
+                           kind="initial" if not attempts else "continuation" if (
+                               "tools" in attempts[-1] or attempts[-1].get("length_continuation")) else "fallback")
             if active_scheduler.inventory_order and not response.get("recovered_without_dispatch"):
                 active_scheduler.finish_call(attempt["reservation_id"], attempt["http_status"],
                                              attempt["adapter_invoked"])
@@ -788,12 +790,26 @@ class OperationalMultiProviderSlice:
                 self.known_tokens += usage["total_tokens"]
             else:
                 self.unknown_usage = True
-            if response["status"] == "continuation":
+            if response["status"] == "length-continuation":
+                attempt["length_continuation"] = True
+                attempt["failure_category"] = "output-truncated"
+                conversation.truncated = True
+                if invocation.content:
+                    conversation.history.append({"role": "assistant", "content": invocation.content})
+                conversation.history.append({"role": "user", "content": (
+                    "The previous generation reached its output limit. No action from that round ran. "
+                    "Continue the same task using the existing observations. Return a complete tool call "
+                    "or the required complete final result, not a fragment. Avoid repeating analysis.")})
+                response.update(status="failed", error_message="Truncated; continuation not completed")
+                scheduler = Scheduler(db_path=self.db_path)
+                scheduler.pinned_route = (attempt["selected_model"], attempt["provider"],
+                                          attempt["quota_identity"], attempt["execution_mode"])
+            elif response["status"] == "continuation":
                 attempt["failure_category"] = "tool-blocked"
                 events: list[dict] = []
                 attempt["tools"] = events
                 response.update(status="failed", error_message="Tool execution blocked or failed")
-                if sum("tools" in a for a in attempts) >= conversation.limit or self.is_cancelled():
+                if sum("tools" in a or a.get("length_continuation", False) for a in attempts) >= conversation.limit or self.is_cancelled():
                     response["error_message"] = "Iteration limit or cancellation"
                     break
                 try:
@@ -805,12 +821,19 @@ class OperationalMultiProviderSlice:
                 scheduler.pinned_route = (attempt["selected_model"], attempt["provider"],
                                           attempt["quota_identity"], attempt["execution_mode"])
             else:
-                scheduler = recovery_scheduler(self.db_path, task_contract.fallback_policy, attempt)
-                if conversation.seen:
-                    scheduler = None  # Never migrate an active tool session across providers.
+                if (not conversation.seen and attempt["execution_mode"] == "AGENTIC"
+                        and response.get("finish_reason") == "length"
+                        and not response.get("tool_calls") and not response.get("recovered_without_dispatch")):
+                    attempt["pre_effect_rejection"] = response.get("acceptance_outcome") == "rejected"
+                # Never migrate an active tool session or carry a draft to another route.
+                scheduler = None if conversation.seen else recovery_scheduler(
+                    self.db_path, task_contract.fallback_policy, attempt)
+                if scheduler is not None:
+                    conversation.history = initial_history.copy()
+                    conversation.truncated = False
             if scheduler is None or self.is_cancelled():
                 break
-            if self.checkpoints and not conversation.seen:
+            if self.checkpoints and not conversation.seen and not attempt.get("length_continuation"):
                 self.checkpoints.save_progress(task_contract, response, attempts)
             # Terminal lifecycle records stay immutable. A fresh attempt shares the
             # original task, run, trace store, protected boundary and reservation DB.
@@ -900,6 +923,18 @@ class OperationalMultiProviderSlice:
         acceptance = None
         if state == LifecycleState.EXECUTION_SUCCEEDED and invocation_result is not None:
             over_limit = invocation_result.evidence.get("output_overrun", False)
+            if (not over_limit and conversation.tools and not conversation.truncated
+                    and context.execution_mode == "AGENTIC" and conversation.limit > 1
+                    and not conversation.seen
+                    and invocation_result.finish_reason == "length" and not invocation_result.tool_calls
+                    and isinstance(invocation_result.content, (str, type(None)))
+                    and invocation_result.evidence.get("managed_receipt") is True
+                    and invocation_result.evidence.get("http_status") == 200):
+                return {"status": "length-continuation", "actual_execution": True,
+                        "execution_outcome": "succeeded", "acceptance_outcome": "not-evaluated",
+                        "selected_model": context.selected_model, "provider": context.selected_provider,
+                        "execution_mode": context.execution_mode, "quota_identity": context.quota_identity,
+                        "reservation_id": context.reservation_id}
             if not over_limit and conversation.executable(invocation_result):
                 return {"status": "continuation", "actual_execution": True,
                         "execution_outcome": "succeeded", "acceptance_outcome": "not-evaluated",

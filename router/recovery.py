@@ -9,7 +9,10 @@ def recovery_scheduler(db_path, policy, attempt):
         return None
     rejected_answer = (
         policy == "exhaust" and status == 200 and attempt.get("managed_receipt") is True
-        and attempt.get("execution_mode") == "ONE_SHOT"
+        and (attempt.get("execution_mode") == "ONE_SHOT" or (
+            attempt.get("execution_mode") == "AGENTIC"
+            and attempt.get("pre_effect_rejection") is True
+        ))
         and attempt.get("acceptance_outcome") == "rejected"
         and attempt["invocation_outcome"] == "COMPLETED_SUCCESSFULLY"
     )

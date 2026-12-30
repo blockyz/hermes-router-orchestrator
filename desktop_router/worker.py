@@ -446,6 +446,7 @@ def _execute(args, work, catalog, cfg, inventory, wire, run):
                         "model_id",
                         "provider",
                         "evaluation",
+                        "max_output_tokens",
                         "capacity",
                         "evidence_source",
                         "verified_method",
@@ -474,6 +475,8 @@ def _execute(args, work, catalog, cfg, inventory, wire, run):
     models = {}
     bindings = {}
     evidence = []
+    requested = max(t.constraints["max_output_tokens"] for t in tasks)
+    output_caps = {}
     limits_by_pool = allocations(rows)
     for row in rows:
         model = row.get("model_id")
@@ -492,6 +495,11 @@ def _execute(args, work, catalog, cfg, inventory, wire, run):
             if managed and model == main:
                 main_state = "missing capacity or authorization"
             continue
+        caps = [source["max_output_tokens"] for source in (row, row.get("capacity") or {})
+                if "max_output_tokens" in source]
+        if any(type(cap) is not int or cap <= 0 for cap in caps):
+            continue
+        output_caps[model] = min([requested, *caps])
         bindings[model] = row["shared_quota_group"]
         if managed and provider not in contract.get("providers", [provider]):
             if model == main:
@@ -612,7 +620,7 @@ def _execute(args, work, catalog, cfg, inventory, wire, run):
                 run,
                 "advanced-router-orc",
                 sum(2 * t.constraints["max_iterations"] - 1 for t in tasks),
-                max(t.constraints["max_output_tokens"] for t in tasks),
+                output_caps[model],
                 ttl_minutes=3,
                 execution_modes=",".join(sorted({e.adapter for e in route_evidence})) if route_evidence else "AGENTIC",
                 allowed_task_classes=",".join(sorted({e.task_class for e in route_evidence})) if route_evidence else "coding",
@@ -664,7 +672,7 @@ def _execute(args, work, catalog, cfg, inventory, wire, run):
         attempts = [{key: attempt.get(key) for key in (
             "number", "selected_model", "provider", "execution_mode", "role", "kind",
             "reservation_id", "duration_s", "http_status", "failure_category", "transport",
-            "execution_outcome", "token_usage", "invocation_outcome",
+            "execution_outcome", "token_usage", "invocation_outcome", "length_continuation",
         )} for attempt in response["attempts"]]
         with closing(sqlite3.connect(db)) as conn, conn:
             conn.execute(

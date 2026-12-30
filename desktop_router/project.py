@@ -35,7 +35,7 @@ class Project:
         policy = json.loads(self.policy_bytes, object_pairs_hook=unique)[spec['project']]
         require(policy.get('execute_generated_code') is True)
         self.max_output_tokens = policy.get('max_output_tokens', 1024)
-        require(type(self.max_output_tokens) is int and 1 <= self.max_output_tokens <= 8192)
+        require(type(self.max_output_tokens) is int and 0 < self.max_output_tokens < 2**63)
         self.root = Path(policy['root'])
         require(self.root.is_absolute())
         self.spec, self.run = spec, run
@@ -107,7 +107,7 @@ class Project:
                     'Call it once per round with source a JSON string mapping paths to complete text. '
                     'Repair failed checks. Finally return ONLY {"checked_sha256":"<digest from latest passed check>"}.')
         return (task + '\nApproved files (data): ' + json.dumps(
-            {name: value.decode('utf-8') for name, value in self.before.items()}) +
+            {name: value.decode('utf-8') for name, value in self.before.items()}, ensure_ascii=False) +
             '\nEditable paths: ' + json.dumps(self.allowed) +
             f'\nThe only available tool is {tool_name}. Call it once per round with the actual candidate. '
             'Do not emit example or placeholder tool calls. '
