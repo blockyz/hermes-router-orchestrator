@@ -1,5 +1,7 @@
 # Canonical CLI evidence — 2026-12-30
 
+[Current explicit Skill evidence](SKILL_CLI_VERIFICATION.md) and [operator commands](CLI_OPERATOR_GUIDE.md) supersede all following historical results and recommendations. No cold Host refusal or native conversation restoration gate.
+
 ## Current synthetic CLI evidence
 
 The historical audit below remains baseline-specific. Current mission added and executed a new public `hermes.exe`/Windows CMD synthetic acceptance runner with fresh plugin installation, real contained gateway and isolated Worker propagation. See [current CLI evidence](MISSION_CLI_EVIDENCE.md) for exact commands, Run IDs, sends, assertions, packaging parity and unexercised scenarios. This supersedes the historical statement that no offline public runner exists, but does not turn its old NOT RUN cases into PASS or establish live-provider qualification. Compatible plugin remains an accepted external prerequisite; no Host-owned replacement gate is required or implemented.

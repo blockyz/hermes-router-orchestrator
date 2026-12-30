@@ -1,5 +1,17 @@
 # Current CLI release gates — 2026-12-30
 
+## Mandatory initial decision criteria
+
+Use the [current decision](PROJECT_STATUS.md) and [installed CLI results](SKILL_CLI_VERIFICATION.md). Require all of:
+
+1. Explicitly loaded Skill checks the plugin tool and names the unavailable dependency without managed dispatch. Ordinary CLI stays native. No plugin installation acceptance subsystem.
+2. Fresh Windows CMD/PowerShell `hermes.exe` installation parity and accepted direct, bounded, iterative and mixed work; dependencies, safe parallelism, queueing, capacity, continuation admission and permission checks.
+3. Bounded classified recovery, qualified Specialist then authorized Main-last, durable usage and acceptance, UNKNOWN no replay, safe managed restart or fence. No reconstruction of native conversations or exhaustive Tool journal.
+4. Public on-demand MI access to attributable SQLite evidence, documented initial inventory and unchanged v1.0 math. Calibration, independent adjudication, live qualification, complete docs and credentials are not prerequisites.
+5. Deterministic regression, configured static checks, local links and preservation. Contained synthetic transports are valid implementation evidence, not production activation or live results.
+
+## Superseded historical gate snapshots — everything below is evidence only
+
 The table below is historical baseline evidence for `1a8ce89492efba83ccb32bb8350fda8abbac2a23`, not the current changed tree. Current implementation mission starts from `9e537b4ef7df43755a20bd68620fb78cf0e1cddd` and has changed runtime behavior; current updates follow the table. Documentation/audit publication `e37ad7bab1ba76c174e7b6905ffa5d3eaa06f526` was pushed and independently remote-verified; the follow-up status checkpoint changes documentation only. These are capability gates, not a count of passed catalog scenarios. No Desktop gate or production activation.
 
 | Gate | Current measured result | Scope / limitation |

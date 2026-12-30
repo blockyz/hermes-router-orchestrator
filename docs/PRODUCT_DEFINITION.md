@@ -5,9 +5,17 @@
 **Canonical source checkout:** `X:\hermes-router-orchestrator`
 **Publication branch:** `master`
 
+## Initial release boundary
+
+Only explicit `/advanced-router-orc` Skill use checks the external `advanced-router-orc` plugin through availability of `advanced_router_run` (including deferred tool discovery). If unavailable, name the plugin, offer installation on request and stop managed work. No global interception, cold Host gate, replacement plugin or installation certification. Ordinary inference is unchanged.
+
+Hermes owns conversations, native Tools and recovery. Persist Router Task/Attempt/invocation, admission, usage, outcomes, acceptance and recovery lineage, not native transcripts or a journal of every Tool effect. Fence ambiguous sends and uncertain effects without replay. Neither native conversation reconstruction nor forced-crash conversation resumption is a release test.
+
+Initial assessment accepts sourced Provider/Model documentation and existing accepted evidence. Preserve uncertainty and conflicts; documentation alone neither proves live capability nor grants capacity. Complete documentation, credentials, live qualification, independent adjudication and empirical calibration are not initial gates. Retain attributable Task/Model/Provider observations for explicit on-demand review only. No automatic scoring, preference changes, activation or dispatch authority.
+
 ## 1. Product purpose and North Star
 
-Hermes Router & Orchestrator is an optional, policy-driven execution system integrated with Hermes. A user submits an ordinary request through Hermes CLI. The model selected by that Hermes session is the Main Model for the request. The Main understands the intent, decides how much work is necessary, and either completes a simple request directly or uses Hermes-native Agent lifecycle and tools to coordinate a justified Task graph. The managed runtime validates and enforces execution contracts, route eligibility, resource admission, side-effect permissions, recovery, durable evidence, and acceptance.
+Hermes Router & Orchestrator is an optional, policy-driven execution system integrated with Hermes. A user opts in through the Hermes CLI Skill. The model selected by that Hermes session is the Main Model for the request. The Main understands the intent, decides how much work is necessary, and either completes a simple request directly or uses Hermes-native Agent lifecycle and tools to coordinate a justified Task graph. The managed runtime validates and enforces execution contracts, route eligibility, resource admission, side-effect permissions, recovery, durable evidence, and acceptance.
 
 **North Star:** deliver the best practical task-appropriate accepted output quality, at the highest practical speed, with the most efficient use of tokens and other resources, while respecting real Provider, account, Model, Route, shared-pool, concurrency, and access constraints.
 
@@ -15,7 +23,7 @@ This is a constrained multi-objective product, not “always use the strongest m
 
 ## 2. User-facing behavior
 
-The user should not need to name a Worker model, build a Task graph, choose an execution mode, or know Provider-specific quota semantics for each request. They submit the request normally. The system should make the execution decisions from pre-prepared policy and the current session Main model.
+The user should not need to name a Worker model, build a Task graph, choose an execution mode, or know Provider-specific quota semantics for each request. They supply their objective with the Skill invocation. The system should make the execution decisions from pre-prepared policy and the current session Main model.
 
 ### 2.1 Main Model is session-bound
 
@@ -114,7 +122,7 @@ A definitive received HTTP 500/503 is a failed counted invocation. A timeout or 
 
 SQLite is the durable source of execution truth. After each state transition, preserve the minimum sufficient evidence needed to reconstruct what happened and independently improve the prepared Model/Route list later.
 
-Required trace relationships include Job → Task → Attempt → physical Invocation/continuation, with the selected model/provider/route, mode, task class, decision reason, planner/contract version, dependencies, reservation/grant, dispatch receipt, tool effects, timestamps/durations, result/acceptance, failure classification, retries/fallbacks, and settlement.
+Required trace relationships include Job → Task → Attempt → physical Invocation/continuation, with the selected model/provider/route, mode, task class, decision reason, planner/contract version, dependencies, reservation/grant, dispatch receipt, managed effect evidence, timestamps/durations, result/acceptance, failure classification, retries/fallbacks, and settlement.
 
 Track token/resource use separately for input/output and label every value `ACTUAL`, `ESTIMATED`, or `UNKNOWN`. Record the source and scope. Include costs from failed calls, retries, fallback, coordination and repeated context where attribution permits. Never convert missing usage to zero, and do not double count provider-inclusive totals.
 
@@ -181,6 +189,6 @@ Live Provider tests are performed only when safe, available and authorized. Miss
 
 ## 12. Product completion definition
 
-The product is **Product Complete** only when the user's normal Hermes CLI request follows the above behavior as a coherent, installed workflow; the Main/simple/complex paths work; model/route eligibility and resource admission are enforced; safe parallelism and queueing work; fallback preserves contracts; the ledger reconstructs accepted/failed/unknown Tasks; reports are accurate; and all deterministic CLI/install/fault/regression gates pass.
+The product is **Product Complete** only when the user's explicit Hermes CLI Skill request follows the above behavior as a coherent, installed workflow; the Main/simple/complex paths work; model/route eligibility and resource admission are enforced; safe parallelism and queueing work; fallback preserves contracts; the ledger reconstructs accepted/failed/unknown Tasks; reports are accurate; and all deterministic CLI/install/fault/regression gates pass.
 
 A passing unit suite, documentation update, controlled transport test, single live success, or publication to `master` alone is not Product Complete. Unavailable external providers may remain explicitly documented as external verification limitations, but they do not justify skipping implementation, deterministic tests, or honest acceptance reporting.

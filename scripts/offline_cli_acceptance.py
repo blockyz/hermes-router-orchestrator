@@ -55,6 +55,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--output', type=Path)
     parser.add_argument('--extended', action='store_true')
+    parser.add_argument('--cold-host-probe', action='store_true', help='Historical Host experiment, outside Skill acceptance')
     args = parser.parse_args()
     if os.name != 'nt':
         raise SystemExit('Windows CMD and installed hermes.exe required')
@@ -87,7 +88,22 @@ def main():
             (output/'http.json').write_text(json.dumps(events, indent=2), encoding='utf-8')
             case = current.get('case','startup')
             msg = {'role': 'assistant', 'content': '17'}
-            if planner and case != 'ordinary' and not any(m.get('role') == 'tool' for m in body.get('messages', [])):
+            messages = body.get('messages') or []
+            prompt = json.dumps(messages)
+            if case.startswith('skill-'):
+                # Follow only a diagnostic actually supplied by the installed Skill.
+                msg['content'] = next((line.strip() for m in messages for line in str(m.get('content')).splitlines()
+                                       if line.startswith('Required Hermes plugin ') and not planner), 'NO_SKILL')
+            elif case == 'mi-chat':
+                observed = [str(m['content']) for m in messages if m.get('role') == 'tool']
+                if observed:
+                    msg['content'] = ' '.join(observed)
+                elif 'execute_code' in tools and 'evidence_review' in prompt:
+                    msg = {'role': 'assistant', 'content': '', 'tool_calls': [{'id': 'inspect', 'type': 'function',
+                           'function': {'name': 'execute_code', 'arguments': json.dumps({'code': current['code']})}}]}
+                else:
+                    msg['content'] = 'NO_MI_SKILL'
+            elif planner and case != 'ordinary' and not any(m.get('role') == 'tool' for m in body.get('messages', [])):
                 contract = {'tasks': [{'id': 'solve', 'objective': 'compute 8+9', 'expected': '17'}]}
                 if case in scenarios.CASES:
                     contract = current['contract']
@@ -183,6 +199,10 @@ def main():
                          ('fallback_models','[]'),('agent.api_max_retries','0'),('agent.auto_recovery_cycles','0'),
                          ('display.streaming','false')]:
             r,_,_=run('config-'+key,[exe,'config','set',key,value]); assert r['exit_code']==0
+        if args.extended:
+            # Only the disposable home, fixed local fixture and contained kernel.
+            r, _, _ = run('fixture-approval', [exe, 'config', 'set', 'approvals.single_query_mode', 'approve'])
+            assert r['exit_code'] == 0
         registry=home/'skills/model-routing-policy/registry.json'; registry.parent.mkdir(exist_ok=True)
         registry.write_text(json.dumps({'models':[route('z','koskon'),route('a','alibaba'),route('sol xi','sealion')]}),encoding='utf-8')
         gateway_command='"'+env.get('COMSPEC','C:/Windows/System32/cmd.exe')+'" /d /s /c "'+subprocess.list2cmdline([exe,'gateway','run','--sessions-only','--listen',f'127.0.0.1:{gateway_port}'])+'"'
@@ -199,6 +219,8 @@ def main():
             prefix='' if case=='ordinary' else '/advanced-router-orc --allow-main '+('--auto ' if case=='auto-direct' else '')
             argv=[exe,'chat','--provider','custom','--base-url',f'http://127.0.0.1:{port}/v1','-m','sol xi',
                   '-t','advanced_router','--ignore-rules','--max-turns','4','--run-budget','200','-Q','-q',prefix+'Return 17 only']
+            if case != 'ordinary':
+                argv[argv.index('--ignore-rules'):argv.index('--ignore-rules')+1] = ['-s', 'advanced-router-orc']
             before=len(events)
             r,stdout,stderr=run(case,argv)
             r['http_sends']=len(events)-before
@@ -236,6 +258,25 @@ def main():
                 if label == 'mi-inspect':
                     r['checks']['same_unknown_run'] = value.get('run_id') == last and value.get('diagnostics', {}).get('replay') == 'PROHIBITED_UNKNOWN_OUTCOME'
                 r['assertion_passed'] = all(r['checks'].values())
+            current['case'] = 'mi-chat'
+            current['code'] = f"""# Inspect recorded model observations
+import subprocess, json, sys
+p = subprocess.run([sys.executable, '-IB', {str(worker)!r}], input=json.dumps(dict(evidence_review='z')), text=True, capture_output=True, check=True)
+v = json.loads(p.stdout)
+for row in v['observed']:
+    print(v['model_id'], row['provider'], row['run_id'], row['task_id'], row['settlement'])
+"""
+            before = len(events)
+            r, out, _ = run('mi-chat', [exe, 'chat', '--provider', 'custom', '--base-url', f'http://127.0.0.1:{port}/v1',
+                '-m', 'sol xi', '-s', 'model-intelligence', '-t', 'code_execution', '-Q', '-q', '/model-intelligence evidence_review z'])
+            expected_rows = [f"z {row['provider']} {last} {row['task_id']}" for row in value['observed']
+                             if row['run_id'] == last and row['provider'] != 'UNKNOWN']
+            r['checks'] = {'exit': r['exit_code'] == 0, 'recorded_observation': bool(expected_rows) and all(x in out for x in expected_rows),
+                           'tool_return': any(m.get('role') == 'tool' and last in str(m.get('content'))
+                                              for e in events[before:] for m in (e['messages'] or [])),
+                           'registry_unchanged': registry.read_bytes() == registry_before,
+                           'ledger_unchanged': ledger.read_bytes() == ledger_before}
+            r['assertion_passed'] = all(r['checks'].values())
         r,out,_=run('dependency-enabled',[exe,'plugins','list','--no-bundled','--plain'])
         r['assertion_passed']=r['exit_code']==0 and 'enabled' in out and 'advanced-router-orc' in out
         if gateway.poll() is None:
@@ -253,12 +294,19 @@ def main():
             cold_argv = [exe, 'chat', '--provider', 'custom', '--base-url', f'http://127.0.0.1:{port}/v1',
                          '-m', 'sol xi', '--ignore-rules', '--max-turns', '2',
                          '--run-budget', '200', '-Q', '-q', '/advanced-router-orc Return 17 only']
+            if label.startswith('skill-'):
+                cold_argv[cold_argv.index('--ignore-rules'):cold_argv.index('--ignore-rules')+1] = ['-s', 'advanced-router-orc']
             r, out, err = run(label, cold_argv)
             r['http_sends'] = len(events) - before
             r['checks'] = {'no_inference': not any(e['path'].endswith('/chat/completions') for e in events[before:]),
                            'refused': r['exit_code'] != 0,
                            'prerequisite_diagnostic': any(word in (out+err).lower()
                                                          for word in ('prerequisite', 'plugin', 'dependency', 'unavailable'))}
+            if label.startswith('skill-'):
+                r['checks'] = {'named_diagnostic': r['exit_code'] == 0 and out.strip() == 'Required Hermes plugin advanced-router-orc is unavailable. Ask me to install or enable it.',
+                               'skill_loaded': any('Before planning an explicit invocation' in json.dumps(e['messages']) for e in events[before:]),
+                               'no_managed_tool': all(not e['planner'] and e['model'] not in ('a', 'z') for e in events[before:]),
+                               'unchanged_ledger': ledger.read_bytes() == ledger_before}
             r['assertion_passed'] = all(r['checks'].values())
             if gateway.poll() is None:
                 subprocess.run(['taskkill.exe', '/PID', str(gateway.pid), '/T', '/F'], capture_output=True, check=True)
@@ -266,6 +314,8 @@ def main():
             stdout_file.close(); stderr_file.close()
         run('dependency-disable',[exe,'plugins','disable','advanced-router-orc','--force'])
         if args.extended:
+            cold_chat('skill-disabled')
+        if args.cold_host_probe:
             cold_chat('cold-disabled')
         r,out,_=run('dependency-disabled',[exe,'plugins','list','--no-bundled','--plain'])
         r['assertion_passed']=r['exit_code']==0 and 'disabled' in out and 'advanced-router-orc' in out
@@ -276,6 +326,8 @@ def main():
         r,out,_=run('dependency-missing',[exe,'plugins','info','advanced-router-orc'])
         r['assertion_passed']=r['exit_code']==1 and 'No plugin named' in out
         if args.extended:
+            cold_chat('skill-missing')
+        if args.cold_host_probe:
             cold_chat('cold-missing')
         saved.rename(plugin)
         original=(plugin/'__init__.py').read_bytes()
@@ -283,6 +335,8 @@ def main():
         r,out,err=run('dependency-incompatible',[exe,'plugins','doctor',str(plugin),'--ci'])
         r['assertion_passed']=r['exit_code']==1 and 'SYNTHETIC_INCOMPATIBLE_PLUGIN_API' in out+err
         if args.extended:
+            cold_chat('skill-incompatible')
+        if args.cold_host_probe:
             cold_chat('cold-incompatible')
         (plugin/'__init__.py').write_bytes(original)
         (output/'commands.json').write_text(json.dumps(records,indent=2),encoding='utf-8')

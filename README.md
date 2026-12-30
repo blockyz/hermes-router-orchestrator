@@ -1,5 +1,7 @@
 # Hermes Router & Orchestrator
 
+For Windows one-shot use `hermes.exe chat -s advanced-router-orc -t advanced_router -Q -q "/advanced-router-orc --auto Return 17 only"`. The Skill checks the external plugin tool, not ordinary turns. See [operator guide](docs/CLI_OPERATOR_GUIDE.md) for dependency diagnostics and on-demand Model Intelligence.
+
 Repository implementation on canonical `master`; provider-unavailable live checks are an owner-accepted external verification limitation, not a reason to stop implementation or publication. Deterministic acceptance and remaining operational limitations are recorded in [release gates](docs/RELEASE_GATES_2026-12-30.md). No production or Desktop activation is implied. See [status](docs/PROJECT_STATUS.md), [contract](docs/PRODUCT_CONTRACT.md) and [documentation index](docs/README.md).
 
 ## One request in a compatible, enabled Host

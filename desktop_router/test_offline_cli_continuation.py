@@ -37,3 +37,10 @@ def test_metadata_is_not_a_worker_invocation(tmp_path):
     checks = module.check('low-rpm-agentic', {'exit_code': 1}, 'MANAGED_EXECUTION_UNAVAILABLE\n',
                           [{'planner': False, 'path': '/api/show'}], {}, tmp_path)
     assert all(checks.values())
+
+def test_explicit_skill_declares_tool_and_names_unavailable_plugin():
+    skill = (ROOT/'skills/advanced-router-orc/SKILL.md').read_text(encoding='utf-8')
+    _, metadata, body = skill.split('---', 2)
+    assert 'metadata:\n  hermes:\n    requires_tools: [advanced_router_run]' in metadata
+    assert 'Required Hermes plugin advanced-router-orc is unavailable' in body
+    assert 'tool_search' in body and 'stop' in body

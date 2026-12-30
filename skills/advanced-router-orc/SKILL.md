@@ -1,7 +1,16 @@
 ---
 name: advanced-router-orc
 description: Use only on explicit /advanced-router-orc invocation.
+metadata:
+  hermes:
+    requires_tools: [advanced_router_run]
 ---
+Before planning an explicit invocation, check for the callable `advanced_router_run` tool. If deferred, use `tool_search` and `tool_describe` to resolve it. If absent, disabled, incompatible or not callable, stop and reply exactly:
+
+Required Hermes plugin advanced-router-orc is unavailable. Ask me to install or enable it.
+
+Do not dispatch, substitute an ordinary answer, or install without a user request. If a call has already started, preserve its outcome and never retry an ambiguous send. This check applies only to the explicit Skill.
+
 Use only for an explicit slash request. A bare command permits the next non-command turn for five minutes. Never reuse authorization. This is useful for checked outcomes and constrained recovery, not casual conversation.
 
 With `--auto` (or `--allow-main --auto`), classify the request yourself. For a simple self-contained question requiring no external work, use advanced_router_run once with task and contract `{"direct":"your final answer"}`. This records and returns your own answer without another model. Never use direct for delegated work, edits, or to bypass a failure. For complex work use tasks; set wait:true for rolling rate limits, parallel:true for independent read-only children and recover:true unless prohibited. Use the optional child category for specialist requirements (e.g. code-review, architecture-review, test-strategy, implementation); a category must match an approved registry task_categories entry even on fallback. Keep objectives compact and self-contained. Only the literal --allow-main prefix authorizes a managed Main fallback. Do not emit a direct contract outside --auto.

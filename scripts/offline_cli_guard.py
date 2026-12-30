@@ -68,6 +68,17 @@ def install(settings):
 
     def contained_popen(args, *positional, **kwargs):
         command = list(args) if isinstance(args, (list, tuple)) else []
+        if (len(command) >= 2 and Path(str(command[-1])).name == 'hermes_kernel_runner.py'
+                and Path(str(command[-2])).name.lower() in ('python.exe', 'python3.exe')):
+            runner = Path(command[-1]).resolve()
+            home = Path(settings['log']).parent/'home'
+            if runner.is_relative_to(home) and runner.parent.name.startswith('hermes_kernel_'):
+                event('contained_kernel_spawn')
+                boot = ('import sys,runpy; runpy.run_path(' + repr(str(Path(__file__).resolve()))
+                        + ')["install"](' + repr(settings) + '); sys.argv=sys.argv[1:]; '
+                        'sys.path.insert(0,' + repr(str(runner.parent)) + '); '
+                        'runpy.run_path(sys.argv[0],run_name="__main__")')
+                return popen([*command[:-1], '-c', boot, str(runner)], *positional, **kwargs)
         if command and str(command[-1]).endswith('worker.py') and '-IB' in command:
             worker = str(command[-1])
             boot = ('import runpy,sys; g=runpy.run_path(' + repr(str(Path(__file__).resolve())) + '); '

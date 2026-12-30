@@ -1,12 +1,18 @@
 # CLI operator guide
 
-Status: candidate, not Product Complete. See [current status](PROJECT_STATUS.md), [CLI evidence](CANONICAL_CLI_EVIDENCE.md) and [release gates](RELEASE_GATES_2026-12-30.md). Source commands below use the canonical checkout `X:/hermes-router-orchestrator`; the installed operator console described below does not require that checkout. No Desktop restart or test is needed. Do not copy credentials into commands or files.
+See [current status](PROJECT_STATUS.md), [CLI evidence](CANONICAL_CLI_EVIDENCE.md) and [release gates](RELEASE_GATES_2026-12-30.md). Source commands below use the canonical checkout `X:/hermes-router-orchestrator`; the installed operator console described below does not require that checkout. No Desktop restart or test is needed. Do not copy credentials into commands or files.
+
+## Explicit Windows CLI use
+
+Use `hermes.exe chat -s advanced-router-orc -t advanced_router -Q -q "/advanced-router-orc --auto Return 17 only"` in the intended home. `-s` explicitly loads the Skill; literal one-shot `-q` alone is not a reliable Skill loader. If `advanced_router_run` cannot be resolved, the Skill names `advanced-router-orc` and stops. Ask for installation or enablement if desired. This is a model instruction, not a Host interceptor. No additional installation test is required.
+
+For local read-only history prefer `hermes.exe chat -s model-intelligence -t code_execution` and enter `/model-intelligence evidence_review MODEL_ID`, reviewing the local Python operation before approval. Default unattended policy may refuse Python. Do not relax your normal profile. Only in a trusted, already authorized environment use `hermes.exe chat -s model-intelligence -t code_execution -Q -q "/model-intelligence evidence_review MODEL_ID"`. Replace MODEL_ID with the recorded identifier. Group rows by recorded Provider and Task; look up the Run for admission, acceptance and usage. Do not paste credentials or private reports into prompts. The Skill uses local Python; no operator privileges. Normal Hermes inference may be needed to follow either Skill.
 
 ## Fresh offline synthetic public CLI acceptance
 
-`python3 -B scripts/offline_cli_acceptance.py`
+`python3 -B scripts/offline_cli_acceptance.py` and `python3 -B scripts/offline_cli_acceptance.py --extended`
 
-This creates a new unique home under canonical `data/verification`, installs/enables the external plugin, starts the real installed gateway, and invokes actual `hermes.exe` through Windows CMD. Host/gateway/Worker Python transports are confined to controlled fixture endpoints; native tool processes are blocked. It does not use the default profile, retained test home, real provider credentials or real provider inference. This is not an OS sandbox. The runner refuses an existing output directory; inspect [exact evidence and limitations](MISSION_CLI_EVIDENCE.md) before use. Synthetic acceptance establishes plumbing only, not model reasoning quality or upstream capacity.
+This creates a new unique home under canonical `data/verification`, installs/enables the external plugin, starts the real installed gateway, and invokes actual `hermes.exe` through Windows CMD. Host/gateway/Worker Python transports are confined to controlled fixture endpoints; unapproved subprocesses are blocked; the extended MI test permits the contained local Python kernel and installed Worker. It does not use the default profile, retained test home, real provider credentials or real provider inference. This is not an OS sandbox. The runner refuses an existing output directory; inspect [exact evidence and limitations](MISSION_CLI_EVIDENCE.md) before use. Synthetic acceptance establishes plumbing only, not model reasoning quality or upstream capacity.
 
 ## Repository-contained acceptance installation
 
@@ -18,9 +24,9 @@ Set `HERMES_HOME` to the absolute checkout path `X:/hermes-router-orchestrator/d
 
 The tested public command shape is:
 
-`hermes chat --provider custom --base-url http://127.0.0.1:8317/v1 -m "sealion coding" -t advanced_router --ignore-rules --max-turns 4 --run-budget 200 -Q -q "/advanced-router-orc --allow-main --auto Return 17 only"`
+`hermes chat --provider custom --base-url http://127.0.0.1:8317/v1 -m "sealion coding" -t advanced_router -s advanced-router-orc --max-turns 4 --run-budget 200 -Q -q "/advanced-router-orc --allow-main --auto Return 17 only"`
 
-Credentials must already be available through the authorized process environment/provider resolver. Do not paste tokens into arguments. `--ignore-rules` is an acceptance-harness setting, not advice to disable project rules for normal work. A failed/unknown Run must be reconciled, not resent.
+Credentials must already be available through the authorized process environment/provider resolver. Do not paste tokens into arguments. Do not use `--ignore-rules` for Skill tests: it skips preloading. A failed/unknown Run must be reconciled, not resent.
 
 ## Other explicitly selected homes
 

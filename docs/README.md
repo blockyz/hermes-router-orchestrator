@@ -25,12 +25,18 @@ Historical reports, dated checkpoints, source snapshots and engineering evidence
 
 Current verification and operator references:
 
+- [Explicit Skill release verification](SKILL_CLI_VERIFICATION.md) — current evidence and corrected scope
+
 - [Requirement-to-code/test/CLI traceability](REQUIREMENT_TRACEABILITY.md)
 - [Scoring implementation audit](SCORING_IMPLEMENTATION_AUDIT.md)
 - [Public CLI evidence and reconciliation](CANONICAL_CLI_EVIDENCE.md)
 - [Current release gates](RELEASE_GATES_2026-12-30.md)
 - [CLI operator guide](CLI_OPERATOR_GUIDE.md)
 - [Documentation migration inventory](DOCUMENTATION_MIGRATION.md)
+- [Current mission checkpoint](../note.md)
+
+Historical evidence (all prior release conclusions superseded; preserve original failures):
+
 - [Provider inventory gap review](MISSION_PROVIDER_GAPS.md) — supplied facts, conflicts and conservative assumptions; no provider probes
 - [Same-Run recovery evidence](MISSION_RECOVERY_EVIDENCE.md) — deterministic restart, checkpoint and no-replay verification
 - [Public CLI synthetic evidence](MISSION_CLI_EVIDENCE.md) — installed `hermes.exe` through Windows CMD with contained synthetic transport
@@ -39,7 +45,6 @@ Current verification and operator references:
 - [Fallback restart and active-tool audit](MISSION_RECOVERY_CONTINUATION.md) — safe definitive fallback checkpoints; active tools remain fenced
 - [Expanded public CLI acceptance](MISSION_CLI_CONTINUATION.md) — seven additional scenarios pass; three cold dependency refusals fail
 - [Continuation final verification](CONTINUATION_FINAL_VERIFICATION.md) — integrated gates, preservation and publication checkpoint
-- [Current mission checkpoint](../note.md)
 - [Static documentary provider assessment](INITIAL_DOCUMENTARY_ASSESSMENT_2026-12-30.md) — coverage only, not quality or admission
 - [132-scenario catalog](04-cloud-test-scenarios-132-fa.md) — retained scenario identities, not a passed-scenario count
 - [Historical status baseline](archive/canonicalization-baseline/PROJECT_STATUS.md)

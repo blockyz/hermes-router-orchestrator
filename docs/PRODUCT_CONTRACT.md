@@ -2,6 +2,14 @@
 
 This document defines runtime enforcement obligations for the product described in [PRODUCT_DEFINITION.md](PRODUCT_DEFINITION.md). It is normative for the managed execution boundary. It does not replace Hermes' native planner or Agent lifecycle.
 
+## Initial release boundary
+
+Only explicit `/advanced-router-orc` Skill use checks the external `advanced-router-orc` plugin through availability of `advanced_router_run` (including deferred tool discovery). If unavailable, name the plugin, offer installation on request and stop managed work. No global interception, cold Host gate, replacement plugin or installation certification. Ordinary inference is unchanged.
+
+Hermes owns conversations, native Tools and recovery. Persist Router Task/Attempt/invocation, admission, usage, outcomes, acceptance and recovery lineage, not native transcripts or a journal of every Tool effect. Fence ambiguous sends and uncertain effects without replay. Neither native conversation reconstruction nor forced-crash conversation resumption is a release test.
+
+Initial assessment accepts sourced Provider/Model documentation and existing accepted evidence. Preserve uncertainty and conflicts; documentation alone neither proves live capability nor grants capacity. Complete documentation, credentials, live qualification, independent adjudication and empirical calibration are not initial gates. Retain attributable Task/Model/Provider observations for explicit on-demand review only. No automatic scoring, preference changes, activation or dispatch authority.
+
 ## 1. Authority and source precedence
 
 Current explicit user decisions govern. The active authority set is:
@@ -83,7 +91,7 @@ A definitive received HTTP 500/503 is a failed counted physical invocation and n
 
 ## 8. Accounting, persistence and acceptance
 
-SQLite is execution truth and must preserve Job → Task → Attempt → Invocation, route/model/provider, mode, grants/reservations, dispatch receipts, tool effects, timing, failure, fallback lineage, acceptance and settlement. Persist sufficiently at each state transition for restart reconstruction.
+SQLite is execution truth and must preserve Job → Task → Attempt → Invocation, route/model/provider, mode, grants/reservations, dispatch receipts, managed effect evidence, timing, failure, fallback lineage, acceptance and settlement. Persist sufficiently at each state transition to reconstruct managed execution after restart.
 
 Token/resource usage is separated into input/output and labeled `ACTUAL`, `ESTIMATED`, or `UNKNOWN` with provenance. Failed calls, continuations, retries, fallback and repeated context remain attributable. Never substitute zero for UNKNOWN or double count inclusive usage.
 

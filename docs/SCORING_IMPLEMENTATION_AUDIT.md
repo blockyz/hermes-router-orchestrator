@@ -1,5 +1,11 @@
 # Scoring implementation audit
 
+## Initial release interpretation
+
+Initial assessment uses documented capabilities and limits with sources, revisions and UNKNOWN/CONFLICTING fields, plus applicable accepted evidence. `assess_evidence` supplies inventory and sparse A–D views; `score_snapshot` performs numerical calculations only for supplied dimensions under v1.0. Documentary coverage is not a quality score. Independent review for stronger empirical claims and calibration are future evidence work, not initial release gates. `evidence_review` returns Task/Attempt observations by model with Provider attribution; follow `inspect_run` for the exact Run and settlement. Review on demand, never automatically rank, promote or dispatch.
+
+The numerical and integration checkpoints below are cumulative. Earlier missing-function findings are historical, not release requirements. [Release verification](SKILL_CLI_VERIFICATION.md).
+
 ## Continuation integration checkpoint — 2026-12-30
 
 Static evidence validation and four derived A–D matrix views are now implemented in `router/scoring_evidence.py` and `router/scoring_matrices.py`, exposed by `intelligence.query(assess_evidence)`. [Integration report](MISSION_ASSESSMENT_INTEGRATION.md) records schema, tests and the exact external-attestation boundary. This supersedes the missing-matrix statements in the prior checkpoint below, not its formula audit. JSON is always unreviewed; only trusted application code may supply a digest-bound external review. No actual adjudication, automatic ledger-to-benchmark conversion, empirical calibration or route qualification is claimed. Numerical scoring formulas are unchanged; all calibration remains PROVISIONAL.

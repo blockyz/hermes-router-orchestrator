@@ -1,5 +1,7 @@
 # Model and Provider Intelligence — Current Adoption Guide
 
+Initial assessment uses documented capabilities and limits with sources, revisions and UNKNOWN/CONFLICTING fields, plus applicable accepted evidence. `assess_evidence` supplies inventory and sparse A–D views; `score_snapshot` performs numerical calculations only for supplied dimensions under v1.0. Documentary coverage is not a quality score. Independent review for stronger empirical claims and calibration are future evidence work, not initial release gates. `evidence_review` returns Task/Attempt observations by model with Provider attribution; follow `inspect_run` for the exact Run and settlement. Review on demand, never automatically rank, promote or dispatch.
+
 [Product Definition](PRODUCT_DEFINITION.md) · [Execution Contract](PRODUCT_CONTRACT.md) · [Frozen mathematical specification v1.0](Hermes-Initial-Model-Intelligence-Scoring-Contract-v1.0.md) · [15 principles](advanced-router-bible.md)
 
 ## 1. Authority and purpose

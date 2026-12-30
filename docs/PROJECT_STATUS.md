@@ -1,27 +1,12 @@
 # Current project status — 2026-12-30
 
-## Current release decision
+**Product Complete: GO for initial Windows CLI scope.** Not production activation or live qualification. [Verification and Run IDs](SKILL_CLI_VERIFICATION.md) · [gates](RELEASE_GATES_2026-12-30.md) · [traceability](REQUIREMENT_TRACEABILITY.md) · [handoff](../note.md).
 
-**Product Complete: NO-GO.** Canonical checkout `X:/hermes-router-orchestrator`, existing `master` tracking `origin/master`; continuation intake HEAD/remote `2f1e2c9824935adc1403efbcda8c5f1ca450e7b1`, clean tree. [Current checkpoint](../note.md) · [integrated verification](CONTINUATION_FINAL_VERIFICATION.md).
+Installed public CMD checks passed: default 11/11 and extended 18/18 including supplemental controls, 46/46 file parity. Regression 1093 passed plus three subtests, 1208.41 s. Ruff, configured Mypy (72), compilation and local link checks passed. No outstanding mandatory defect identified under the corrected contract.
 
-Architecture remains Hermes-native planning/Agent lifecycle + deterministic managed authority + SQLite + independent on-demand Model Intelligence. Session Main remains pinned. Compatible managed plugin is an accepted external dependency; no replacement Host gate/plugin is authorized.
-
-## Current implementation and evidence
-
-- [Scoring numerical audit](SCORING_IMPLEMENTATION_AUDIT.md): v1.0 formulas implemented on demand; no formula changes in this continuation, all calibration PROVISIONAL.
-- [Assessment integration](MISSION_ASSESSMENT_INTEGRATION.md): static ingestion/fingerprint/provenance/conflict checks and four derived sparse A–D matrices implemented. Out-of-band application review binds exact input digest; JSON cannot confer authority. Actual source authenticity/adjudication and route qualification remain unestablished; no automatic ledger-to-benchmark conversion or activation.
-- [Fallback continuation](MISSION_RECOVERY_CONTINUATION.md): same-Run definitive fallback progress resumes under exact lineage, current policy and fresh admission. Eight new crash/fault cases; active interrupted tool conversations deliberately fenced, not implemented as resumable.
-- [Expanded public CLI](MISSION_CLI_CONTINUATION.md): seven additional scenarios pass (AGENTIC, HYBRID, 1-RPM ONE_SHOT, strict Agentic floor, capacity serialization, next Specialist, UNKNOWN no-fallback). Actual installed `hermes.exe` through Windows CMD and fresh gateway/home; synthetic replies prove protocol/enforcement, not natural planning quality or live provider capability.
-- **Cold dependency failure confirmed:** missing/disabled/incompatible plugin each allowed ordinary inference for explicit managed input, output `17`/exit 0. Extended harness exit 1, 14 scenario-level passes/3 failures (includes supplemental MI and metadata), 46-file parity. This is a concrete external Host/plugin integration blocker, not a provider-access limitation.
-- Final regression: **1092 passed + 3 subtests, 1167.57 s**, exit0; XML independently checked, no failures/errors/skips. Independent review defects repaired with 24 new regressions; affected scoring shard123 passed. Default final public CLI11/11 assertions,46/46 parity. Ruff, configured Mypy71, compile and docs122 links pass; [exact commands and hashes](CONTINUATION_FINAL_VERIFICATION.md).
-
-## Remaining mandatory gates
-
-1. Compatible external dependency must reject cold explicitly managed commands without silent ordinary substitution. No repository-side alternate gate.
-2. Active interrupted Agentic conversations need trusted native durable history/tool-effect receipts before safe resume; legacy fallback chains without definitive progress remain fenced.
-3. Public CLI forced-crash/same-session recovery and MI through actual public chat remain unverified. Standalone MI reopen is supplemental only.
-4. Actual inventory/evidence adjudication and workload calibration remain distinct from implemented validation/matrices. No fabricated route scores or suitability.
-5. Production activation is not authorized; live route qualification remains separate UNKNOWN external evidence. Verified implementation publication does not remove the blockers above.
+- Explicit Skill dependency diagnostics passed for missing, disabled and incompatible `advanced-router-orc`. Use [explicit preload](CLI_OPERATOR_GUIDE.md); Hermes still runs Main. Synthetic instruction-following does not guarantee every model follows the Skill. Prior cold Host failures are historical observations, not fixed Host behavior.
+- Native Agent, Tool and conversation recovery remain Hermes responsibilities. Router preserves managed evidence and fences unknown sends or incomplete effects. [Definitive fallback](MISSION_RECOVERY_CONTINUATION.md) requires fresh admission. Never reconstruct missing observations or replay to fill gaps.
+- Public MI retrieved attributable observations from a disposable ledger. Default unattended Python can be denied; use an approved local operation. [Static assessment](MISSION_ASSESSMENT_INTEGRATION.md) and [numerical pipeline](SCORING_IMPLEMENTATION_AUDIT.md) remain advisory. Accept documentation initially; unresolved facts stay UNKNOWN. Live capability, source adjudication and empirical calibration remain separate evidence work. No automatic promotion.
 
 ## Preservation and boundaries
 

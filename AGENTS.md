@@ -4,6 +4,14 @@
 > **Canonical publication branch:** `master`
 > **Acceptance surface:** Hermes CLI from Windows CMD / PowerShell. Desktop UI testing is not required.
 
+## Initial release boundary
+
+Only explicit `/advanced-router-orc` Skill use checks the external `advanced-router-orc` plugin through availability of `advanced_router_run` (including deferred tool discovery). If unavailable, name the plugin, offer installation on request and stop managed work. No global interception, cold Host gate, replacement plugin or installation certification. Ordinary inference is unchanged.
+
+Hermes owns conversations, native Tools and recovery. Persist Router Task/Attempt/invocation, admission, usage, outcomes, acceptance and recovery lineage, not native transcripts or a journal of every Tool effect. Fence ambiguous sends and uncertain effects without replay. Neither native conversation reconstruction nor forced-crash conversation resumption is a release test.
+
+Initial assessment accepts sourced Provider/Model documentation and existing accepted evidence. Preserve uncertainty and conflicts; documentation alone neither proves live capability nor grants capacity. Complete documentation, credentials, live qualification, independent adjudication and empirical calibration are not initial gates. Retain attributable Task/Model/Provider observations for explicit on-demand review only. No automatic scoring, preference changes, activation or dispatch authority.
+
 ## 1. Read these documents before acting
 
 Read in this order, in full:
@@ -82,7 +90,7 @@ Provider documentation or access gaps are not permission to stop implementation.
 ### 4.6 Durable per-Task history
 
 - SQLite is the durable execution ledger and source of execution truth.
-- Record each Job, Task, Attempt, physical invocation/continuation, selected Model/Provider/Route, mode, decision reason, dependency, reservation/grant, admission state, start/end/duration, failure class, retry/fallback link, tool effects, acceptance, and settlement.
+- Record each Job, Task, Attempt, physical invocation/continuation, selected Model/Provider/Route, mode, decision reason, dependency, reservation/grant, admission state, start/end/duration, failure class, retry/fallback link, managed effect evidence, acceptance, and settlement.
 - Record token/resource use as `ACTUAL`, `ESTIMATED`, or `UNKNOWN`, with separate input/output values and source. Unknown must never become zero or unlimited.
 - Keep failed attempts and their costs; a later fallback success does not erase them. Do not attribute another Route's output quality to the failed Route.
 - Persist the record after each Task/Attempt transition sufficiently to survive process restart and permit independent future model assessment.

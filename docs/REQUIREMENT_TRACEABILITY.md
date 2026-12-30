@@ -1,5 +1,19 @@
 # Product requirement traceability — CLI audit, 2026-12-30
 
+## Current requirements and verification entry points
+
+| Requirement | Implementation | Evidence |
+|---|---|---|
+| Explicit dependency check, no ordinary interception | `skills/advanced-router-orc/SKILL.md`, `metadata.hermes.requires_tools`, deferred discovery | `test_explicit_skill_declares_tool_and_names_unavailable_plugin`, public `skill-disabled`, `skill-missing`, `skill-incompatible`, `ordinary` |
+| Main/direct, contracts, aggregation, denial and Main-last | existing managed tool, Scheduler and recovery | `scripts/offline_cli_acceptance.py`: auto-direct, managed, dependency-join, parallel, denied, fallback |
+| Iteration, HYBRID, RPM, capacity wait, qualified Specialist and ambiguity | `orchestrator/operational_slice.py`, `router/scheduler.py`, `router/recovery.py` | `scripts/offline_cli_scenarios.py` extended checks at HTTP receipt and in SQLite |
+| Durable managed evidence, no replay | `orchestrator/checkpoints.py`, `router/intelligence.py` | `tests/test_fallback_continuation.py`, [managed restart](MISSION_RECOVERY_EVIDENCE.md), `unknown`, `mi-chat` |
+| On-demand assessment, no activation | installed MI worker, `router/scoring*.py` | [numerical audit](SCORING_IMPLEMENTATION_AUDIT.md), [integration](MISSION_ASSESSMENT_INTEGRATION.md), read-only reopening and installed parity |
+
+See [current results](SKILL_CLI_VERIFICATION.md) and [release criteria](RELEASE_GATES_2026-12-30.md). Native conversation restoration, cold Host refusal and empirical calibration are not gates.
+
+## Historical audits — all following results and recommendations superseded for release decisions
+
 ## Scope and evidence rules
 
 Audit baseline: `master`, HEAD `1a8ce89492efba83ccb32bb8350fda8abbac2a23`, upstream `origin/master`, clean working tree at intake, root `X:/hermes-router-orchestrator`. This audit owns this document only. It did not dispatch inference, query provider inventory, probe capacity, install/sync a package, activate policy, start Desktop, or replay a Run. `X:/P0-HOST-CORE-GATE/MISSION_STATE.md` is missing; its historical assertions cannot be revalidated from that workspace.
