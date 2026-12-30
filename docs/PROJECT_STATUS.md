@@ -2,9 +2,9 @@
 
 ## Verdict and revision
 
-**Product Complete: NOT ESTABLISHED.** Canonical documentation is being reconciled against source, deterministic tests and the public CLI boundary. This is not production activation or live route qualification.
+**Product Complete: NOT ESTABLISHED.** Canonical documentation has been reconciled against source, deterministic tests and the inspected public CLI boundary. This is not production activation or live route qualification.
 
-Inspected source baseline: `1a8ce89492efba83ccb32bb8350fda8abbac2a23`, `master` tracking `origin/master`; fresh fetch matched. Current edits are documentation; the final publication identity is verified independently after commit/push and reported in the mission closeout. See [resume](../note.md).
+Inspected source baseline: `1a8ce89492efba83ccb32bb8350fda8abbac2a23`, `master` tracking `origin/master`; fresh fetch matched. Canonical documentation/audit commit `e37ad7bab1ba76c174e7b6905ffa5d3eaa06f526` was pushed; fresh fetch and independent ls-remote matched the commit. No runtime behavior changed. This status publication checkpoint is documentation-only. See [resume](../note.md).
 
 ## Current evidence and gaps
 

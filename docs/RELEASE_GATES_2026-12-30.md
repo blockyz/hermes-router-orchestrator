@@ -1,6 +1,6 @@
 # Current CLI release gates — 2026-12-30
 
-Baseline `1a8ce89492efba83ccb32bb8350fda8abbac2a23` on canonical `master`; current mission has not changed runtime behavior. The publication SHA will be verified after commit/push. These are capability gates, not a count of passed catalog scenarios. No Desktop gate or production activation.
+Baseline `1a8ce89492efba83ccb32bb8350fda8abbac2a23` on canonical `master`; current mission has not changed runtime behavior. Documentation/audit publication `e37ad7bab1ba76c174e7b6905ffa5d3eaa06f526` was pushed and independently remote-verified; the follow-up status checkpoint changes documentation only. These are capability gates, not a count of passed catalog scenarios. No Desktop gate or production activation.
 
 | Gate | Current measured result | Scope / limitation |
 |---|---|---|
