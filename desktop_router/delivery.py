@@ -332,6 +332,10 @@ def install(loop):
         if not turn or agent is not turn.agent:
             return tools(agent, **kw)
         msg = kw["assistant_message"]
+        logging.getLogger("agent.advanced_router").info(
+            "Managed round run=%s kinds=%s discovery=%s", turn.run,
+            [c.function.name if c.function.name in (TOOL, "tool_call", "tool_search", "tool_describe")
+             else "other" for c in msg.tool_calls], schema_discovery(msg))
         msg.content = ""
         if (schema_discovery(msg) and turn.fingerprint is None
                 and getattr(turn, "discoveries", 0) < 2):
@@ -449,6 +453,10 @@ def install(loop):
             kw["stream_callback"] = None
         try:
             result = original(agent, user_message, *args, **kw)
+            logging.getLogger("agent.advanced_router").info(
+                "Managed end run=%s discoveries=%s invoked=%s receipt=%s failed=%s",
+                turn.run, getattr(turn, "discoveries", 0), turn.fingerprint is not None,
+                turn.receipt is not None, bool(result.get("failed")))
             answer = turn.finish()
             result.update(
                 final_response=answer,
