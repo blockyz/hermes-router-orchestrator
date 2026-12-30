@@ -64,3 +64,30 @@ def test_artifact_root_recovery_fails_closed(isolated_db, mock_server, tmp_path,
     assert len(mock_server.request_log) == count
     if defect == "modified":
         assert (root / "a.txt").read_text() == "unrelated"
+
+
+@pytest.mark.parametrize('field', ['st_dev', 'st_ino'])
+def test_wide_filesystem_identity_preserves_high_bits(tmp_path, monkeypatch, field):
+    from pathlib import Path
+    from types import SimpleNamespace
+
+    from orchestrator.checkpoints import RuntimeCheckpoints
+    root = tmp_path / 'wide'
+    store = RuntimeCheckpoints(tmp_path / 'wide.db', 'run')
+    original = Path.stat
+    wide = (1 << 110) + 61
+
+    def stat(path, *args, **kwargs):
+        result = original(path, *args, **kwargs)
+        if path != root or not kwargs.get('follow_symlinks', True):
+            return result
+        values = {"st_mode": result.st_mode, "st_dev": result.st_dev, "st_ino": result.st_ino}
+        values[field] = wide
+        return SimpleNamespace(**values)
+
+    monkeypatch.setattr(Path, 'stat', stat)
+    assert store.artifact_root(root, []) == root
+    assert store.artifact_root(root, []) == root
+    wide += 1 << 100
+    with pytest.raises(ValueError, match='changed'):
+        store.artifact_root(root, [])

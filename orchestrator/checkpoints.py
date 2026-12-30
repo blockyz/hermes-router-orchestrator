@@ -43,6 +43,12 @@ def run_lock(db_path, run):
                 fcntl.flock(stream, fcntl.LOCK_UN)
 
 
+def _file_id(value: int) -> int | str:
+    # Keep old INTEGER rows comparable. Prefix wide IDs so SQLite's numeric
+    # affinity cannot round a decimal string through a floating-point value.
+    return value if -(1 << 63) <= value < (1 << 63) else f"wide:{value:x}"
+
+
 class RuntimeCheckpoints:
     def __init__(self, db_path, run):
         self.db_path, self.run = db_path, run
@@ -73,12 +79,12 @@ class RuntimeCheckpoints:
                 root.mkdir(exist_ok=False)
                 root = root.resolve()
                 stat = root.stat()
-                db.execute("INSERT INTO runtime_artifact_roots VALUES(?,?,?,?)", (self.run, str(root), stat.st_dev, stat.st_ino))
+                db.execute("INSERT INTO runtime_artifact_roots VALUES(?,?,?,?)", (self.run, str(root), _file_id(stat.st_dev), _file_id(stat.st_ino)))
                 return root
             if root.is_symlink() or not root.is_dir():
                 raise ValueError("Original artifact directory missing or replaced")
             stat = root.stat()
-            if (str(root.resolve()), stat.st_dev, stat.st_ino) != row:
+            if (str(root.resolve()), _file_id(stat.st_dev), _file_id(stat.st_ino)) != row:
                 raise ValueError("Original artifact directory changed")
         expected = {}
         for task in tasks:
