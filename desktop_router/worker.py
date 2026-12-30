@@ -601,6 +601,14 @@ def _execute(args, work, catalog, cfg, inventory, wire, run):
     )
     projection.write_text(json.dumps(state))
     registry.populate_router_db(evidence)
+    # Only an operator-approved large project gets the longer non-streaming
+    # window. Leave time for checks and a fresh continuation before grant expiry.
+    large_project = managed and any(
+        "project" in task.constraints.get("workspace", {})
+        and task.constraints["max_output_tokens"] > 1024 for task in tasks
+    )
+    # Two full writer windows plus time for checks and recovery.
+    duration = 360 if large_project else 110
     grants = {}
     for model, provider in models.items():
         with closing(sqlite3.connect(db)) as conn, conn:
@@ -621,22 +629,17 @@ def _execute(args, work, catalog, cfg, inventory, wire, run):
                 "advanced-router-orc",
                 sum(2 * t.constraints["max_iterations"] - 1 for t in tasks),
                 output_caps[model],
-                ttl_minutes=3,
+                ttl_minutes=7 if large_project else 3,
                 execution_modes=",".join(sorted({e.adapter for e in route_evidence})) if route_evidence else "AGENTIC",
                 allowed_task_classes=",".join(sorted({e.task_class for e in route_evidence})) if route_evidence else "coding",
                 db_path=db,
             )["grant_id"]
     if not grants and not resuming:
         raise ValueError("No authorized pool")
-    # Only an operator-approved large project gets the longer non-streaming
-    # window. Leave time for checks and a fresh continuation before grant expiry.
-    large_project = managed and any(
-        "project" in task.constraints.get("workspace", {})
-        and task.constraints["max_output_tokens"] > 1024 for task in tasks
-    )
+
     if large_project:
         upstream = wire
-        deadline = time.monotonic() + 175
+        deadline = time.monotonic() + duration
 
         class ProjectWire:
             def post(self, url, headers, body, timeout_s):
@@ -675,7 +678,8 @@ def _execute(args, work, catalog, cfg, inventory, wire, run):
             status = "UNVERIFIED"
         attempts = [{key: attempt.get(key) for key in (
             "number", "selected_model", "provider", "execution_mode", "role", "kind",
-            "reservation_id", "duration_s", "http_status", "failure_category", "transport",
+            "reservation_id", "quota_identity", "settlement", "managed_receipt", "acceptance_outcome",
+            "duration_s", "http_status", "failure_category", "transport",
             "execution_outcome", "token_usage", "invocation_outcome", "length_continuation",
         )} for attempt in response["attempts"]]
         with closing(sqlite3.connect(db)) as conn, conn:
@@ -713,7 +717,7 @@ def _execute(args, work, catalog, cfg, inventory, wire, run):
             if len(tasks) > 1
             else ExecutionStrategy.SINGLE,
             resource_constraints=ResourceConstraints(
-                max_duration_s=175 if large_project else 110,
+                max_duration_s=duration,
                 max_concurrent_children=2 if contract.get("parallel") else 1,
             ),
         )
@@ -765,7 +769,7 @@ def _execute(args, work, catalog, cfg, inventory, wire, run):
         "output": result["task_outputs"].get(run),
         "workspace": scope.report if scope else None,
         "model_calls": sum(a["adapter_invoked"] for a in attempts),
-        "retries": 0,
+        "retries": sum(a["kind"] == "retry" and a["adapter_invoked"] for a in attempts),
         "fallbacks": sum(
             a["kind"] == "fallback" and a["adapter_invoked"] for a in attempts
         ),

@@ -251,6 +251,17 @@ def register(ctx):
                 {"error": type(exc).__name__, "outcome": "UNKNOWN; do not replay"}
             )
 
+    if host:
+        def api_observer(outcome):
+            def observe_request(**event):
+                turn = turns.get((event.get("session_id"), event.get("turn_id")))
+                if turn is not None:
+                    turn.record_api(outcome, event)
+            return observe_request
+
+        ctx.register_hook("pre_api_request", api_observer("started"))
+        ctx.register_hook("api_request_error", api_observer("error"))
+        ctx.register_hook("post_api_request", api_observer("completed"))
     ctx.register_hook("pre_llm_call", observe)
     ctx.register_hook("pre_tool_call", check)
     ctx.register_tool(
@@ -307,7 +318,7 @@ def launch(args, origin, *, allow_main=False, main_model=None):
             text=True,
             capture_output=True,
             check=False,
-            timeout=230,
+            timeout=395,
         )
         if proc.returncode:
             return json.dumps(

@@ -3,4 +3,4 @@ version: 1.0.0
 kind: standalone
 description: Checked opt-in coding task runtime for /advanced-router-orc
 provides_tools: [advanced_router_run]
-provides_hooks: [pre_llm_call, pre_tool_call]
+provides_hooks: [pre_llm_call, pre_tool_call, pre_api_request, api_request_error, post_api_request]

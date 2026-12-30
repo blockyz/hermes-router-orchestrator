@@ -115,7 +115,7 @@ def test_project_worker_lifecycle(project, job):  # noqa: F811
     assert [call.args[3] for call in wire.post.call_args_list] == [100, 100]
 
 
-def test_project_operator_output_budget_reaches_dispatch(project, job):  # noqa: F811
+def test_project_operator_output_budget_reaches_dispatch(project, job, monkeypatch):  # noqa: F811
     from desktop_router.test_managed import child, reply, route
     _scope, _root, home = project
     manifest = home / 'router-projects.json'
@@ -129,7 +129,23 @@ def test_project_operator_output_budget_reaches_dispatch(project, job):  # noqa:
     files = {'calc.py': 'def add(a, b):\n    return a + b\n'}
     calls = [{'id': 'budget-check', 'type': 'function', 'function': {
         'name': 'check_fix', 'arguments': json.dumps({'source': json.dumps(files)})}}]
-    wire.post.side_effect = [reply(None, calls=calls), reply(json.dumps({'files': files}))]
+    import time
+    from types import SimpleNamespace
+
+    from desktop_router import worker
+
+    elapsed = [0]
+    monkeypatch.setattr(worker, 'time', SimpleNamespace(time=time.time,
+                        monotonic=lambda: time.monotonic() + elapsed[0]))
+
+    def slow_first(*args):
+        if elapsed[0] == 0:
+            elapsed[0] = 130
+            return reply(None, calls=calls)
+        return reply(json.dumps({'files': files}))
+
+    wire.post.side_effect = slow_first
+
     task = child(workspace={'project': 'demo'})
     task.pop('expected')
     result = run(task, recover=True)

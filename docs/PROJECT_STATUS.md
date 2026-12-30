@@ -1,4 +1,6 @@
-# Current project status — 2026-12-30
+# Current project status — 2026-12-31
+
+**Current redesign: NOT ACCEPTED.** Earlier PASS/GO below applies only to the prior release. Same-run specialist failover verified with injected 503, not live. Gateway reload pending; no replay of the interrupted writer. [Current evidence](../note.md).
 
 **Managed website CLI acceptance: PASS (2026-12-31).** Run `eb487a38856428db5574e5e33f2337241b153f5089fb89a013b55fba8792f513` delivered three hash-matched files; two production builds and five Chrome widths each passed. [Commands and evidence](../note.md). Not deployment or full product recertification.
 

@@ -29,6 +29,27 @@ def test_server_recovery(job, status, monkeypatch):  # noqa: F811
         assert db.execute("SELECT status FROM managed_receipts ORDER BY rowid").fetchall() == [(status,), (503,), (200,)]
 
 
+def test_single_request_specialist_failover(job):  # noqa: F811
+    import json
+    run, _, wire = job
+    wire.post.side_effect = [reply(code=503), reply()]
+    result = run(child(), recover=True)
+    assert result['parent_accepted'] and result['fallbacks'] == 1
+    assert wire.post.call_count == result['model_calls'] == 2
+    with closing(sqlite3.connect(registry.ROUTER_DB)) as db:
+        [(run_id, task, history)] = db.execute('SELECT run,task,attempts FROM task_history')
+        assert (run_id, task) == (result['run_id'], 'build')
+        first, second = json.loads(history)
+        assert [first['selected_model'], second['selected_model']] == ['z', 'a']
+        assert second['role'] == 'specialist' and second['kind'] == 'fallback'
+        assert first['quota_identity'] != second['quota_identity']
+        assert first['reservation_id'] != second['reservation_id']
+        assert first['token_usage'] is None
+        assert db.execute('SELECT model_id,status FROM quota_reservations WHERE run_id=? ORDER BY rowid',
+                          (run_id,)).fetchall() == [('z', 'CONSUMED'), ('a', 'CONSUMED')]
+        assert db.execute('SELECT status FROM managed_receipts ORDER BY rowid').fetchall() == [(503,), (200,)]
+
+
 def test_receipt_loss(job):  # noqa: F811
     run, _, wire = job
     def lost(*args):

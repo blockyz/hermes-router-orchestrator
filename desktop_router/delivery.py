@@ -192,8 +192,34 @@ class Turn:
         self.receipt = None
         self.answer = None
         self.started = monotonic()
-        self.deadline = self.started + 300
+        self.deadline = self.started + 480
         self.auto = False
+        self.bare = False
+
+    def record_api(self, outcome, event):
+        """Observe native Main attempts, never infer Worker admission from a hook."""
+        request = event.get('api_request_id')
+        if self.bare or not isinstance(request, str) or not request:
+            return
+        usage = event.get('usage') or {}
+        if not isinstance(usage, dict):
+            usage = {}
+        self.db.parent.mkdir(parents=True, exist_ok=True)
+        with closing(sqlite3.connect(self.db)) as db, db:
+            db.execute('CREATE TABLE IF NOT EXISTS native_api('
+                       'run TEXT,request TEXT,model TEXT,provider TEXT,retry_count INTEGER,'
+                       'outcome TEXT,status INTEGER,input_tokens INTEGER,output_tokens INTEGER,'
+                       'duration REAL,observed TEXT DEFAULT CURRENT_TIMESTAMP,PRIMARY KEY(run,request))')
+            db.execute('INSERT INTO native_api(run,request,model,provider,retry_count,outcome,status,'
+                       'input_tokens,output_tokens,duration) VALUES(?,?,?,?,?,?,?,?,?,?) '
+                       'ON CONFLICT(run,request) DO UPDATE SET outcome=excluded.outcome,'
+                       'status=excluded.status,input_tokens=excluded.input_tokens,'
+                       'output_tokens=excluded.output_tokens,duration=excluded.duration '
+                       "WHERE native_api.outcome='started' AND excluded.outcome!='started'",
+                       (self.run, digest(request), event.get('model'), event.get('provider'),
+                        event.get('retry_count'), outcome, event.get('status_code'),
+                        usage.get('input_tokens', usage.get('prompt_tokens')),
+                        usage.get('output_tokens', usage.get('completion_tokens')), event.get('api_duration')))
 
     def direct(self, text):
         """One Host response, never a substitute for an attempted Worker run."""
