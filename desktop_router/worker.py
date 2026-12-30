@@ -243,6 +243,22 @@ class LocalProxy:
 
 
 def execute(args, work, catalog, cfg, inventory, wire, *, origin=None):
+    from orchestrator.checkpoints import run_lock
+
+    origin = uuid.uuid4().hex if origin is None else origin
+    if not isinstance(origin, str) or not origin.strip():
+        raise ValueError("Missing host identity")
+    run = hashlib.sha256(origin.encode()).hexdigest()
+    registry.init_router_db()
+    try:
+        with run_lock(registry.ROUTER_DB, run):
+            return _execute_locked(args, work, catalog, cfg, inventory, wire, origin=origin)
+    except BlockingIOError:
+        return {"run_id": run, "status": "UNKNOWN", "parent_accepted": False,
+                "outcome": "Run executor active; do not replay"}
+
+
+def _execute_locked(args, work, catalog, cfg, inventory, wire, *, origin):
     # Only the trusted host supplies origin. Direct library calls start fresh runs.
     if origin is None:
         origin = uuid.uuid4().hex
@@ -263,17 +279,19 @@ def execute(args, work, catalog, cfg, inventory, wire, *, origin=None):
         if prior:
             if prior[0] != fingerprint:
                 raise ValueError("Host invocation conflict")
-            if prior[1] is None:
-                return {
-                    "run_id": run,
-                    "status": "UNKNOWN",
-                    "parent_accepted": False,
-                    "outcome": "Pending or uncertain; do not replay",
-                }
-            return json.loads(prior[1])
-        conn.execute(
-            "INSERT INTO host_runs(run,fingerprint) VALUES(?,?)", (run, fingerprint)
-        )
+            if prior[1] is not None:
+                return json.loads(prior[1])
+            # Only new checkpoint-aware runs are resumable. Legacy NULL reports
+            # (including retained ambiguous runs) remain fenced and untouched.
+            if not conn.execute("SELECT 1 FROM sqlite_master WHERE name='runtime_requests'").fetchone() or not conn.execute(
+                "SELECT 1 FROM runtime_requests WHERE run=?", (run,)
+            ).fetchone():
+                return {"run_id": run, "status": "UNKNOWN", "parent_accepted": False,
+                        "outcome": "Pending or uncertain; do not replay"}
+        else:
+            conn.execute(
+                "INSERT INTO host_runs(run,fingerprint) VALUES(?,?)", (run, fingerprint)
+            )
     try:
         result = _execute(args, work, catalog, cfg, inventory, wire, run)
     except (ValueError, TypeError, KeyError, OSError):
@@ -418,8 +436,11 @@ def _execute(args, work, catalog, cfg, inventory, wire, run):
             "assumption": "operator limits; conservative completion window",
             "inventory": sorted(inventory),
         }
+        prior_context = c.execute("SELECT context FROM host_runs WHERE run=?", (run,)).fetchone()
+        if prior_context and prior_context[0] and json.loads(prior_context[0]).get("main_model") != main:
+            raise ValueError("Pinned session Main changed during recovery")
         c.execute(
-            "UPDATE host_runs SET context=? WHERE run=?", (json.dumps(context), run)
+            "UPDATE host_runs SET context=COALESCE(context,?) WHERE run=?", (json.dumps(context), run)
         )
     main_allowed = (
         contract.get("recover") and os.environ.get("ROUTER_ALLOW_MAIN", "0") == "1"
@@ -498,7 +519,10 @@ def _execute(args, work, catalog, cfg, inventory, wire, run):
             if sum(r.get("model_id", r.get("route_name")) == model for r in rows) != 1:
                 raise ValueError("Ambiguous inventory")
             models[model] = provider
-    if not models:
+    with closing(sqlite3.connect(db)) as c:
+        resuming = bool(c.execute("SELECT 1 FROM sqlite_master WHERE name='runtime_requests'").fetchone()
+                        and c.execute("SELECT 1 FROM runtime_requests WHERE run=?", (run,)).fetchone())
+    if not models and not resuming:
         if managed:
             return {
                 "run_id": run,
@@ -569,7 +593,7 @@ def _execute(args, work, catalog, cfg, inventory, wire, run):
                 allowed_task_classes=",".join(sorted({e.task_class for e in route_evidence})) if route_evidence else "coding",
                 db_path=db,
             )["grant_id"]
-    if not grants:
+    if not grants and not resuming:
         raise ValueError("No authorized pool")
     transport = ManagedTransport(wire, db, BASE + "/chat/completions")
     adapter = CliProxyApiAdapter(
@@ -603,13 +627,14 @@ def _execute(args, work, catalog, cfg, inventory, wire, run):
                 "completed_at TEXT DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY(run,task))"
             )
             conn.execute(
-                "INSERT INTO task_history(run,task,category,status,attempts) VALUES(?,?,?,?,?)",
+                "INSERT OR IGNORE INTO task_history(run,task,category,status,attempts) VALUES(?,?,?,?,?)",
                 (run, task.task_id, context["categories"][task.task_id], status,
                  json.dumps(attempts, allow_nan=False)),
             )
 
     runtime = RequestRuntime(
         task_observer=record_task,
+        durable_recovery=True,
         db_path=db,
         run_id=run,
         grant_id="no-default",
@@ -654,6 +679,8 @@ def _execute(args, work, catalog, cfg, inventory, wire, run):
             "SELECT status, dispatched_at FROM quota_reservations WHERE run_id=?",
             (run,),
         ).fetchall()
+    if prior_context and prior_context[0] and any(status == "UNKNOWN_OUTCOME" for status, _ in settlement):
+        result.update(status="UNKNOWN", parent_accepted=False)
     attempts = [
         a for output in result["task_outputs"].values() for a in output["attempts"]
     ]

@@ -270,6 +270,21 @@ class ExecutionIntegrationCoordinator:
             # A separate claim, tied to the durable first reservation, never a new run.
             idempotency_key = f"recovery/{previous_reservation}"
 
+        # A restart may adopt only this exact undispatched reservation. Pinning
+        # is a filter, not selection: Scheduler still validates the full contract.
+        scheduler = self.scheduler_adapter.scheduler
+        existing = None
+        if hasattr(scheduler, "get_reservation_by_idempotency_key"):
+            existing = scheduler.get_reservation_by_idempotency_key(idempotency_key)
+        if existing and existing.get("status") != "RESERVED":
+            raise IntegrationError("Existing attempt requires reconciliation; do not replay")
+        if existing and hasattr(scheduler, "dispatch_state"):
+            state = scheduler.dispatch_state(existing["reservation_id"])
+            if state and state["dispatched_at"]:
+                scheduler.mark_unknown_outcome(existing["reservation_id"])
+                raise IntegrationError("Existing dispatched attempt has UNKNOWN outcome; do not replay")
+        if hasattr(scheduler, "resume_reservation"):
+            scheduler.resume_reservation = existing["reservation_id"] if existing else None
         # Step 1: Get schedule decision
         decision = self.scheduler_adapter.get_schedule_decision(contract, run_id, task_id)
         

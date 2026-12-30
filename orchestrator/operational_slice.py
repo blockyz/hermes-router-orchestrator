@@ -135,6 +135,7 @@ class OperationalMultiProviderSlice:
         self.artifact_root: Path | None = None
         self.inputs: list[dict] = []
         self.task_observer: Any = None
+        self.checkpoints: Any = None
         self.deadline: float | None = None
         self.token_limit: int | None = None
         self.known_tokens = 0
@@ -673,6 +674,19 @@ class OperationalMultiProviderSlice:
         # Delivery-failure idempotency: return cached success without re-running.
         if idempotency_key in self._result_cache:
             return self._result_cache[idempotency_key]
+        if self.checkpoints:
+            saved = self.checkpoints.load(task_contract)
+            if saved:
+                response, result = saved
+                self._final_results[task_id] = result
+                self._result_cache[idempotency_key] = response
+                for attempt in response["attempts"]:
+                    usage = attempt.get("token_usage") or {}
+                    if usage.get("accounting") == "ACTUAL" and type(usage.get("total_tokens")) is int:
+                        self.known_tokens += usage["total_tokens"]
+                    else:
+                        self.unknown_usage = True
+                return response
 
         if not any(c.mandatory for c in task_contract.acceptance_criteria):
             return {"status": "failed", "attempts": [], "actual_execution": False,
@@ -725,9 +739,14 @@ class OperationalMultiProviderSlice:
                            http_status=invocation.evidence.get("http_status") if invocation else None,
                            invocation_outcome=invocation.outcome.value if invocation else None,
                            token_usage=invocation.token_usage if invocation else None)
+            attempt.update(attempt_id=attempt["reservation_id"], invocation_id=attempt["reservation_id"])
+            # Recovery may have a durable historical dispatch claim without a
+            # new adapter call. No replay does not establish provider non-receipt.
             attempt.update(grant_consumed=self.protected_adapter.grant_consumptions > before,
                            adapter_invoked=self.protected_adapter.adapter_invoked,
-                           provider_acceptance="UNKNOWN" if self.protected_adapter.adapter_invoked else "NOT_SENT")
+                           provider_acceptance="UNKNOWN" if (
+                               self.protected_adapter.adapter_invoked
+                               or response.get("recovered_without_dispatch")) else "NOT_SENT")
             attempt.update(duration_s=round(time.monotonic() - started, 6),
                            dispatched_alias=invocation.requested_model if invocation and
                            invocation.evidence.get("http_status") else None)
@@ -736,7 +755,7 @@ class OperationalMultiProviderSlice:
                            routing=active_scheduler.receipt,
                            role="main_worker" if attempt["selected_model"] == self.scheduler.main_model else "specialist",
                            kind="initial" if not attempts else "continuation" if "tools" in attempts[-1] else "fallback")
-            if active_scheduler.inventory_order:
+            if active_scheduler.inventory_order and not response.get("recovered_without_dispatch"):
                 active_scheduler.finish_call(attempt["reservation_id"], attempt["http_status"],
                                              attempt["adapter_invoked"])
             attempts.append(attempt)
@@ -789,6 +808,8 @@ class OperationalMultiProviderSlice:
         response["attempts"] = attempts
         if attempts:
             self._result_cache[idempotency_key] = response
+            if self.checkpoints:
+                self.checkpoints.save(task_contract, response, self._final_results.get(task_id))
         return response
 
     def _execute_attempt(self, task_contract: TaskContract,
@@ -799,6 +820,18 @@ class OperationalMultiProviderSlice:
         try:
             context = coordinator.execute_task(task_contract, run_id, previous_reservation=previous)
         except (IntegrationError, PermissionError, sqlite3.Error, IdempotencyConflictError, _scheduler_mod.IdempotencyConflictError) as e:
+            scheduler = coordinator.scheduler_adapter.scheduler
+            existing = scheduler.get_reservation_by_idempotency_key(
+                f"recovery/{previous}" if previous else f"{run_id}:{task_id}") if hasattr(scheduler, "dispatch_state") else None
+            if existing:
+                state = scheduler.dispatch_state(existing["reservation_id"])
+                if state and (state["dispatched_at"] or state["status"] == "UNKNOWN_OUTCOME"):
+                    return {"status": "failed", "error_message": "Incomplete durable result; reconcile without replay",
+                            "failure_category": "unknown-outcome", "execution_outcome": "unknown",
+                            "recovered_without_dispatch": True,
+                            "acceptance_outcome": "not-evaluated", "actual_execution": False,
+                            "reservation_id": existing["reservation_id"], "selected_model": state["model_id"],
+                            "quota_identity": state["quota_identity"], "task_id": task_id}
             return {
                 "status": "failed",
                 "error_message": str(e),
@@ -1031,6 +1064,8 @@ class OperationalMultiProviderSlice:
         errors = parent_request.validate() + validate_dag(parent_request)
         if errors:
             raise ValueError("; ".join(errors))
+        if self.checkpoints:
+            self.checkpoints.bind(parent_request)
         limits = parent_request.resource_constraints
         for count in (limits.max_concurrent_children, limits.max_total_tokens):
             if count is not None and (type(count) is not int or count < 0):
@@ -1055,8 +1090,11 @@ class OperationalMultiProviderSlice:
                 owners.add(key)
         if owners and self.artifact_root is not None and not self.is_cancelled():
             self.artifact_root = self.artifact_root.absolute()
-            self.artifact_root.mkdir(exist_ok=False)
-            self.artifact_root = self.artifact_root.resolve()
+            if self.checkpoints:
+                self.artifact_root = self.checkpoints.artifact_root(self.artifact_root, parent_request.tasks)
+            else:
+                self.artifact_root.mkdir(exist_ok=False)
+                self.artifact_root = self.artifact_root.resolve()
         tasks = {t.task_id: t for t in parent_request.tasks}
         succeeded: set[str] = set()
         task_results = []
@@ -1079,6 +1117,7 @@ class OperationalMultiProviderSlice:
             engine.scheduler.main_model = self.scheduler.main_model
             engine.scheduler.inventory_order = self.scheduler.inventory_order
             engine.scheduler.rejected_pools = self.scheduler.rejected_pools.copy()
+            engine.checkpoints = self.checkpoints
             engine.protected_adapter.cancelled = self.is_cancelled
             engine.deadline = self.deadline
             engine.inputs = [a for a in artifacts.values() if a["producer"] in t.dependencies]
@@ -1125,7 +1164,10 @@ class OperationalMultiProviderSlice:
                 self.task_observer(task, task_response)
             if task_response["status"] == "success" and task.expected_artifacts:
                 try:
-                    artifacts.update(materialize(task, task_response, self.artifact_root))
+                    if self.checkpoints:
+                        artifacts.update(materialize(task, task_response, self.artifact_root, recover=True))
+                    else:
+                        artifacts.update(materialize(task, task_response, self.artifact_root))
                 except (KeyError, ValueError, TypeError, OSError):
                     task_response.update(status="failed", error_message="Missing artifact content")
             # Preserve the actual task output, associated with its task ID.

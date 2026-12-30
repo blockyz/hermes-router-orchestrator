@@ -1,24 +1,45 @@
-# Canonical documentation mission — 2026-12-30
+# Product completion mission — 2026-12-30
 
-## Verified baseline and authority
+## Current authority and preservation checkpoint
 
-- Only source: `X:/hermes-router-orchestrator`; branch `master`, upstream `origin/master`. Fetched remote matches HEAD `1a8ce89492efba83ccb32bb8350fda8abbac2a23`. Initial tracked/untracked tree clean; ignored runtime/evidence/cache directories preserved. One additional detached worktree registration is prunable; not used or removed.
-- User authorizes canonical documentation, code/test/CLI audit, offline implementation and verified publication to origin/master. No production activation, Desktop test or provider probe.
-- External legacy mission state is missing. Resume here and from docs/PROJECT_STATUS.md; previous note/status snapshots are retained under docs/archive/canonicalization-baseline/.
-- Historical hybrid Run `32cfccce314e36d82d7ea1f1dddecefbcd7d053821962aa0e1beaf5bdab625ff` remains UNKNOWN and must not be replayed or released without authoritative outcome evidence. No runtime send/settlement is authorized by documentation cleanup. Read-only reconciliation delegated before any CLI test.
+- Canonical source only: `X:/hermes-router-orchestrator`, existing `master`, upstream `origin/master`.
+- Intake HEAD and fetched/independently queried remote: `9e537b4ef7df43755a20bd68620fb78cf0e1cddd`. No commits exist after that requested baseline on origin/master. Intake working tree clean. One stale prunable detached worktree registration remains untouched and unused.
+- Owner authorizes implementation, deterministic testing, fresh disposable CLI installation, documentation and verified commit/push. No production activation, live quota probes, default-profile edits, Desktop/UI acceptance or external source checkout.
+- Current owner decision supersedes older Host-gate recommendations: compatible Hermes plugin is an accepted external dependency; do not recreate it or build a Host-owned alternate enforcement gate. Verify dependency diagnostics and managed dispatch only through the compatible installed dependency.
+- Parallel scopes: numerical scoring and on-demand assessment; same-Run recovery/accounting; public `hermes.exe` CMD/PowerShell synthetic acceptance and disposable installation. Shared status/authority updates and final regression/publication remain with Main.
 
-## Verification milestone
+## Retained effects — inspected before changes
 
-Fresh deterministic suite completed exit 0: **967 tests + 3 subtests in 346.24 s**. Independent XML parse found 967 testcase records, zero failures/errors; SHA256 `cfaea10588e733e4c5306a3f2e82122da0e3ce78f85943a8fca55a0f1ae3d95c` at `data/verification/canonical-docs-1230/full.xml`. Runtime source unchanged. Ruff/existing configured Mypy64 + MI worker1/compileall passed. Expanded plugin-inclusive Mypy found two conditional-import `no-redef` errors at `desktop_router/project.py:18`; not a whole-product typing PASS. Canonical link checker currently 13 documents / 100 local links / zero missing paths; final rerun after child integration also passed. Frozen scoring and Bible unchanged byte hashes verified. No provider sends, normal-profile changes or UNKNOWN replay.
+`data/verification/product-mission-1230/preflight.json` records the actual checkpoint. Read-only SQLite `integrity_check=ok`; 16 CONSUMED + 1 UNKNOWN_OUTCOME reservations, 17 host_runs including one null report. Ledger SHA256 `9a79c7e192e5a75dbbcf14f08d0e08e98a3273ff79cec9d4c0f5e24ed9e3b723`.
 
-## Verified publication
+Historical Run `32cfccce314e36d82d7ea1f1dddecefbcd7d053821962aa0e1beaf5bdab625ff` remains unresolved. No replay, settlement, release or substitute allocation is authorized. All new verification uses new disposable homes/ledgers and synthetic identities.
 
-Documentation/audit commit `e37ad7bab1ba76c174e7b6905ffa5d3eaa06f526` was committed on master and pushed to origin/master. Fresh fetch, local HEAD, origin/master and independent `git ls-remote --heads origin master` all matched; working tree was clean. The commit contains 57 reviewed paths, including exact-byte historical preservation attributes. Final staged diff-check passed; canonical path checker passed 13 documents / 100 links; staged literal-secret scan found zero matches. This checkpoint records the actual publication, not a future promise. No runtime implementation, provider dispatch or production activation was included. Product Complete remains NOT ESTABLISHED for the concrete gaps below.
+Frozen file SHA256 at intake:
+- Bible: `18599f4c47a13655dbc0b66428cfe2aa2026b0edeb94a5945d8eee4a66189d99`.
+- Scoring v1.0: `f9c36988a187566177e4303934550d3327f493da8e215f35c3e4f13bc18b847c`.
 
-## Audits complete / next implementation checkpoint
+## Baseline evidence and release decision
 
-All four independent audits completed. Canonical guides, 14-behavior traceability, scoring/formula crosswalk, CLI reconciliation and migration inventory are installed. Eighteen historical originals preserved with manifest; twelve reports redirected, six references labeled supplemental legacy, and the mission-completion note separately preserved/redirected. Frozen scoring/Bible bytes unchanged. No runtime behavior changes.
+Prior verified regression: 967 tests + 3 subtests in 346.24 s; this is historical evidence, not a new-tree PASS. Prior docs and CLI metadata evidence remain linked from docs/README.md. Full v1.0 numerical scoring, eligible unfinished same-Run continuation and public offline managed CLI acceptance were not established at intake. Persistent normal/test installations were stale and will not be overwritten implicitly.
 
-Actual CLI metadata exit 0 and 11 offline checks passed; no safe existing public-chat offline runner was found, so managed public CLI acceptance NOT RUN. Retained ledger remains 16 CONSUMED + 1 UNKNOWN_OUTCOME, one null report, unchanged digest. Concrete gaps: stale persistent installs, missing Host-owned cold/sticky managed-intent gate, unfinished same-Run crash continuation, missing v1.0 numerical pipeline. These are not provider-access excuses. Product Complete NOT ESTABLISHED.
+## Current verified integration checkpoint
 
-Next safe implementation: fresh-home fully egress-contained public CLI synthetic runner, then Host enforcement/crash negative controls; separate scoring arithmetic/evidence integration review. Do not overwrite retained homes or replay historical identities. Documentation, preserved historical proof and the local-link checker were published as recorded above. Further implementation must preserve the same evidence boundaries.
+- Latest complete suite: **1026 passed + 3 subtests in 1047.35 s**, exit 0; `data/verification/product-mission-1230/atomic.xml`, SHA256 `1b9fb238189e4d4340a91a10987c798950f4cea895b4bf17b80da61611525bfc`. No test/background job remains pending.
+- Fixed fresh/resumed UNKNOWN projection distinction and atomic CONSUMED/pool completion settlement. New deterministic interleaving test passes; latest public CLI `data/verification/atomic-publish-cli` exit 0, seven chat + four dependency assertions, 44-file parity PASS.
+- Final Ruff PASS; configured Mypy 69 files PASS; compile PASS; canonical 13 docs/112 links/0 errors. Retained ledger integrity/counts/hash and frozen contract/Bible hashes rechecked unchanged.
+- Product Complete **NO-GO** for trusted scoring ingestion/validation and four matrices, remaining public AGENTIC/HYBRID/RPM/queue/UNKNOWN/crash/MI scenarios, cold plugin managed-chat refusal, and active interrupted Agentic/fallback continuation. External provider qualification remains separately UNKNOWN. See current status and focused evidence.
+- Final review defects repaired with regression tests: unresolved identities cannot qualify, null floors reject cleanly, historical dispatch acceptance stays UNKNOWN. Final full regression **1042 passed + 3 subtests, 1014.94 s**, exit0; XML `data/verification/product-mission-1230/review-final.xml`, SHA256 `09c830beedd209c0b0865da48308a75c84e7e7209a79d3daede2f33e80bc7b3f`. Fresh public CLI `data/verification/review-final-cli`: 11 assertions and 44-file parity PASS. Ruff, Mypy69, compile and docs113 links PASS. No jobs remain pending. Publication follows staged review; no production activation.
+
+## Historical integration checkpoints — superseded by the current checkpoint above
+
+- Review artifact-root defect fixed by parent after 2 RED failures; 5 artifact recovery tests pass in 10.74 s. Root path/device/inode and retained artifact content are verified, matching files are reused without replacement, and different/replaced roots reject before dispatch.
+- Final-source public CLI rerun: `python3 -B scripts/offline_cli_acceptance.py --output X:/hermes-router-orchestrator/data/verification/product-mission-final-cli` exit 0; 11 assertions and 44-file parity pass. Exact public CMD commands and evidence retained there.
+- Ruff across desktop_router/router/orchestrator/scripts/tests passes. Configured Mypy plus project component passes (69 sources). Compileall passes. Canonical path checker: 13 docs/112 links/0 errors.
+- Retained ledger digest/counts/integrity and frozen Bible/scoring hashes independently rechecked unchanged.
+- Full regression first foreground attempt exceeded 600 s (exit124, no PASS). Background rerun `python3 -B -m pytest -q --ignore=data --tb=short --basetemp=E:/hermes/cache/scratch/product-mission-final2 --junitxml=data/verification/product-mission-1230/full-final.xml` is running, process `proc_d10b3b9d4d55`. No code writers remain. Do not start a duplicate run. Await completion, fix regressions if any, record result, review/stage explicit paths, commit/push master and independently verify remote.
+- Product Complete **NO-GO**: trusted evidence ingestion/validation and four scoring matrices incomplete; public CLI AGENTIC/HYBRID/RPM-queue/UNKNOWN-crash/MI cases unverified; plugin metadata diagnostics are not cold missing-plugin managed-chat refusal proof; active interrupted Agentic/fallback state remains fenced. Do not claim these as provider limitations or completed gates.
+- Full regression returned 1 failed / 1024 passed / 3 subtests in 1087.82 s: test_host_identity crash expected UNKNOWN but got FAILED. No replay occurred; repaired Worker report projection from durable UNKNOWN_OUTCOME. Focused identity/recovery/accounting 20 passed in 74.01 s and Ruff passed. New complete run is `proc_1e3da6b8fb68`, XML `data/verification/product-mission-1230/verified.xml`, basetemp E:/hermes/cache/scratch/product-mission-verified. Do not duplicate. Final-source public CLI rerun after repair passed again at data/verification/product-mission-publish-cli. Await complete run before commit/push.
+
+- The next full run found the prior UNKNOWN projection was too broad: fresh ambiguous failures must retain existing FAILED contract while resumed interrupted Runs report UNKNOWN. Narrowed projection to a previously persisted context. All 53 managed/identity/recovery/accounting focused tests passed in 208.91 s; Ruff passed. Current sole full run: `proc_d644e1ab1fba`, command `python3 -B -m pytest -q --ignore=data --tb=short --basetemp=E:/hermes/cache/scratch/product-publish --junitxml=data/verification/product-mission-1230/publish.xml`. Await this, then final CLI install parity (worker changed), docs/results, commit and push. No commit/push yet.
+
+Parallel implementation milestones completed without commits: scoring snapshot calculator (56 focused tests, 29.81 s), same-Run recovery/accounting (91 tests, 278.38 s), and public hermes.exe synthetic CLI acceptance (11 assertions; 5 focused tests, 2.16 s). Their reports are linked from docs/README.md. These results are component/focused evidence only; final-tree regression, final install parity after all source changes, publication and the complete Product Complete gate remain pending. Product Complete: NOT ESTABLISHED.

@@ -25,6 +25,22 @@ All paths below are relative to the repository, and retained `data/` artifacts a
 |E6|`data/verification/resume-1229/restart-proof.json`: installer and `scripts/isolated_sessions.py` recorded exit 0; controlled available result followed by ordinary resume control. This is **not** process-kill/resume of a half-completed real managed edit. `tests/test_process_restart.py` is a manually invoked script (`main`), not a collected pytest test; its name alone contributes no pytest execution credit.|
 |E7|`data/verification/resume-1230/mi-fresh-inspect.json`: persisted E3 report/context, initial policy version, route reasons and registry version. Existing fresh-process output supports durable inspection, not new inference or score updates. `tests/test_model_intelligence_e2e.py` explicitly seeds its example successful report; its workflow is controlled, not LIVE.|
 
+This table is retained historical audit evidence for baseline `1a8ce89`, not the current mission's release verdict. Current mission starts at fetched `9e537b4ef7df43755a20bd68620fb78cf0e1cddd`. The owner now explicitly accepts the compatible Hermes plugin as an external prerequisite: historical recommendations to build Host-owned replacement enforcement are superseded and must not be implemented. See [Product Contract](PRODUCT_CONTRACT.md). Final implementation and CLI evidence will be linked from [current status](PROJECT_STATUS.md).
+
+## Current mission implementation traceability
+
+| Requirement | Current source / tests | Evidence boundary |
+|---|---|---|
+| Numerical v1.0 scoring | `router/scoring_math.py`, `router/scoring.py`, explicit `router/intelligence.py::query(score_snapshot)`; six `tests/test_scoring*.py` modules | 56 focused tests passed; [current audit](SCORING_IMPLEMENTATION_AUDIT.md). Submitted evidence assertions are not independent validation; ordinary ledger histories remain NOT_PRODUCED. No automatic activation. |
+| Same-Run continuation | `orchestrator/checkpoints.py`, `runtime.py`, `operational_slice.py`, `integration.py`, `desktop_router/worker.py`, `router/scheduler.py`; `tests/test_same_run_recovery.py` | Reserved-undispatched identity adoption, completed Task restoration and ambiguous-send no replay tested in real subprocesses. Active Agentic state/fallback without completed checkpoint remains fenced. [Focused evidence](MISSION_RECOVERY_EVIDENCE.md). |
+| Historical accounting | `router/scheduler.py::finish_call`; `tests/test_recovery_accounting.py` | Fresh executor's `sent=False` cannot delete historical CONSUMED/UNKNOWN pool calls; pre-dispatch claim writes roll back atomically on injected failure. |
+| Actual public CLI | `scripts/offline_cli_acceptance.py`, test-only `offline_cli_guard.py`; `tests/test_offline_cli_acceptance.py` | Real installed `hermes.exe` through Windows CMD, real contained gateway, fresh plugin installation. Text/dependency/parallel/Main-last scenarios passed; [exact cases and remaining CLI gaps](MISSION_CLI_EVIDENCE.md). |
+| Plugin dependency | Product Contract §10; existing external plugin installer and public plugin commands | No Host-owned alternate gate created. Plugin list/disable/missing/info/doctor diagnostics tested; missing-plugin managed chat refusal is NOT established by metadata commands. |
+| Provider inventory | Existing 27-row static JSON preserved; [gap review](MISSION_PROVIDER_GAPS.md) | No provider probes or operational-score updates; assumptions stay separate from provider facts. |
+| Component typing | `desktop_router/project.py` conditional module binding | Two baseline no-redef errors reproduced, fixed; Mypy and 17 project tests passed. |
+
+Final integration review found disk-backed artifact-root recovery failed on existing Run directories. The parent reproduced two RED failures, durably bound the original root path/device/inode, verified retained content, reused matching files without overwriting them, and rejected replacement/different roots. All five artifact recovery regressions passed in 10.74 s with no repeated producer invocation. Final whole-tree gate remains pending.
+
 ## Fourteen behavior groups
 
 Test paths and symbols below exist at the audit baseline; E1 contains the named collected regressions. Tests establish the specified controlled boundary, not every natural-language instance of the behavior. CLI evidence references distinguish observed output from a merely available command. Commands are consolidated afterward to avoid suggesting a fresh send for each row.

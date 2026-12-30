@@ -2,6 +2,12 @@
 
 Status: candidate, not Product Complete. See [current status](PROJECT_STATUS.md), [CLI evidence](CANONICAL_CLI_EVIDENCE.md) and [release gates](RELEASE_GATES_2026-12-30.md). Source commands below use the canonical checkout `X:/hermes-router-orchestrator`; the installed operator console described below does not require that checkout. No Desktop restart or test is needed. Do not copy credentials into commands or files.
 
+## Fresh offline synthetic public CLI acceptance
+
+`python3 -B scripts/offline_cli_acceptance.py`
+
+This creates a new unique home under canonical `data/verification`, installs/enables the external plugin, starts the real installed gateway, and invokes actual `hermes.exe` through Windows CMD. Host/gateway/Worker Python transports are confined to controlled fixture endpoints; native tool processes are blocked. It does not use the default profile, retained test home, real provider credentials or real provider inference. This is not an OS sandbox. The runner refuses an existing output directory; inspect [exact evidence and limitations](MISSION_CLI_EVIDENCE.md) before use. Synthetic acceptance establishes plumbing only, not model reasoning quality or upstream capacity.
+
 ## Repository-contained acceptance installation
 
 `python3 scripts/cli_acceptance.py`

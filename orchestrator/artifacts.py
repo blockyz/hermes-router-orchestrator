@@ -17,7 +17,7 @@ def relative(name: str) -> Path:
     return Path(*path.parts)
 
 
-def materialize(task: TaskContract, response: dict, root: Path | None) -> dict:
+def materialize(task: TaskContract, response: dict, root: Path | None, *, recover=False) -> dict:
     payload = response["content"]
     multi = len(task.expected_artifacts) > 1
     outputs = json.loads(payload, object_pairs_hook=unique) if multi else {}
@@ -37,6 +37,10 @@ def materialize(task: TaskContract, response: dict, root: Path | None) -> dict:
                 target = root / relative(output["path"] or key)
                 if not target.resolve().is_relative_to(root):
                     raise ValueError("Artifact outside request root")
+                if recover and target.exists():
+                    if target.is_symlink() or not target.is_file() or target.read_bytes() != output["content"].encode("utf-8"):
+                        raise ValueError("Persisted artifact changed")
+                    continue
                 target.parent.mkdir(parents=True, exist_ok=True)
                 with target.open("xb") as stream:
                     created.append(target)

@@ -1002,6 +1002,11 @@ def query(db: str, request: Any, *, operator: bool = False) -> dict[str, Any]:
     if not isinstance(request, dict) or len(request) != 1:
         raise ValueError("Exactly one Model Intelligence operation is required")
     (op, arg), = request.items()
+    if op == "score_snapshot":
+        # Explicit offline calculation; do not open/create/migrate the ledger.
+        from .scoring import assess, json_safe
+
+        return json_safe(assess(arg))
     if op in _READ_ONLY_OPERATIONS:
         with closing(_connect_read_only(db)) as c:
             version, policy = _read_current(c)

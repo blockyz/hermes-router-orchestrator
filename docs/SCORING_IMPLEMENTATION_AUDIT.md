@@ -1,5 +1,59 @@
 # Scoring implementation audit
 
+## Current implementation checkpoint — 2026-12-30
+
+Source baseline `9e537b4ef7df43755a20bd68620fb78cf0e1cddd`, canonical `X:/hermes-router-orchestrator`, `master`. This checkpoint supersedes the implementation-status claims in the **historical read-only audit** below; its formula crosswalk and provenance remain retained evidence. The frozen contract has not been edited.
+
+**Outcome: the dependency-free on-demand numerical pipeline is implemented for explicitly submitted, versioned evidence snapshots. Actual model scoring, independent evidence validation, four presentation matrices and production activation are NOT established.** Ordinary ledger history still returns `quality_score: NOT_PRODUCED`; it is not silently promoted into benchmark data. No Scheduler, dispatch, retry, resource admission or active-preference integration was added.
+
+### Calculation and test traceability
+
+| Contract requirement | Implemented source path | Deterministic tests |
+|---|---|---|
+| §§6/7.6 ten exact rubric vectors; accepted/complete grading; intermediate-grade method | `router/scoring.py`: `RUBRICS`, `grade`, `_rubric`, `_assessment` | `test_scoring_pipeline.py`, `test_scoring_extended.py`, `test_scoring_boundaries.py` |
+| §7.5 exact Clopper–Pearson statistical method | `router/scoring_math.py`: continued-fraction regularized beta CDF and bisection quantiles, boundary identities, `all_success_sample` | `test_scoring_math.py` numeric references/tail equations n through 1000; `test_scoring_boundaries.py` independent finite-binomial sums |
+| §§7.4/7.6 one/two-sided Hoeffding; missingness sensitivity; distinct C/E denominators | `binary_summary`, `sensitivity`, `hoeffding`, `_assessment` | math/pipeline/extended/boundaries tests |
+| §§4/5/7.7–9 independent scenarios, applicability, critical/reliability and noncompensatory gates | canonical profile validation, duplicate-scenario blocking, evidence assertions, `minimum`, `maximum`, `gate`, role/mode-specific capability checks | pipeline/extended/validation/integration tests |
+| §§7.9/7.10 multiplicity, paired C/E/Q and unknown E2E interval extension | `assess` declared Bonferroni family, `paired`, `quality_relation` | pipeline/validation tests; 50,000-scenario **synthetic** equivalence case |
+| §§7.13–7.18 fixed anchors, workflow reliability, P50/P95, quantile intervals, resource/accepted ratio and simultaneous uncertainty | `normalize`, `normalized_interval`, `quantile_interval`, `ratio_interval`, `operational_metrics`, all four operational profiles | math/extended/validation tests; quantile tails independently checked with finite binomial sums |
+| §8 direct pairwise preference/tier quantifiers; no transitive equivalence | `quality_relation`, `operational_relation`, `tiers`, gated `assess` comparisons | pipeline/extended/validation tests; co-primary, outsider, single-candidate and unresolved cases |
+| §9.3 context arithmetic | `context_capacity` | extended tests (shared budget must be explicitly established) |
+| §§10/14 reproducibility and advisory-only on-demand integration | snapshot metadata + canonical SHA256; explicit `score_snapshot` branch in `router/intelligence.query`; existing Skill worker automatically uses it without modification | integration tests execute real worker subprocess, absent ledger and disposable home remain absent/unmodified |
+
+### On-demand entry point and submitted evidence boundary
+
+The existing Model Intelligence worker accepts exactly one JSON operation, now including `{"score_snapshot": SNAPSHOT}`. Call `python3 -IB X:/hermes-router-orchestrator/skills/model-intelligence/worker.py` with that JSON on stdin and `HERMES_HOME` pointing to the intended home. `score_snapshot` bypasses SQLite entirely: it does not create, initialize, migrate or mutate a ledger or home. A missing ledger is not an error for this explicit pure calculation. The public query serializes non-informative infinite statistical bounds as `UNBOUNDED_UNCERTAINTY`, not operational capacity.
+
+`SNAPSHOT` requires `policy_version`, `inventory_version`, `evidence_snapshot`, `assessment_date`, canonical `profile` and `candidates`. Profile is exact `(role, category, subtype, complexity, risk, mode, workflow, requirements)`; no cross-profile inheritance. Each candidate declares exact route/model/provider, matching profile, provenance/source, applicability, independence, validity, population applicability, conflicts, capability verification, direct role/mode evidence, and scenario observations. Observations separately contain `content`, `content_evaluable`, `e2e`, ordered rubric `grades`, `critical`, component/workflow reliability, attempts/workflows. `null` is UNKNOWN. Technical no-output cases must explicitly set `content_evaluable:false` and their established E2E failure separately. `comparison_comparable:true` explicitly asserts cross-candidate comparability before inference. Assertions are prominently labelled submitted, not independently verified by the calculator.
+
+Optional candidate `operational` evidence uses unique submitted-task executions with accepted/technical/deadline outcomes, end-to-end accepted-result latency and reconciled resource totals; exact units/accounting/scope/workload/profile/versioned anchors must match across candidates. Failures remain in resource numerator. Unknown costs are not zero. Actual status or explicitly validated estimation is required. No workload latency/resource anchor, critical tolerance or mandatory reliability floor is invented. Quantile/resource bounds and operational intervals propagate missing/unbounded inputs. Points without uncertainty never establish preference. Operational comparisons require qualified candidates, all-endpoint quality equivalence and identical operational comparison keys.
+
+### Confidence accounting
+
+Every report declares one Bonferroni family: both directions of each absolute content/E2E/quality/critical/reliability measure, three two-sided endpoints per candidate pair, and one reserved operational subfamily per candidate. Absolute CP tail error is `alpha_bound`; absolute two-sided quality uses total error `2*alpha_bound`. Thus no pair of one-sided bounds is mislabeled as a joint interval at the same error. The operational subfamily allocates to six simultaneous measures (workflow reliability, P50, P95, mean resource, E2E acceptance, deadline); CP endpoints each receive half their measure error. Resource ratio uses those simultaneous mean-cost/acceptance bounds. Provisional risk confidence may be strengthened but never weakened. Conservative completion bounds combine missing-outcome sensitivity and sampling; unknowns are never silently resolved.
+
+### Verification actually executed
+
+- RED stages observed missing module/operation/function failures before implementation; subsequent regression tests exposed and fixed inapplicable-failure leakage, missing mode/Coordinator direct-capability checks, invalid thresholds and missing paired marginal quality reporting.
+- Focused command: `python3 -m pytest tests/test_scoring_math.py tests/test_scoring_pipeline.py tests/test_scoring_extended.py tests/test_scoring_integration.py tests/test_scoring_validation.py tests/test_scoring_boundaries.py tests/test_model_intelligence_workflow.py tests/test_model_intelligence_e2e.py tests/test_intelligence_history_compat.py -q --basetemp E:/hermes/cache/scratch/scoring-final --junitxml=data/verification/scoring-v1-focused.xml` — **56 passed in 29.81s** on the final rerun after JSON-safe serialization (initial checkpoint: 56 passed in 40.16s).
+- `python3 -m ruff check router/scoring.py router/scoring_math.py router/intelligence.py tests/test_scoring*.py` — passed at focused checkpoint.
+- `python3 -m mypy router/scoring.py router/scoring_math.py router/intelligence.py` — no issues in 3 source files at focused checkpoint.
+- `git diff --check` — exit 0; unrelated concurrent parent files emitted CRLF notices only.
+- No full suite run by this child (parent owns integration regression), no provider/evaluator calls, no profile/credential changes, no commit/push.
+
+### Remaining gaps and precise limits
+
+1. **Evidence ingestion/independent validation:** source authenticity, adjudication validity, independence, representative sampling, comparability and non-double-counted resource attribution are explicit submitted assertions, not facts proven by arithmetic. No automatic ledger-to-qualified-snapshot adapter exists. Existing conditional history alone remains insufficient.
+2. **Presentation:** four canonical A–D matrix renderers and broad model/provider inventory population are not implemented here. The common assessment/comparison dataset is available, but this is not a claim of complete matrix product acceptance.
+3. **Assurance/schema breadth:** current role/mode checks enforce named independent capabilities; arbitrary context/output/permissions/latency/resource requirements still need trusted profile construction and evidence-backed capability mapping. No route is made dispatch-eligible by this calculator. Explicit justified NOT_APPLICABLE gates and fully covered PARTIALLY_VERIFIED subsets need richer trusted evidence schemas; current behavior is conservative INDETERMINATE.
+4. **Numerics:** CP is the exact statistical method evaluated in standard floating point, not arbitrary-precision symbolic arithmetic. Deterministic references and independent finite-binomial tail checks cover practical sizes; extreme counts/tails are not formally certified. No new math dependency was added.
+5. **Calibration/live status:** all contract numeric policy values remain PROVISIONAL. Missing service failure budgets, workload anchors and actual route evidence remain unknown. Synthetic tests are not actual model scores or provider qualification. Operational/profile claims are scoped only to supplied snapshots.
+6. **Deployment/authority:** no active preferences are updated, no models promoted, no routes called, no production qualification or Product Complete claimed. Public Hermes CLI acceptance and publication remain parent-owned gates.
+
+---
+
+## Historical read-only audit (baseline-specific, non-operative)
+
 Date: 2026-12-30. Source baseline: `master`, `1a8ce89492efba83ccb32bb8350fda8abbac2a23`, tracking `origin/master` (observed ahead/behind `0/0`). Scope: read-only source, test and supplied-pack audit; this report is the only file owned by this audit. No scoring implementation, provider/evaluator calls, production changes, database-file writes, installation or Git publication were performed.
 
 ## Verdict

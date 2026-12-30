@@ -16,13 +16,13 @@ The exact Route is the primary operational suitability unit. Preserve underlying
 
 The v1.0 document freezes the methodology and its mathematical specification. It labels many numerical parameters `PROVISIONAL`; those numbers are not empirical facts or validated service objectives.
 
-The current implementation must be described precisely. At the inspected `master` baseline, `router/intelligence.py` stores provider facts, versioned operator overlays, execution history and evidence projections. Its evidence-review projection explicitly returns `quality_score: NOT_PRODUCED` and states that there is no approved comparative estimator. It does not implement the complete v1.0 quality qualification, statistical confidence, paired comparisons, normalization and operational-score pipeline. `skills/model-intelligence/worker.py` displays registry/evidence metadata and diagnostics; it does not turn stored evaluation fields into an approved score. Therefore:
+The current implementation includes an explicit on-demand `score_snapshot` operation in `router/intelligence.py`, backed by dependency-free `router/scoring.py` and `router/scoring_math.py`. It calculates the v1.0 rubrics, confidence bounds, gates, comparisons, operational metrics and tiers from explicitly submitted versioned snapshots. See [current numerical audit](SCORING_IMPLEMENTATION_AUDIT.md) for exact methods and tests. Its boundary remains important:
 
-- The v1.0 formula exists and is authoritative.
-- The current Model Intelligence workflow is partially implemented (facts, history, reports, versioned preferences/approval and diagnostics).
-- Full numerical v1.0 scoring/qualification is **not implemented unless the Agent proves otherwise with source and tests**.
-- A documentary completeness score is not a model quality score.
-- Do not claim that models have been scored or ranked by v1.0 until the actual calculation path and reproducible tests exist.
+- Submitted provenance, independence and comparability assertions are not independently established by arithmetic.
+- Ordinary execution-history review still returns `quality_score: NOT_PRODUCED`; no ledger-to-qualified-evidence adapter or automatic scoring/promotion was added.
+- Four canonical presentation matrices, trusted evidence ingestion/validation and actual route qualification remain incomplete.
+- All contract calibration parameters remain PROVISIONAL. Documentary coverage and stored evaluation metadata are not empirical quality scores.
+- The numerical calculation pipeline is implemented; the complete evidence-to-assessment product pipeline is not yet established.
 
 The old v1.0 freeze contains dated operational notes (including an earlier fixed `sealion coding` Main assignment), and §0/§12 contains initial-assessment metadata that predates current implementation and the authoritative 15-principle Bible. Those historical statements do not override current user decisions: Main is session-bound, and the exact 15 principles are in `advanced-router-bible.md`. Preserve the v1.0 mathematical rules while clearly superseding stale operational notes in this adoption guide; do not rewrite the frozen formula to conceal history.
 

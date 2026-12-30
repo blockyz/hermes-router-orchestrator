@@ -1,6 +1,6 @@
 # Current CLI release gates — 2026-12-30
 
-Baseline `1a8ce89492efba83ccb32bb8350fda8abbac2a23` on canonical `master`; current mission has not changed runtime behavior. Documentation/audit publication `e37ad7bab1ba76c174e7b6905ffa5d3eaa06f526` was pushed and independently remote-verified; the follow-up status checkpoint changes documentation only. These are capability gates, not a count of passed catalog scenarios. No Desktop gate or production activation.
+The table below is historical baseline evidence for `1a8ce89492efba83ccb32bb8350fda8abbac2a23`, not the current changed tree. Current implementation mission starts from `9e537b4ef7df43755a20bd68620fb78cf0e1cddd` and has changed runtime behavior; current updates follow the table. Documentation/audit publication `e37ad7bab1ba76c174e7b6905ffa5d3eaa06f526` was pushed and independently remote-verified; the follow-up status checkpoint changes documentation only. These are capability gates, not a count of passed catalog scenarios. No Desktop gate or production activation.
 
 | Gate | Current measured result | Scope / limitation |
 |---|---|---|
@@ -20,8 +20,23 @@ Baseline `1a8ce89492efba83ccb32bb8350fda8abbac2a23` on canonical `master`; curre
 
 Read-only retained ledger: 16 CONSUMED + 1 UNKNOWN_OUTCOME, one null Host report, SHA256 unchanged `9a79c7e192e5a75dbbcf14f08d0e08e98a3273ff79cec9d4c0f5e24ed9e3b723`. Public CLI version/help exit 0; 11 focused offline cases passed in 7.85 s. These cases are included in the full suite, not additional unique coverage. Existing persistent installs are stale; cold plugin absence/sticky intent, same-Run crash continuation and an egress-contained public-chat runner remain repository/integration work. They are not excused as provider-access limitations.
 
+## Current mission update
+
+The current mission added deterministic v1.0 numerical assessment for explicitly submitted evidence snapshots, same-Run checkpoint recovery with no replay of ambiguous sends, and a fresh public `hermes.exe` synthetic CLI harness. See [scoring audit](SCORING_IMPLEMENTATION_AUDIT.md), [recovery evidence](MISSION_RECOVERY_EVIDENCE.md), and [CLI evidence](MISSION_CLI_EVIDENCE.md). These are not yet final-tree gates until the parent reruns the combined suite and verifies publication. The scoring calculator does not independently validate evidence or activate routes; CLI fixtures do not prove provider capability.
+
+## Final implementation-tree gates
+
+- Whole regression: **1042 passed + 3 subtests in 1014.94 s**, exit 0; XML `data/verification/product-mission-1230/review-final.xml` (1045 records, no failures/errors/skips).
+- Public CMD `hermes.exe`: `data/verification/review-final-cli`, seven chat and four dependency assertions PASS; install parity 44 files PASS. Synthetic only; missing-plugin managed-chat refusal remains unverified.
+- Final Ruff: `python3 -B -m ruff check desktop_router router orchestrator scripts tests`, PASS.
+- Final Mypy: `python3 -B -m mypy orchestrator router wp2a_entry_point.py wp2a_fixture.py desktop_router/project.py`, 69 files PASS (configured, not strict whole-product typing).
+- Final compile: `python3 -B -m compileall -q desktop_router router orchestrator scripts skills/model-intelligence`, PASS.
+- Canonical links: `python3 -B scripts/check_canonical_docs.py`, 13 documents / 112 links / 0 errors.
+- Retained ledger rechecked read-only: integrity ok, 16 CONSUMED + 1 UNKNOWN_OUTCOME, original SHA256 unchanged; frozen Bible and scoring-contract hashes unchanged.
+- Full code review/publication checkpoint remains separate from Product Complete. Earlier pending statements are historical workstream receipts.
+
 ## Completion decision
 
-**Product Complete NOT ESTABLISHED.** Current [status](PROJECT_STATUS.md) and [traceability](REQUIREMENT_TRACEABILITY.md) state concrete implementation/CLI gaps. Green regression and publication do not close these gaps. Preserve original scenario IDs, frozen scoring bytes, canonical 15 principles, provider evidence, source provenance and unresolved effects. No automatic rescoring, no normal-profile mutation.
+**Product Complete NOT ESTABLISHED.** Current [status](PROJECT_STATUS.md) and [traceability](REQUIREMENT_TRACEABILITY.md) state concrete remaining gates. Green component tests and publication do not close them. Preserve original scenario IDs, frozen scoring bytes, canonical 15 principles, provider evidence, source provenance and unresolved effects. No automatic rescoring, no normal-profile mutation.
 
 [Historical release crosswalk](archive/canonicalization-baseline/RELEASE_GATES_2026-12-30.md) retains earlier exact Run identities and claims without promoting them to fresh current-tree evidence.

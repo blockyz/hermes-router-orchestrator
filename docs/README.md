@@ -31,6 +31,10 @@ Current verification and operator references:
 - [Current release gates](RELEASE_GATES_2026-12-30.md)
 - [CLI operator guide](CLI_OPERATOR_GUIDE.md)
 - [Documentation migration inventory](DOCUMENTATION_MIGRATION.md)
+- [Provider inventory gap review](MISSION_PROVIDER_GAPS.md) — supplied facts, conflicts and conservative assumptions; no provider probes
+- [Same-Run recovery evidence](MISSION_RECOVERY_EVIDENCE.md) — deterministic restart, checkpoint and no-replay verification
+- [Public CLI synthetic evidence](MISSION_CLI_EVIDENCE.md) — installed `hermes.exe` through Windows CMD with contained synthetic transport
+- [Final implementation-tree verification](MISSION_FINAL_VERIFICATION.md) — exact regression/CLI gates, preservation hashes and NO-GO limitations
 - [Current mission checkpoint](../note.md)
 - [Static documentary provider assessment](INITIAL_DOCUMENTARY_ASSESSMENT_2026-12-30.md) — coverage only, not quality or admission
 - [132-scenario catalog](04-cloud-test-scenarios-132-fa.md) — retained scenario identities, not a passed-scenario count

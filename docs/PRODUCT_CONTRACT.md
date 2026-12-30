@@ -97,6 +97,10 @@ Model Intelligence assesses exact Route/task/role/mode profiles using the frozen
 
 Do not claim numerical model quality scores until the v1.0 formulas are actually implemented and the applicable evidence gates pass. Documentation coverage, route access, provider RPM and capability flags are not model quality scores.
 
-## 10. Acceptance surface
+## 10. External plugin prerequisite
+
+The compatible Hermes managed plugin is an accepted external dependency required for managed functionality. It must be installed and enabled in the selected CLI home. This project does not recreate that dependency, implement an alternate plugin, or require a Host-owned replacement gate. An explicitly requested managed operation with a missing, disabled or incompatible dependency must produce a clear prerequisite diagnostic, with no unintended managed dispatch or ordinary inference misrepresented as managed execution. Ordinary non-managed CLI behavior remains unaffected. Dependency verification and installed integration evidence must be reported separately; absence of external source does not block other deterministic implementation.
+
+## 11. Acceptance surface
 
 The required acceptance interface is Hermes CLI under Windows CMD/PowerShell. Desktop UI testing is not required. Public Hermes CLI end-to-end proof is distinct from a direct Python harness. Provider-unavailable live checks are recorded as external limitations; they do not block model-independent implementation, offline fault tests, CLI tests, or publication. Production activation remains separate from product implementation/publication.

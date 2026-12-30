@@ -153,6 +153,10 @@ The 2026-12-30 provider-documentation coverage score (20 points each for RPM, qu
 
 The managed runtime must be the minimum sufficient enforcement layer. It must not replace Hermes' native agent lifecycle with an independent orchestration framework or duplicate Scheduler/MI authority.
 
+## External managed plugin prerequisite
+
+Managed functionality requires the compatible external Hermes plugin installed and enabled in the selected CLI home. The plugin is an accepted dependency, not something this project must recreate. Do not implement an alternate plugin or Host-owned replacement gate. Missing, disabled or incompatible dependencies must yield a clear prerequisite diagnostic for explicitly requested managed work, never a silent ordinary-inference substitute presented as managed execution. Ordinary CLI requests remain unaffected. External dependency availability and synthetic installation verification are distinct from live-provider qualification.
+
 ## 11. CLI-only product acceptance
 
 The product is accepted through Hermes CLI in Windows CMD/PowerShell. Desktop UI is explicitly not a required acceptance surface. A final end-to-end proof must use the public Hermes CLI command and the installed Hermes Host path, not only direct calls to Python internals or a synthetic harness.

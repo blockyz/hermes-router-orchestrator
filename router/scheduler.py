@@ -196,6 +196,7 @@ class Scheduler:
         self.waitable = False
         self.excluded: tuple[str, str] | None = None
         self.pinned_route: tuple[str, str, str, str] | None = None
+        self.resume_reservation: str | None = None
 
     @contextmanager
     def _transaction(self, *, claim: bool = False):
@@ -569,6 +570,20 @@ class Scheduler:
         eligible = []
         with self._transaction() as conn:
             for candidate in ranked:
+                if self.resume_reservation:
+                    row = conn.execute(
+                        "SELECT model_id,quota_identity,status,dispatched_at,expires_at FROM quota_reservations WHERE id=?",
+                        (self.resume_reservation,)).fetchone()
+                    if (not row or row[0:2] != (candidate.model_id, candidate.quota_identity)
+                            or row[2] != "RESERVED" or row[3] is not None
+                            or not row[4] or row[4] <= datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")):
+                        candidate.rejection_reasons.append("existing_attempt_not_resumable")
+                        continue
+                    active = max(0, self._active_count(conn, row[1], datetime.now(UTC)) - 1)
+                    if self.inventory_order and not available(conn, row[1], snapshot().get("allocations", {}).get(row[1]), active):
+                        continue
+                    eligible.append(candidate)
+                    continue
                 if self._pool_open(conn, candidate.quota_identity, datetime.now(UTC)):
                     eligible.append(candidate)
                 else:
@@ -696,6 +711,12 @@ class Scheduler:
             }
         return None
 
+    def dispatch_state(self, reservation_id):
+        with self._transaction() as conn:
+            row = conn.execute("SELECT status,dispatched_at,model_id,quota_identity FROM quota_reservations WHERE id=?",
+                               (reservation_id,)).fetchone()
+        return dict(zip(("status", "dispatched_at", "model_id", "quota_identity"), row)) if row else None
+
     def consume_reservation(self, reservation_id: str) -> dict | None:
         """Mark a reservation as consumed.
         
@@ -710,6 +731,10 @@ class Scheduler:
             if row[0] != "RESERVED":
                 raise ValueError(f"Cannot consume reservation in state: {row[0]}")
             conn.execute("UPDATE quota_reservations SET status='CONSUMED' WHERE id=?", (reservation_id,))
+            # Definitive consumption and pool completion are one admission-visible
+            # transition. Never expose CONSUMED with an unfinished active call.
+            if conn.execute("SELECT 1 FROM sqlite_master WHERE name='pool_calls'").fetchone():
+                finish(conn, reservation_id, None, True)
         return {"reservation_id": reservation_id, "status": "CONSUMED"}
 
     def release_reservation(self, reservation_id: str) -> dict | None:
@@ -802,6 +827,12 @@ class Scheduler:
 
     def finish_call(self, reservation_id, status, sent):
         with self._transaction() as conn:
+            if not sent:
+                row = conn.execute("SELECT status FROM quota_reservations WHERE id=?", (reservation_id,)).fetchone()
+                # A current executor's false flag cannot erase an old ambiguous
+                # or consumed call. Only definitive RELEASED no-send may unwind.
+                if not row or row[0] != "RELEASED":
+                    return
             finish(conn, reservation_id, status, sent)
 
     def release_unclaimed(self, reservation_id: str) -> bool:

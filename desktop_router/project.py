@@ -13,9 +13,14 @@ from tempfile import TemporaryDirectory, TemporaryFile
 from orchestrator.agentic import unique
 
 if __package__:
-    from .workspace import check_path, require
+    from . import workspace as _workspace
 else:
-    from workspace import check_path, require
+    import workspace as _standalone_workspace
+
+    _workspace = _standalone_workspace
+
+check_path = _workspace.check_path
+require = _workspace.require
 
 
 class Project:

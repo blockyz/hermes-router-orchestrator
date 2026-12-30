@@ -1,5 +1,9 @@
 # Canonical CLI evidence — 2026-12-30
 
+## Current synthetic CLI evidence
+
+The historical audit below remains baseline-specific. Current mission added and executed a new public `hermes.exe`/Windows CMD synthetic acceptance runner with fresh plugin installation, real contained gateway and isolated Worker propagation. See [current CLI evidence](MISSION_CLI_EVIDENCE.md) for exact commands, Run IDs, sends, assertions, packaging parity and unexercised scenarios. This supersedes the historical statement that no offline public runner exists, but does not turn its old NOT RUN cases into PASS or establish live-provider qualification. Compatible plugin remains an accepted external prerequisite; no Host-owned replacement gate is required or implemented.
+
 ## Verdict and scope
 
 **Public managed-chat acceptance: NOT RUN in this verification.** No existing public-chat acceptance was found that demonstrably confines inference to an offline synthetic transport. The existing public helper targets the local provider proxy; loopback address alone does not make it offline. No provider request, replay, installation, activation, credential lookup, or normal-profile/configuration change was performed. Product Complete is not established by this report.

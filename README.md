@@ -14,6 +14,10 @@ The session model plans the request. It can return a simple answer directly. For
 * The active profile supplies `skills/model-routing-policy/registry.json`. Verified methods, access and pool policy are separate requirements. Snapshot allocations expire after 300 seconds; explicit operator-approved `rolling-local` policies persist but still require a fresh route/config projection and atomic rolling limits. Neither proves upstream balance. Never refresh timestamps to simulate availability or escape UNKNOWN exposure. No qualified route means blocked, not a substitute answer.
 * `advanced-router-runtime/router.db` stores managed child observations in `task_history` and run reports in `host_runs`. Inspect with `/model-intelligence {"evidence_review":"<model_id>"}`. Direct answers and shape-only outputs are unverified. Runtime observations do not automatically change rankings.
 
+## Offline synthetic public CLI
+
+`python3 -B scripts/offline_cli_acceptance.py` provisions a new disposable home and runs installed `hermes.exe` through Windows CMD against contained synthetic transports. It never uses the normal profile or real provider proxy. See [CLI results and limits](docs/MISSION_CLI_EVIDENCE.md). This proves selected dispatch/acceptance plumbing, not model reasoning quality, upstream quota or Product Complete.
+
 ## Offline checks
 
 Run `python3 -B -m pytest -q --ignore=data` with temporary paths under `data/verification` (the generated CLI home contains third-party tests and is not project test source). `desktop_router/test_routing.py` uses controlled transports and a simulated Host. `desktop_router/host_smoke.py` separately requires a compatible Hermes Python environment. Neither establishes live provider performance or Desktop activation.
