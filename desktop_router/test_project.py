@@ -95,6 +95,7 @@ def test_project_worker_lifecycle(project, job):  # noqa: F811
     assert result['parent_accepted'], result
     assert result['workspace']['changed'] == ['calc.py']
     assert (root / 'calc.py').read_text() == files['calc.py']
+    assert [call.args[3] for call in wire.post.call_args_list] == [100, 100]
 
 
 def test_project_operator_output_budget_reaches_dispatch(project, job):  # noqa: F811
@@ -117,6 +118,7 @@ def test_project_operator_output_budget_reaches_dispatch(project, job):  # noqa:
     result = run(task, recover=True)
     assert result['parent_accepted'], result
     assert len(wire.post.call_args_list) == 2
+    assert [call.args[3] for call in wire.post.call_args_list] == [150, 150]
     assert all(json.loads(call.args[2])['max_tokens'] == 4096
                for call in wire.post.call_args_list)
 

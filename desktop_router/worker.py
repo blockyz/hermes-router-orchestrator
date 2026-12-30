@@ -620,12 +620,29 @@ def _execute(args, work, catalog, cfg, inventory, wire, run):
             )["grant_id"]
     if not grants and not resuming:
         raise ValueError("No authorized pool")
+    # Only an operator-approved large project gets the longer non-streaming
+    # window. Leave time for checks and a fresh continuation before grant expiry.
+    large_project = (managed and len(tasks) == 1
+                     and "project" in tasks[0].constraints.get("workspace", {})
+                     and tasks[0].constraints["max_output_tokens"] > 1024)
+    if large_project:
+        upstream = wire
+        deadline = time.monotonic() + 175
+
+        class ProjectWire:
+            def post(self, url, headers, body, timeout_s):
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    raise TimeoutError("Project deadline exceeded")
+                return upstream.post(url, headers, body, min(timeout_s, remaining))
+
+        wire = ProjectWire()
     transport = ManagedTransport(wire, db, BASE + "/chat/completions")
     adapter = CliProxyApiAdapter(
         BASE,
         api_key_env=KEY,
         http_client=transport,
-        timeout_s=100,
+        timeout_s=150 if large_project else 100,
         require_managed=True,
     )
     tools = {}
@@ -684,7 +701,7 @@ def _execute(args, work, catalog, cfg, inventory, wire, run):
             if len(tasks) > 1
             else ExecutionStrategy.SINGLE,
             resource_constraints=ResourceConstraints(
-                max_duration_s=110,
+                max_duration_s=175 if large_project else 110,
                 max_concurrent_children=2 if contract.get("parallel") else 1,
             ),
         )
