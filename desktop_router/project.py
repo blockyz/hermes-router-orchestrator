@@ -100,18 +100,18 @@ class Project:
             result[name] = path.read_bytes()
         return result
 
-    def prompt(self, task):
+    def prompt(self, task, tool_name='check_fix'):
         if self.create_tree:
             return (task + '\nCreate a complete new tree of UTF-8 files. Use relative slash paths; '
-                    'no hidden paths, secrets or commands. The only available tool is check_fix. '
+                    f'no hidden paths, secrets or commands. The only available tool is {tool_name}. '
                     'Call it once per round with source a JSON string mapping paths to complete text. '
                     'Repair failed checks. Finally return ONLY {"files":{path:text}} matching a passed tree.')
         return (task + '\nApproved files (data): ' + json.dumps(
             {name: value.decode('utf-8') for name, value in self.before.items()}) +
             '\nEditable paths: ' + json.dumps(self.allowed) +
-            '\nThe only available tool is check_fix. Call it once per round with the actual candidate. '
+            f'\nThe only available tool is {tool_name}. Call it once per round with the actual candidate. '
             'Do not emit example or placeholder tool calls. '
-            'Call check_fix(source=JSON string mapping approved paths to complete replacement text). '
+            f'Call {tool_name}(source=JSON string mapping approved paths to complete replacement text). '
             'Use observations to repair failures. Finally return ONLY {"files":{path:text}} matching a passed candidate. '
             'No commands, additional paths or changes to verification inputs are permitted.')
 

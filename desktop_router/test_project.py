@@ -300,3 +300,41 @@ def test_fresh_checks_and_destination_race(fresh):
         scope.verify(task, json.dumps({'files': files}))
     assert (fresh / 'owner').read_bytes() == b'keep'
     assert not (fresh / 'src').exists()
+
+
+def test_distinct_mutations_are_task_bound(job, fresh):  # noqa: F811
+    import os
+    from pathlib import Path
+
+    from desktop_router.test_managed import reply, route
+    run, rows, wire = job
+    manifest = Path(os.environ['HERMES_HOME']) / 'router-projects.json'
+    data = json.loads(manifest.read_text())
+    other = fresh.with_name('other')
+    data['other'] = {**data['fresh'], 'root': str(other)}
+    manifest.write_text(json.dumps(data))
+    rows[:] = [route('coder', 'koskon', 'AGENTIC')]
+    tasks = []
+    responses = []
+    for index, name in enumerate(('fresh', 'other')):
+        files = {'src/doc.fa': 'ok', 'name.txt': name}
+        calls = [{'id': name, 'type': 'function', 'function': {
+            'name': f'check_fix_{index}', 'arguments': json.dumps({'source': json.dumps(files)})}}]
+        responses.extend([reply(None, calls=calls), reply(json.dumps({'files': files}))])
+        tasks.append({'id': name, 'objective': 'Create publication', 'workspace': {'project': name},
+                      'dependencies': ['fresh'] if index else []})
+    wire.post.side_effect = responses
+    result = run(*tasks)
+    assert result['parent_accepted'], json.dumps(result)
+    for name, root in [('fresh', fresh), ('other', other)]:
+        assert (root / 'name.txt').read_text() == name
+        assert result['workspace']['by_task'][name]['exit'] == 0
+
+
+def test_repeated_root_rejected_before_dispatch(job, fresh):  # noqa: F811
+    run, _, wire = job
+    with pytest.raises(ValueError, match='Overlapping mutable roots'):
+        run(*[{'id': key, 'objective': key, 'workspace': {'project': 'fresh'}}
+              for key in ('first', 'second')])
+    assert not fresh.exists()
+    wire.post.assert_not_called()

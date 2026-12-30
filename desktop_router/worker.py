@@ -40,8 +40,32 @@ from router.grants import issue_grant
 from router.liveness import _unique
 
 
+class WorkspaceSet:
+    def __init__(self):
+        self.by_task = {}
+
+    def add(self, name, scope):
+        root = scope.root.resolve()
+        for prior in self.by_task.values():
+            other = prior.root.resolve()
+            if root.is_relative_to(other) or other.is_relative_to(root):
+                raise ValueError("Overlapping mutable roots")
+        if name in self.by_task:
+            raise ValueError("Duplicate mutable task")
+        self.by_task[name] = scope
+
+    def verify(self, task, content):
+        return self.by_task[task.task_id].verify(task, content)
+
+    @property
+    def report(self):
+        if len(self.by_task) == 1:
+            return next(iter(self.by_task.values())).report
+        return {"by_task": {k: v.report for k, v in self.by_task.items()}}
+
+
 def plan(spec, run):
-    scope = None
+    scopes = WorkspaceSet()
     tasks = []
     if (
         spec.keys() - {"tasks", "recover", "parallel", "joined", "providers", "wait"}
@@ -61,6 +85,7 @@ def plan(spec, run):
         or not spec["tasks"]
     ):
         raise ValueError("Invalid plan")
+    multiple = sum(isinstance(t, dict) and "workspace" in t for t in spec["tasks"]) > 1
     for item in spec["tasks"]:
         if (
             not isinstance(item, dict)
@@ -122,8 +147,6 @@ def plan(spec, run):
         ):
             raise ValueError("Unverified deliverables must be terminal")
         if "workspace" in item:
-            if scope is not None:
-                raise ValueError("Only one mutable scope per request")
             if __package__:
                 from .workspace import Workspace
             else:
@@ -138,6 +161,8 @@ def plan(spec, run):
                 scope = Project(item["workspace"], name)
             else:
                 scope = Workspace(item["workspace"], name)
+            tool_name = f"check_fix_{len(scopes.by_task)}" if multiple else "check_fix"
+            scopes.add(name, scope)
             scope.iterative = True
             criterion = AcceptanceCriterion(
                 "workspace-cases",
@@ -149,15 +174,15 @@ def plan(spec, run):
                 TaskContract(
                     task_id=name,
                     parent_request_id=run,
-                    objective=scope.prompt(item["objective"])
-                    + (" First call check_fix with source containing a JSON file mapping. Return the tested files as JSON."
+                    objective=(scope.prompt(item["objective"], tool_name) if project_scope else scope.prompt(item["objective"]))
+                    + (f" First call {tool_name} with source containing a JSON file mapping. Return the tested files as JSON."
                        if project_scope else
-                       " First call check_fix with proposed source. Correct failures and return the tested source as JSON."),
+                       f" First call {tool_name} with proposed source. Correct failures and return the tested source as JSON."),
                     dependencies=item.get("dependencies", []),
                     expected_artifacts=[Artifact(name, name + ".txt")],
                     required_capability="ROUTINE_CODING",
                     task_class="coding",
-                    tools=["check_fix"],
+                    tools=[tool_name],
                     execution_mode_requirement=ExecutionMode.AGENTIC,
                     acceptance_criteria=[criterion],
                     fallback_policy="exhaust" if spec.get("recover") else None,
@@ -199,7 +224,7 @@ def plan(spec, run):
             task.constraints["wait"] = True
         if "category" in child:
             task.constraints["category"] = child["category"]
-    return tasks, scope
+    return tasks, scopes if scopes.by_task else None
 
 
 BASE = "http://127.0.0.1:8317/v1"
@@ -605,11 +630,15 @@ def _execute(args, work, catalog, cfg, inventory, wire, run):
     )
     tools = {}
     if managed and scope:
-        tools["check_fix"] = Tool(
-            "Test a replacement without writing",
-            {"source": "string"},
-            lambda source: scope.check_candidate(source),
-        )
+        for task in tasks:
+            if task.task_id in scope.by_task:
+                tools[task.tools[0]] = Tool(
+                    "Test a replacement without writing",
+                    {"source": "string"},
+                    # Runtime deep-copies tool definitions. Keep the verifier's exact scope.
+                    lambda source, bound=scope.by_task[task.task_id]: bound.check_candidate(source),
+                )
+
     def record_task(task, response):
         # Commit before starting a dependent task. Do not store prompts or output bodies.
         status = response["status"]
