@@ -25,7 +25,7 @@
 
 `git show 328ad8423290550e0f46e69cb914a7dcf09566f9:note.md`
 
-گیت محلی همان فرمان CI: **14 passed/0.83s**، Ruff سالم؛ سه RED اولیه ثبت شد. اجرای remote CI هنوز مشاهده نشده. این بسته README/note/index/operator guide، workflow و تست onboarding را تغییر می‌دهد؛ runtime تغییر ندارد، suite 501 تکرار نشد. سابقه حذف نشده و با SHA بالا در Git موجود است. پس از انتشار commit/remote را ثبت کن. T2–T4 بازند.
+گیت محلی همان فرمان CI: **14 passed/0.83s**، Ruff سالم؛ سه RED اولیه ثبت شد. اجرای remote CI هنوز مشاهده نشده. این بسته README/note/index/operator guide، workflow و تست onboarding را تغییر می‌دهد؛ runtime تغییر ندارد، suite 501 تکرار نشد. سابقه حذف نشده و با SHA بالا در Git موجود است. انتشار remote مسدود شد: commit محلی `4a70922` ساخته شد، ولی GitHub push را به علت نبود OAuth `workflow` scope برای فایل `.github/workflows/offline-checks.yml` رد کرد. remote تغییر نکرد؛ auth/credential دستکاری نشد. گیت نهایی **14 passed/4.96s**، Ruff و diff سالم، لینک ۱۶/۱۸۵/۰. برای انتشار این بسته باید credential فعلی از مسیر امن GitHub مجوز workflow بگیرد؛ token در چت دریافت نشود. T2–T4 بازند.
 
 ## آخرین تحویل runtime — منتشرشده و تاریخی معتبر
 
