@@ -1,5 +1,7 @@
 # Initial route review — 2026-12-31 (partial reconciliation)
 
+`reconciliation` preserves zero-based source row indices and export IDs per owner/alias, including duplicates. 60 unique label pairs, 43 live-only and 55 export-only groups, zero ambiguous groups in these inputs. No binding is inferred for a missing owner.
+
 Rebuild with `python3 -m scripts.route_snapshot`. [Inputs](route-input.json) are a static allowlisted projection; [assessment](route-snapshot.json) is not read by dispatch. `python3 -m pytest -q tests/test_route_snapshot.py tests/test_scoring*.py tests/test_initial_provider_assessment.py --tb=short`: 92 passed in 12.65s; Ruff clean. No inference, promotion or registry write.
 
 GET `/v1/models` yielded 103 IDs and 32 owner labels; these are not unique provider accounts. D:/cliproxy/models_clean.json had 38 groups (23 enabled, 10 disabled, 5 unknown), 115 entries including repeated aliases; one empty group retained. Current config.yaml has no openai-compatibility array. 60 exact owner/alias joins, 43 unmatched live rows, 55 export rows not matched. Even a join does not verify the current endpoint or upstream. `deepseek-v4.1-flash` is listed under zro, not the exported MegaSeek owner. A plain string without arrow does not attest an upstream ID. Need current sanitized management export including disabled mappings. Registry 66 rows are a separate policy view; removed, reserved and protected entries stay excluded from new access. Never use owner labels as limits.

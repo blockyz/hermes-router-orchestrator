@@ -1,4 +1,63 @@
+# ادامه از 391e54e — مرجع یکتا X:\hermes-router-orchestrator، master
+
+دستور مالک: هر کار مستقل پس از آزمون و به‌روزرسانی همین یادداشت روی origin/master منتشر و SHA بررسی شود. ترتیب: موجودی، محدودیت خروجی و grant، بازیابی Worker، رج‌چین فقط از CLI مدیریت‌شده، پذیرش نهایی. سه تغییر قبلی حفظ شد؛ بازپخش مجاز نیست. وضعیت شروع: پذیرش خیر.
+
+مرحله ۱، تطبیق قابل بازسازی: ۶۰ جفت یکتا، ۴۳ فقط فهرست و ۵۵ فقط خروجی، صفر گروه مبهم. تست تکراری ابتدا KeyError؛ سپس مجموعه ROUTE_REVIEW با ۹۳ قبولی در ۱۵٫۷۸ ثانیه و Ruff سالم. GET بدون احراز 401؛ خروجی جدید مدیریت پاک‌سازی‌شده و شواهد مستقل کیفیت هنوز نیاز است. امتیاز و فعال‌سازی انجام نشد. مرحله بعد محدودیت خروجی.
+
+# مأموریت موجودی و اصلاح Router — ۲۰۲۶/۱۲/۳۱
+
+شروع 0845b2bd2848aba312f98f7eac7b9b88366f58a7 روی master برابر origin. تغییر موجود Assembly.jsx، وضعیت و یادداشت حفظ شود. 26 CONSUMED و 1 RELEASED؛ بدون تکرار. GET /v1/models تعداد 103، خروجی محلی 38 گروه، Registry شامل 66 ردیف. ابتدا ارزیابی مستقل بدون فعال‌سازی، سپس اصلاح اجرا.
+
+[ارزیابی اولیه](docs/ROUTE_REVIEW.md): ۶۰ تطبیق نام و مالک، ۴۳ نام زنده بدون تطبیق. ۹۲ تست در ۱۲٫۶۵ ثانیه. برای تکمیل فاز ۱ خروجی پاک‌سازی‌شده فعلی مدیریت CLIProxy لازم است. کیفیت تولید نشد؛ بدون تغییر دسترسی.
+
+انتشار مستقل 391e54ed06b105b1ae20950d6852e1daaf28d3eb تأیید شد. `python3 -m scripts.route_snapshot` و تست‌های گزارش؛ ۳۲ برچسب مالک، ۱۱۵ نگاشت خروجی قبلی در ۳۸ گروه؛ ۱۸ دامنه با داده مستند محدود، نه بررسی کامل تک‌تک مدل‌ها. `hermes.exe --version` نسخه 1.1.2 و `hermes.exe tools list` ابزار فعال. بررسی بدون تغییر: desktop_router/worker.py:191,219,376,478,498,611,650 و project.py:37 و orchestrator/cliproxy_adapter.py:217,311,446-457,729؛ حذف صرف فیلد باعث رد مجوز می‌شود. Hermes agent/conversation_loop.py:1580,1765 مالک retry اما Worker در worker.py:256 مستقیماً HTTP می‌زند. ابتدا دریافت خروجی فعلی بدون کلید، تطبیق و تکمیل ارزیابی. تغییر منطق اجرا، تست CLI انتها‌به‌انتها و انتشار نهایی باقی است. سه مسیر اولیه هنوز تغییر محلی دارند. Product Complete: NO.
+
 # ادامه مأموریت Router و سایت آجر پازلی — ۲۰۲۶/۱۲/۳۱
+
+**پذیرش واقعی: خیر.** تنها widget با parent_accepted و تطبیق SHA256 فایل Assembly.jsx در host_runs تأیید شد؛ Main 17265/286. ۷ اجرای پروژه، ۱۱ تماس SeaLion همگی CONSUMED، ACTUAL 76186/65777، بدون مسیر جایگزین موفق. پایان ۲۶ CONSUMED و ۱ RELEASED، registry اولیه تأیید شد. بدون بازپخش یا تغییر امتیاز. تغییرات محلی منتشر نشده‌اند.
+
+در examples/puzzle-brick با SITE_URL=https://brick.example.org/ سپس بدون آن: `pnpm.cmd build`، `pnpm.cmd start -H 127.0.0.1 -p 3174`، `pnpm.cmd test` هر دو موفق ۵/۵ در 27.825 و 28.842 ثانیه. Chrome مستقل در هر دو: ۲۳۱ و reset درست، بازشو ۱۵ نامعتبر، بازشوی خالی اشتباه ۲۴۸، 0.1×0.2 با تراکم 50 و بدون بازشو و پرت اشتباه ۲ به جای ۱. تصویر ۳۲۰ و ۱۴۴۰: فیلدهای کوچک و ناهماهنگ، فاصله زیاد، نبود واحد و عنوان. نام، CTA، CSS و مستندات باقی است. بدون ادامه کور روی مسیر فعلی؛ مرحله بعد تعیین مجوز متخصص جایگزین AGENTIC یا رفع ریشه‌ای خطای ابزار با شواهد، نه ویرایش مستقیم. همه بخش‌های بعدی سابقه هستند.
+
+## ادامه از 0845b2bd2848aba312f98f7eac7b9b88366f58a7
+
+Gateway 10612 پس از commit، تطابق delivery و plugin. ۱۵ CONSUMED و ۱ RELEASED؛ هر دو رزرو cba09e60 مصرف محلی و بدون بازپخش. registry اولیه c0493194ef780a019e070e46634438aa2ea86867. آزمون مستقل Main سپس تحویل جدید بر پایه ۲۳۱ تأییدشده، بدون تغییر مستقیم سایت.
+
+native_api تأیید شد؛ بدون --auto خروجی unavailable، با --auto جواب 28 بدون رزرو جدید (867f643c). نصب Worker برابر. یک اجرای تازه، تخصیص موقت ۵ RPM عرض ۱ و بازگردانی در finally.
+```powershell
+hermes.exe chat --cli --oneshot -m "astra xi" --provider custom -s advanced-router-orc -s claude-design -t advanced_router --run-budget 500 -Q -q "/advanced-router-orc --allow-main Call advanced_router_run once with contract.tasks wait:true recover:true one AGENTIC workspace.project puzzle-brick task id takeoff. Pass entire objective: Deliver a buyer decision tool in the existing guide. Use exact edits in check_fix. In Assembly.jsx append named export Estimator rendered after .lead in page.jsx. #estimate with five labeled editable inputs width 5 height 3 openings 1 units/m2 15 waste 10 percent. Live Persian output ceil once on net area times density plus waste, accepted vector ۲۳۱. Avoid floating point overcount. Reject blank, negative, zero dimensions or density and openings >= area. Reset, estimate disclaimer. Keep interactive figure unchanged. Brand header and layout title رج‌چین alongside آجر پازلی. Change .link to calculator CTA. CSS asymmetric full bleed deep petrol lead, glowing clay schematic, lime button, ivory editorial fields, 44px focusable controls, mobile 320 no overflow. Document matching tokens in README. Keep SEO, single H1, author, guide, tests, reduced motion. No invented claims. Call check_fix immediately then checked_sha256. /no_think"; exit $LASTEXITCODE
+```
+
+b863984a09575381721699d21ea50d1bf1aadf54e0ca2cd54169c1142e517352، local-2a07307a، exit 1 در 263.66s، دو 200 و length، 6717/8192 و 6766/8192 هر دو CONSUMED. بدون اثر. بازگشت registry تأیید شد. مرحله مستقل محاسبه و اتصال:
+```powershell
+hermes.exe chat --cli --oneshot -m "astra xi" --provider custom -s advanced-router-orc -s claude-design -t advanced_router --run-budget 500 -Q -q "/advanced-router-orc --allow-main Use advanced_router_run with contract.tasks wait:true recover:true one AGENTIC workspace.project=puzzle-brick task id quantity. Pass exact objective: Only Assembly.jsx and page.jsx. Short exact edits. Mount named export Estimator after lead outside figure. Five labeled Persian number inputs default [5,3,1,15,10] width height opening density waste. Persian live output ceil((w*h-opening)*density*(100+waste)/100) default ۲۳۱, reject blank negative zero dimensions or density or no net area. Reset. Section id estimate. Inline grid minWidth 0 and 44px controls. Preserve figure. No CSS or docs yet. Call check_fix now then checked_sha256. /no_think"; exit $LASTEXITCODE
+```
+
+be556fd780dd6940dd4736c2f069defa337b047403c014742a94029a2e2071de local-fddcc792، 76.27s exit 1، 200، 6591/3210 CONSUMED tool-blocked علت دقیق نامعلوم، parent رد و سایت بدون تغییر. registry برگشت. قرارداد تک‌فایلی با anchor یکتا:
+```powershell
+hermes.exe chat --cli --oneshot -m "astra xi" --provider custom -s advanced-router-orc -s claude-design -t advanced_router --run-budget 500 -Q -q "/advanced-router-orc --allow-main Use advanced_router_run with contract.tasks wait:true recover:true one AGENTIC workspace.project=puzzle-brick task id widget. Pass exact objective: Only app/Assembly.jsx. Use ONE exact edit replacing unique substring export default function Assembly with export default function Panel(){return <><Assembly/><Calculator/></>} function Calculator(){YOUR IMPLEMENTATION} function Assembly . Do not replace remaining code. Calculator section id estimate, five Persian labels number inputs [5,3,1,15,10] width height openings density waste. Persian live output ceil((w*h-opening)*density*(100+waste)/100) example ۲۳۱, reject blank negative zero dimensions or density and openings >= area. Reset button. No styling this stage. Call check_fix now then checked_sha256. /no_think"; exit $LASTEXITCODE
+```
+
+widget 2c51c5188c440993bd2b222ff84ed0258421e569d3a39af4aa67f816605ee789 local-fd3b2acb، 150.49s exit 0، 6602/6731 و 7210/84 هر دو CONSUMED، registry برگشت. بررسی کد: Number روی خالی صفر می‌دهد، نتیجه live نیست. رفع قبل از پذیرش:
+```powershell
+hermes.exe chat --cli --oneshot -m "astra xi" --provider custom -s advanced-router-orc -s claude-design -t advanced_router --run-budget 500 -Q -q "/advanced-router-orc --allow-main Use advanced_router_run with contract.tasks wait:true recover:true one AGENTIC workspace.project=puzzle-brick task id validation. Pass exact objective: Fix Calculator in app/Assembly.jsx ONLY. Keep figure and Panel. Use full file replacement. Store raw input strings, reject blanks including openings and waste, finite bounds, steps any, avoid floating ceil errors for 0.1 x 0.2 x 50 with no waste or openings = 1. Persian labels with units metres, square metres, bricks per m2, percent. Add h2 and live output aria-live polite with Persian result and estimate caveat, invalid message. Keep defaults ۲۳۱ and reset. Call check_fix now then checked_sha256. /no_think"; exit $LASTEXITCODE
+```
+
+validation 9c985723fc021c27349cfaeb079ee6dc47bb07b731dc1737f84a2e96c93ab26e local-492c9379 exit 1 287.58s، دو length بدون ابزار 7049/8192 و 7098/8192 CONSUMED و بازگشت registry. اصلاح با anchor:
+```powershell
+hermes.exe chat --cli --oneshot -m "astra xi" --provider custom -s advanced-router-orc -s claude-design -t advanced_router --run-budget 500 -Q -q "/advanced-router-orc --allow-main Use advanced_router_run with contract.tasks wait:true recover:true one AGENTIC workspace.project=puzzle-brick task id units. Pass exact objective: app/Assembly.jsx only, short exact edits. Replace setOpenings(Number(e.target.value)) and setWaste(Number(e.target.value)) with raw string setters. Prepend valid condition String(openings).length > 0 && String(waste).length > 0 && . Change (100 + waste) to (100 + Number(waste)). Wrap ceil argument with Number((expression).toPrecision(14)). Replace <p>{result with <p aria-live=polite (quote attribute)>برآورد تعداد آجر: {result . Add units in labels. Call check_fix now then checked_sha256. /no_think"; exit $LASTEXITCODE
+```
+
+units ced218937b3dcd9c6a35b2d2ffc82afe1cd5477685d2e6d38748d60be2becfc0 158.50s exit 1، 7057/8192 length CONSUMED بدون تغییر و بازگشت registry. تحویل مستقل هویت:
+```powershell
+hermes.exe chat --cli --oneshot -m "astra xi" --provider custom -s advanced-router-orc -s claude-design -t advanced_router --run-budget 500 -Q -q "/advanced-router-orc --allow-main Use advanced_router_run with contract.tasks wait:true recover:true one AGENTIC workspace.project=puzzle-brick task id identity. Pass exact objective: Short exact edits ONLY. app/page.jsx replace {name}</strong> in header via unique anchor />{name} with />رج‌چین and change link #course CTA to #estimate برآورد تعداد آجر. app/layout.jsx prefix title with رج‌چین | . Preserve footer. No other changes. Call check_fix now then checked_sha256. /no_think"; exit $LASTEXITCODE
+```
+
+identity 687620a90e1b02a8b0209a008378b61cbd66a15a20056e50d1297d9f7232b48a exit 1 46.86s 7007/673 HTTP 200 CONSUMED check_fix failed بدون تغییر، registry برگشت.
+```powershell
+hermes.exe chat --cli --oneshot -m "astra xi" --provider custom -s advanced-router-orc -s claude-design -t advanced_router --run-budget 500 -Q -q "/advanced-router-orc --allow-main Use advanced_router_run with contract.tasks wait:true recover:true one AGENTIC workspace.project=puzzle-brick task id masthead. Pass exact objective: In app/page.jsx use unique exact edits />{name} to />رج‌چین and از رج اول شروع کنیم to برآورد تعداد آجر. Change #course to #estimate ONLY within className link anchor by matching full anchor, because #course occurs twice. app/layout.jsx: replace آجر پازلی | with رج‌چین | آجر پازلی | . No other edits. Call check_fix now then checked_sha256. /no_think"; exit $LASTEXITCODE
+```
+
+masthead ac15cbc82d4dae8e59b6869b083fc358493c6b6c98d8b796085526604c3ed91d exit 1 265.63s 7020/8192 و 7069/5927 CONSUMED، length سپس tool-blocked. registry برگشت. توقف ارسال بیشتر روی همین مسیر؛ بررسی عملی جزء تحویلی بدون تغییر مستقیم.
 
 **وضعیت جاری: رج‌چین پذیرفته نشده؛ PASS پایین مربوط به نسخه قبل است.** شروع bdb1da8d679dfbc04c791db2bdbc08396ecaa10f. دستور CLI و شناسه cba09e60 در ادامه. تسویه e7c8b1bf-7fc از RESERVED به UNKNOWN_OUTCOME سپس CONSUMED فقط برای تماس محلی تأیید شد. بدون بازپخش. `hermes.exe gateway restart --detach` به علت فعال بودن همین نشست PID 7640 رد شد؛ پس از پایان نشست در PowerShell اجرا شود، بدون force. بعد از بارگذاری، ابتدا در یک کار مستقل کم‌خطر وجود native_api را تأیید کن، نه تکرار Run قبلی. سایت تغییر نکرد؛ build و Chrome جدید نداریم.
 

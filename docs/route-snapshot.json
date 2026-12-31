@@ -1396,6 +1396,1550 @@
       "agentic_screen": "UNKNOWN"
     }
   ],
+  "reconciliation": [
+    {
+      "provider_label": "aether",
+      "alias": "mimo aether",
+      "live_rows": [
+        68
+      ],
+      "export_ids": [
+        "export:6:0"
+      ],
+      "status": "UNIQUE_LABEL"
+    },
+    {
+      "provider_label": "agens ✅ c-512K",
+      "alias": "agnes middle code",
+      "live_rows": [
+        5
+      ],
+      "export_ids": [
+        "export:12:0"
+      ],
+      "status": "UNIQUE_LABEL"
+    },
+    {
+      "provider_label": "agent router",
+      "alias": "deepseek agent router",
+      "live_rows": [],
+      "export_ids": [
+        "export:3:0"
+      ],
+      "status": "EXPORT_ONLY"
+    },
+    {
+      "provider_label": "agent-router",
+      "alias": "tr-deepseek-free agent-router",
+      "live_rows": [],
+      "export_ids": [
+        "export:33:0"
+      ],
+      "status": "EXPORT_ONLY"
+    },
+    {
+      "provider_label": "aihubmix ✅ per model 5 rpm, 100 rpd, 1M tokens/day. 1m-contex",
+      "alias": "glm aihubmix",
+      "live_rows": [
+        27
+      ],
+      "export_ids": [
+        "export:20:3"
+      ],
+      "status": "UNIQUE_LABEL"
+    },
+    {
+      "provider_label": "aihubmix ✅ per model 5 rpm, 100 rpd, 1M tokens/day. 1m-contex",
+      "alias": "mimo aihubmix",
+      "live_rows": [
+        69
+      ],
+      "export_ids": [
+        "export:20:0"
+      ],
+      "status": "UNIQUE_LABEL"
+    },
+    {
+      "provider_label": "aihubmix ✅ per model 5 rpm, 100 rpd, 1M tokens/day. 1m-contex",
+      "alias": "minimax aihubmix  500-rpd",
+      "live_rows": [
+        72
+      ],
+      "export_ids": [
+        "export:20:1"
+      ],
+      "status": "UNIQUE_LABEL"
+    },
+    {
+      "provider_label": "aihubmix ✅ per model 5 rpm, 100 rpd, 1M tokens/day. 1m-contex",
+      "alias": "nemotron aihubmix",
+      "live_rows": [
+        79
+      ],
+      "export_ids": [
+        "export:20:2"
+      ],
+      "status": "UNIQUE_LABEL"
+    },
+    {
+      "provider_label": "anyapi",
+      "alias": "google/gemma-4-26b-a4b-it:free",
+      "live_rows": [],
+      "export_ids": [
+        "export:11:0"
+      ],
+      "status": "EXPORT_ONLY"
+    },
+    {
+      "provider_label": "anyapi",
+      "alias": "nvidia/nemotron-3-ultra-550b-a55b:free",
+      "live_rows": [],
+      "export_ids": [
+        "export:11:1"
+      ],
+      "status": "EXPORT_ONLY"
+    },
+    {
+      "provider_label": "apinex",
+      "alias": "g flash apinex",
+      "live_rows": [],
+      "export_ids": [
+        "export:8:1"
+      ],
+      "status": "EXPORT_ONLY"
+    },
+    {
+      "provider_label": "apinex",
+      "alias": "glm apinex",
+      "live_rows": [],
+      "export_ids": [
+        "export:8:0"
+      ],
+      "status": "EXPORT_ONLY"
+    },
+    {
+      "provider_label": "apinex",
+      "alias": "kimi apinex",
+      "live_rows": [],
+      "export_ids": [
+        "export:8:3"
+      ],
+      "status": "EXPORT_ONLY"
+    },
+    {
+      "provider_label": "apinex",
+      "alias": "luna apinex",
+      "live_rows": [],
+      "export_ids": [
+        "export:8:2"
+      ],
+      "status": "EXPORT_ONLY"
+    },
+    {
+      "provider_label": "apinex",
+      "alias": "mini apinex",
+      "live_rows": [],
+      "export_ids": [
+        "export:8:4"
+      ],
+      "status": "EXPORT_ONLY"
+    },
+    {
+      "provider_label": "apinex",
+      "alias": "muse apinex",
+      "live_rows": [],
+      "export_ids": [
+        "export:8:5"
+      ],
+      "status": "EXPORT_ONLY"
+    },
+    {
+      "provider_label": "apinex",
+      "alias": "qwen apinex",
+      "live_rows": [],
+      "export_ids": [
+        "export:8:6"
+      ],
+      "status": "EXPORT_ONLY"
+    },
+    {
+      "provider_label": "bazaarlink 20rpm",
+      "alias": "stealth/glyph-cluster:free",
+      "live_rows": [
+        98
+      ],
+      "export_ids": [
+        "export:26:0"
+      ],
+      "status": "UNIQUE_LABEL"
+    },
+    {
+      "provider_label": "beatapi 1rpm",
+      "alias": "glm-5.3-flash-free",
+      "live_rows": [
+        31
+      ],
+      "export_ids": [
+        "export:30:0"
+      ],
+      "status": "UNIQUE_LABEL"
+    },
+    {
+      "provider_label": "beatapi 1rpm",
+      "alias": "hy4-flash-free",
+      "live_rows": [
+        64
+      ],
+      "export_ids": [
+        "export:30:1"
+      ],
+      "status": "UNIQUE_LABEL"
+    },
+    {
+      "provider_label": "cohere ✅ 256-c 1000-monthly 20-rpm-per-model",
+      "alias": "code cohere",
+      "live_rows": [
+        9
+      ],
+      "export_ids": [
+        "export:18:0"
+      ],
+      "status": "UNIQUE_LABEL"
+    },
+    {
+      "provider_label": "copilot",
+      "alias": "copilot/fusion-standard",
+      "live_rows": [
+        14
+      ],
+      "export_ids": [],
+      "status": "LIVE_ONLY"
+    },
+    {
+      "provider_label": "copilot",
+      "alias": "luna 6 oAuth",
+      "live_rows": [
+        66
+      ],
+      "export_ids": [],
+      "status": "LIVE_ONLY"
+    },
+    {
+      "provider_label": "credit finished fmodelin ✅ 2M-tokens-per-month  30rpm",
+      "alias": "astra 6.2 fmodelin",
+      "live_rows": [],
+      "export_ids": [
+        "export:22:1"
+      ],
+      "status": "EXPORT_ONLY"
+    },
+    {
+      "provider_label": "credit finished fmodelin ✅ 2M-tokens-per-month  30rpm",
+      "alias": "claude haiku 5.5 fmodelin 1m-c",
+      "live_rows": [],
+      "export_ids": [
+        "export:22:0"
+      ],
+      "status": "EXPORT_ONLY"
+    },
+    {
+      "provider_label": "credit finished fmodelin ✅ 2M-tokens-per-month  30rpm",
+      "alias": "glm fmodelin 1m-c",
+      "live_rows": [],
+      "export_ids": [
+        "export:22:2"
+      ],
+      "status": "EXPORT_ONLY"
+    },
+    {
+      "provider_label": "credit finished fmodelin ✅ 2M-tokens-per-month  30rpm",
+      "alias": "grok 4.7 fmodelin",
+      "live_rows": [],
+      "export_ids": [
+        "export:22:3"
+      ],
+      "status": "EXPORT_ONLY"
+    },
+    {
+      "provider_label": "edgeone",
+      "alias": "@makers/deepseek-flash",
+      "live_rows": [
+        2
+      ],
+      "export_ids": [],
+      "status": "LIVE_ONLY"
+    },
+    {
+      "provider_label": "edgeone",
+      "alias": "@makers/deepseek-v4-pro",
+      "live_rows": [
+        3
+      ],
+      "export_ids": [],
+      "status": "LIVE_ONLY"
+    },
+    {
+      "provider_label": "electronhub ✅ 5rpm",
+      "alias": "gemini-3.5-flash-lite:free",
+      "live_rows": [
+        24
+      ],
+      "export_ids": [
+        "export:24:3"
+      ],
+      "status": "UNIQUE_LABEL"
+    },
+    {
+      "provider_label": "electronhub ✅ 5rpm",
+      "alias": "glm-5.3-flash:free",
+      "live_rows": [
+        33
+      ],
+      "export_ids": [
+        "export:24:8"
+      ],
+      "status": "UNIQUE_LABEL"
+    },
+    {
+      "provider_label": "electronhub ✅ 5rpm",
+      "alias": "gpt-5.6-luna:free",
+      "live_rows": [
+        37
+      ],
+      "export_ids": [
+        "export:24:0"
+      ],
+      "status": "UNIQUE_LABEL"
+    },
+    {
+      "provider_label": "electronhub ✅ 5rpm",
+      "alias": "gpt-6-luna:free",
+      "live_rows": [
+        40
+      ],
+      "export_ids": [
+        "export:24:1"
+      ],
+      "status": "UNIQUE_LABEL"
+    },
+    {
+      "provider_label": "electronhub ✅ 5rpm",
+      "alias": "gpt-oss-120b:free",
+      "live_rows": [
+        50
+      ],
+      "export_ids": [
+        "export:24:2"
+      ],
+      "status": "UNIQUE_LABEL"
+    },
+    {
+      "provider_label": "electronhub ✅ 5rpm",
+      "alias": "hermes-4-70b:free",
+      "live_rows": [
+        63
+      ],
+      "export_ids": [
+        "export:24:7"
+      ],
+      "status": "UNIQUE_LABEL"
+    },
+    {
+      "provider_label": "electronhub ✅ 5rpm",
+      "alias": "mimo-v2.6-flash:free",
+      "live_rows": [],
+      "export_ids": [
+        "export:24:9"
+      ],
+      "status": "EXPORT_ONLY"
+    },
+    {
+      "provider_label": "electronhub ✅ 5rpm",
+      "alias": "minimax-m3.1-flash:free",
+      "live_rows": [
+        73
+      ],
+      "export_ids": [
+        "export:24:4"
+      ],
+      "status": "UNIQUE_LABEL"
+    },
+    {
+      "provider_label": "electronhub ✅ 5rpm",
+      "alias": "qwen3-coder-30-a3b-instruct:free",
+      "live_rows": [
+        92
+      ],
+      "export_ids": [
+        "export:24:5"
+      ],
+      "status": "UNIQUE_LABEL"
+    },
+    {
+      "provider_label": "electronhub ✅ 5rpm",
+      "alias": "qwen3.8-27b:free",
+      "live_rows": [
+        93
+      ],
+      "export_ids": [
+        "export:24:6"
+      ],
+      "status": "UNIQUE_LABEL"
+    },
+    {
+      "provider_label": "exaone",
+      "alias": "exaone agentic coder",
+      "live_rows": [
+        18
+      ],
+      "export_ids": [],
+      "status": "LIVE_ONLY"
+    },
+    {
+      "provider_label": "flopmesh",
+      "alias": "qwen/qwen3-14b",
+      "live_rows": [
+        85
+      ],
+      "export_ids": [],
+      "status": "LIVE_ONLY"
+    },
+    {
+      "provider_label": "flopmesh",
+      "alias": "qwen/qwen3-32b-fp8",
+      "live_rows": [
+        86
+      ],
+      "export_ids": [],
+      "status": "LIVE_ONLY"
+    },
+    {
+      "provider_label": "flopmesh",
+      "alias": "qwen/qwen3-8b",
+      "live_rows": [
+        87
+      ],
+      "export_ids": [],
+      "status": "LIVE_ONLY"
+    },
+    {
+      "provider_label": "gemini ✅",
+      "alias": "g 3.6 flash 5 rpm",
+      "live_rows": [],
+      "export_ids": [
+        "export:36:3"
+      ],
+      "status": "EXPORT_ONLY"
+    },
+    {
+      "provider_label": "gemini ✅",
+      "alias": "g 3.8 flash 5 rpm",
+      "live_rows": [],
+      "export_ids": [
+        "export:36:4"
+      ],
+      "status": "EXPORT_ONLY"
+    },
+    {
+      "provider_label": "gemini ✅",
+      "alias": "g 4 hydrogen 5 rpm",
+      "live_rows": [],
+      "export_ids": [
+        "export:36:2"
+      ],
+      "status": "EXPORT_ONLY"
+    },
+    {
+      "provider_label": "gemini ✅",
+      "alias": "g flash lite 15 rpm",
+      "live_rows": [],
+      "export_ids": [
+        "export:36:1"
+      ],
+      "status": "EXPORT_ONLY"
+    },
+    {
+      "provider_label": "gemini ✅",
+      "alias": "gpt-6.3-astra",
+      "live_rows": [],
+      "export_ids": [
+        "export:36:0"
+      ],
+      "status": "EXPORT_ONLY"
+    },
+    {
+      "provider_label": "google",
+      "alias": "g 3.6 flash 5 rpm",
+      "live_rows": [
+        19
+      ],
+      "export_ids": [],
+      "status": "LIVE_ONLY"
+    },
+    {
+      "provider_label": "google",
+      "alias": "g 3.8 flash 5 rpm",
+      "live_rows": [
+        20
+      ],
+      "export_ids": [],
+      "status": "LIVE_ONLY"
+    },
+    {
+      "provider_label": "google",
+      "alias": "g 4 hydrogen 5 rpm",
+      "live_rows": [
+        21
+      ],
+      "export_ids": [],
+      "status": "LIVE_ONLY"
+    },
+    {
+      "provider_label": "google",
+      "alias": "g flash lite 15 rpm",
+      "live_rows": [
+        22
+      ],
+      "export_ids": [],
+      "status": "LIVE_ONLY"
+    },
+    {
+      "provider_label": "gpt xi",
+      "alias": "astra xi",
+      "live_rows": [],
+      "export_ids": [
+        "export:34:1"
+      ],
+      "status": "EXPORT_ONLY"
+    },
+    {
+      "provider_label": "gpt xi",
+      "alias": "sol xi",
+      "live_rows": [],
+      "export_ids": [
+        "export:34:0"
+      ],
+      "status": "EXPORT_ONLY"
+    },
+    {
+      "provider_label": "inferway",
+      "alias": "qwen/qwen4-35b-a3b-uncensored",
+      "live_rows": [
+        91
+      ],
+      "export_ids": [
+        "export:23:0"
+      ],
+      "status": "UNIQUE_LABEL"
+    },
+    {
+      "provider_label": "koskon 12rpm",
+      "alias": "coder flash koskon",
+      "live_rows": [
+        11
+      ],
+      "export_ids": [
+        "export:15:1"
+      ],
+      "status": "UNIQUE_LABEL"
+    },
+    {
+      "provider_label": "koskon 12rpm",
+      "alias": "gemma 4 koskon",
+      "live_rows": [
+        25
+      ],
+      "export_ids": [
+        "export:15:0"
+      ],
+      "status": "UNIQUE_LABEL"
+    },
+    {
+      "provider_label": "koskon 12rpm",
+      "alias": "nemo 3 ulrta koskon",
+      "live_rows": [
+        75
+      ],
+      "export_ids": [
+        "export:15:2"
+      ],
+      "status": "UNIQUE_LABEL"
+    },
+    {
+      "provider_label": "koskon 12rpm",
+      "alias": "nemo light koskon",
+      "live_rows": [
+        76
+      ],
+      "export_ids": [
+        "export:15:4"
+      ],
+      "status": "UNIQUE_LABEL"
+    },
+    {
+      "provider_label": "koskon 12rpm",
+      "alias": "semo super koskon",
+      "live_rows": [
+        97
+      ],
+      "export_ids": [
+        "export:15:3"
+      ],
+      "status": "UNIQUE_LABEL"
+    },
+    {
+      "provider_label": "kudo 128k-c",
+      "alias": "deepsick coding light",
+      "live_rows": [],
+      "export_ids": [
+        "export:5:1"
+      ],
+      "status": "EXPORT_ONLY"
+    },
+    {
+      "provider_label": "kudo 128k-c",
+      "alias": "deepsick web",
+      "live_rows": [],
+      "export_ids": [
+        "export:5:0"
+      ],
+      "status": "EXPORT_ONLY"
+    },
+    {
+      "provider_label": "llmtr 1m-c but rate limit offen cause by provider servers",
+      "alias": "nemo super coding llmtr",
+      "live_rows": [],
+      "export_ids": [
+        "export:4:1"
+      ],
+      "status": "EXPORT_ONLY"
+    },
+    {
+      "provider_label": "llmtr 1m-c but rate limit offen cause by provider servers",
+      "alias": "nemo ultra coding llmtr",
+      "live_rows": [],
+      "export_ids": [
+        "export:4:0"
+      ],
+      "status": "EXPORT_ONLY"
+    },
+    {
+      "provider_label": "malibu",
+      "alias": "glm-5.3-flash-uncensored",
+      "live_rows": [
+        32
+      ],
+      "export_ids": [
+        "export:29:0"
+      ],
+      "status": "UNIQUE_LABEL"
+    },
+    {
+      "provider_label": "megaseek 10rpm",
+      "alias": "deepseek-v4.1-flash",
+      "live_rows": [],
+      "export_ids": [
+        "export:25:0"
+      ],
+      "status": "EXPORT_ONLY"
+    },
+    {
+      "provider_label": "merkium ✅ 30rpm 1m contex",
+      "alias": "chat merkium",
+      "live_rows": [
+        8
+      ],
+      "export_ids": [
+        "export:16:0"
+      ],
+      "status": "UNIQUE_LABEL"
+    },
+    {
+      "provider_label": "merkium ✅ 30rpm 1m contex",
+      "alias": "code merkium",
+      "live_rows": [
+        10
+      ],
+      "export_ids": [
+        "export:16:1"
+      ],
+      "status": "UNIQUE_LABEL"
+    },
+    {
+      "provider_label": "nararouter 30rpm 3mpd",
+      "alias": "glm nararouter",
+      "live_rows": [
+        28
+      ],
+      "export_ids": [
+        "export:27:0"
+      ],
+      "status": "UNIQUE_LABEL"
+    },
+    {
+      "provider_label": "nararouter 30rpm 3mpd",
+      "alias": "mistral nararouter",
+      "live_rows": [
+        74
+      ],
+      "export_ids": [
+        "export:27:1"
+      ],
+      "status": "UNIQUE_LABEL"
+    },
+    {
+      "provider_label": "negaia ✅ 10-rpm 100-rpd",
+      "alias": "glm 5.3 negaia",
+      "live_rows": [
+        26
+      ],
+      "export_ids": [
+        "export:19:1"
+      ],
+      "status": "UNIQUE_LABEL"
+    },
+    {
+      "provider_label": "negaia ✅ 10-rpm 100-rpd",
+      "alias": "nemo ultra negaia",
+      "live_rows": [
+        77
+      ],
+      "export_ids": [
+        "export:19:2"
+      ],
+      "status": "UNIQUE_LABEL"
+    },
+    {
+      "provider_label": "negaia ✅ 10-rpm 100-rpd",
+      "alias": "toolcall 1m-c negaia",
+      "live_rows": [
+        100
+      ],
+      "export_ids": [
+        "export:19:0"
+      ],
+      "status": "UNIQUE_LABEL"
+    },
+    {
+      "provider_label": "openai",
+      "alias": "astra xi",
+      "live_rows": [
+        6
+      ],
+      "export_ids": [],
+      "status": "LIVE_ONLY"
+    },
+    {
+      "provider_label": "openai",
+      "alias": "codex-auto-review",
+      "live_rows": [
+        12
+      ],
+      "export_ids": [],
+      "status": "LIVE_ONLY"
+    },
+    {
+      "provider_label": "openai",
+      "alias": "gpt-5.6-luna",
+      "live_rows": [
+        36
+      ],
+      "export_ids": [],
+      "status": "LIVE_ONLY"
+    },
+    {
+      "provider_label": "openai",
+      "alias": "gpt-5.6-terra",
+      "live_rows": [
+        38
+      ],
+      "export_ids": [],
+      "status": "LIVE_ONLY"
+    },
+    {
+      "provider_label": "openai",
+      "alias": "gpt-6-chat-thinking",
+      "live_rows": [
+        39
+      ],
+      "export_ids": [],
+      "status": "LIVE_ONLY"
+    },
+    {
+      "provider_label": "openai",
+      "alias": "gpt-6.3-astra",
+      "live_rows": [
+        41
+      ],
+      "export_ids": [],
+      "status": "LIVE_ONLY"
+    },
+    {
+      "provider_label": "openai",
+      "alias": "gpt-image-1.5",
+      "live_rows": [
+        42
+      ],
+      "export_ids": [],
+      "status": "LIVE_ONLY"
+    },
+    {
+      "provider_label": "openai",
+      "alias": "gpt-image-2",
+      "live_rows": [
+        43
+      ],
+      "export_ids": [],
+      "status": "LIVE_ONLY"
+    },
+    {
+      "provider_label": "openai",
+      "alias": "gpt-image-2.5",
+      "live_rows": [
+        44
+      ],
+      "export_ids": [],
+      "status": "LIVE_ONLY"
+    },
+    {
+      "provider_label": "openai",
+      "alias": "gpt-image-2.5-flare",
+      "live_rows": [
+        45
+      ],
+      "export_ids": [],
+      "status": "LIVE_ONLY"
+    },
+    {
+      "provider_label": "openai",
+      "alias": "gpt-image-2.5-sunburst",
+      "live_rows": [
+        46
+      ],
+      "export_ids": [],
+      "status": "LIVE_ONLY"
+    },
+    {
+      "provider_label": "openai",
+      "alias": "gpt-image-2.6",
+      "live_rows": [
+        47
+      ],
+      "export_ids": [],
+      "status": "LIVE_ONLY"
+    },
+    {
+      "provider_label": "openai",
+      "alias": "gpt-image-2.6-flare",
+      "live_rows": [
+        48
+      ],
+      "export_ids": [],
+      "status": "LIVE_ONLY"
+    },
+    {
+      "provider_label": "openai",
+      "alias": "gpt-image-2.6-sunburst",
+      "live_rows": [
+        49
+      ],
+      "export_ids": [],
+      "status": "LIVE_ONLY"
+    },
+    {
+      "provider_label": "opentyphoon",
+      "alias": "docs&chat opentyphoon",
+      "live_rows": [
+        17
+      ],
+      "export_ids": [
+        "export:28:0"
+      ],
+      "status": "UNIQUE_LABEL"
+    },
+    {
+      "provider_label": "orc  ✅  50 rpm 1m-context",
+      "alias": "auto deepsick orc",
+      "live_rows": [
+        7
+      ],
+      "export_ids": [
+        "export:14:1"
+      ],
+      "status": "UNIQUE_LABEL"
+    },
+    {
+      "provider_label": "orc  ✅  50 rpm 1m-context",
+      "alias": "glm orc",
+      "live_rows": [
+        29
+      ],
+      "export_ids": [
+        "export:14:0"
+      ],
+      "status": "UNIQUE_LABEL"
+    },
+    {
+      "provider_label": "oxygen",
+      "alias": "oxy/coder-parsa-free",
+      "live_rows": [
+        81
+      ],
+      "export_ids": [
+        "export:1:0"
+      ],
+      "status": "UNIQUE_LABEL"
+    },
+    {
+      "provider_label": "pirouter",
+      "alias": "openai/gpt-6.2-sol-free",
+      "live_rows": [],
+      "export_ids": [
+        "export:7:0"
+      ],
+      "status": "EXPORT_ONLY"
+    },
+    {
+      "provider_label": "pirouter",
+      "alias": "openai/gpt-6.3-astra-free",
+      "live_rows": [],
+      "export_ids": [
+        "export:7:1"
+      ],
+      "status": "EXPORT_ONLY"
+    },
+    {
+      "provider_label": "plugsky",
+      "alias": "plugsky-lite",
+      "live_rows": [
+        82
+      ],
+      "export_ids": [],
+      "status": "LIVE_ONLY"
+    },
+    {
+      "provider_label": "plugsky",
+      "alias": "plugsky-micro",
+      "live_rows": [
+        83
+      ],
+      "export_ids": [],
+      "status": "LIVE_ONLY"
+    },
+    {
+      "provider_label": "pollinations",
+      "alias": "community/YoannDev90/vercel-nemotron-3.5-lightning:free",
+      "live_rows": [
+        13
+      ],
+      "export_ids": [
+        "export:32:0"
+      ],
+      "status": "UNIQUE_LABEL"
+    },
+    {
+      "provider_label": "requesty ✅ 20 rpm, 200 rpd across all free models",
+      "alias": "Sub-agent nemo requesty 1m-c",
+      "live_rows": [
+        4
+      ],
+      "export_ids": [
+        "export:21:2"
+      ],
+      "status": "UNIQUE_LABEL"
+    },
+    {
+      "provider_label": "requesty ✅ 20 rpm, 200 rpd across all free models",
+      "alias": "google/gemma-4-31b-it",
+      "live_rows": [
+        35
+      ],
+      "export_ids": [
+        "export:21:1"
+      ],
+      "status": "UNIQUE_LABEL"
+    },
+    {
+      "provider_label": "requesty ✅ 20 rpm, 200 rpd across all free models",
+      "alias": "nemortron requesty 1m-contex",
+      "live_rows": [
+        78
+      ],
+      "export_ids": [
+        "export:21:0"
+      ],
+      "status": "UNIQUE_LABEL"
+    },
+    {
+      "provider_label": "see lion ✅ 10rpm",
+      "alias": "sealion coding",
+      "live_rows": [
+        95
+      ],
+      "export_ids": [
+        "export:10:0"
+      ],
+      "status": "UNIQUE_LABEL"
+    },
+    {
+      "provider_label": "see lion ✅ 10rpm",
+      "alias": "sealion documenting chat",
+      "live_rows": [
+        96
+      ],
+      "export_ids": [
+        "export:10:1"
+      ],
+      "status": "UNIQUE_LABEL"
+    },
+    {
+      "provider_label": "tokenharbor",
+      "alias": "mimo-v2.5:free",
+      "live_rows": [
+        70
+      ],
+      "export_ids": [],
+      "status": "LIVE_ONLY"
+    },
+    {
+      "provider_label": "tokenharbor",
+      "alias": "mimo-v2.6-flash:free",
+      "live_rows": [
+        71
+      ],
+      "export_ids": [],
+      "status": "LIVE_ONLY"
+    },
+    {
+      "provider_label": "tokenrouter",
+      "alias": "tr-nemotron-free",
+      "live_rows": [],
+      "export_ids": [
+        "export:0:0"
+      ],
+      "status": "EXPORT_ONLY"
+    },
+    {
+      "provider_label": "uno",
+      "alias": "3 gemini uno",
+      "live_rows": [
+        0
+      ],
+      "export_ids": [
+        "export:9:4"
+      ],
+      "status": "UNIQUE_LABEL"
+    },
+    {
+      "provider_label": "uno",
+      "alias": "6 gpt uno",
+      "live_rows": [
+        1
+      ],
+      "export_ids": [
+        "export:9:2"
+      ],
+      "status": "UNIQUE_LABEL"
+    },
+    {
+      "provider_label": "uno",
+      "alias": "gemini 3.6 uno",
+      "live_rows": [
+        23
+      ],
+      "export_ids": [
+        "export:9:5"
+      ],
+      "status": "UNIQUE_LABEL"
+    },
+    {
+      "provider_label": "uno",
+      "alias": "glm uno",
+      "live_rows": [
+        30
+      ],
+      "export_ids": [
+        "export:9:3"
+      ],
+      "status": "UNIQUE_LABEL"
+    },
+    {
+      "provider_label": "uno",
+      "alias": "kimi uno",
+      "live_rows": [
+        65
+      ],
+      "export_ids": [
+        "export:9:0"
+      ],
+      "status": "UNIQUE_LABEL"
+    },
+    {
+      "provider_label": "uno",
+      "alias": "luna uno",
+      "live_rows": [
+        67
+      ],
+      "export_ids": [
+        "export:9:1"
+      ],
+      "status": "UNIQUE_LABEL"
+    },
+    {
+      "provider_label": "vaaya ✅ 200,000tpd deepsick-1m gpt-oss-128k 30rpm",
+      "alias": "deep vaaya",
+      "live_rows": [
+        15
+      ],
+      "export_ids": [
+        "export:13:1"
+      ],
+      "status": "UNIQUE_LABEL"
+    },
+    {
+      "provider_label": "vaaya ✅ 200,000tpd deepsick-1m gpt-oss-128k 30rpm",
+      "alias": "google/gemma-4-26b-a4b-it:free",
+      "live_rows": [
+        34
+      ],
+      "export_ids": [
+        "export:13:3"
+      ],
+      "status": "UNIQUE_LABEL"
+    },
+    {
+      "provider_label": "vaaya ✅ 200,000tpd deepsick-1m gpt-oss-128k 30rpm",
+      "alias": "oss vaaya",
+      "live_rows": [
+        80
+      ],
+      "export_ids": [
+        "export:13:2"
+      ],
+      "status": "UNIQUE_LABEL"
+    },
+    {
+      "provider_label": "vaaya ✅ 200,000tpd deepsick-1m gpt-oss-128k 30rpm",
+      "alias": "qwen vaaya",
+      "live_rows": [
+        84
+      ],
+      "export_ids": [
+        "export:13:5"
+      ],
+      "status": "UNIQUE_LABEL"
+    },
+    {
+      "provider_label": "vaaya ✅ 200,000tpd deepsick-1m gpt-oss-128k 30rpm",
+      "alias": "vaaya",
+      "live_rows": [
+        101
+      ],
+      "export_ids": [
+        "export:13:0"
+      ],
+      "status": "UNIQUE_LABEL"
+    },
+    {
+      "provider_label": "vaaya ✅ 200,000tpd deepsick-1m gpt-oss-128k 30rpm",
+      "alias": "whisper vaaya",
+      "live_rows": [
+        102
+      ],
+      "export_ids": [
+        "export:13:4"
+      ],
+      "status": "UNIQUE_LABEL"
+    },
+    {
+      "provider_label": "wowrouter 1000rmp",
+      "alias": "meta/muse-ember-1.1:free",
+      "live_rows": [],
+      "export_ids": [
+        "export:17:2"
+      ],
+      "status": "EXPORT_ONLY"
+    },
+    {
+      "provider_label": "wowrouter 1000rmp",
+      "alias": "moonshotai/kimi-k3.1-pro:free",
+      "live_rows": [],
+      "export_ids": [
+        "export:17:0"
+      ],
+      "status": "EXPORT_ONLY"
+    },
+    {
+      "provider_label": "wowrouter 1000rmp",
+      "alias": "nvidia/nemotron-3-ultra-550b-a55b:free",
+      "live_rows": [],
+      "export_ids": [
+        "export:17:3"
+      ],
+      "status": "EXPORT_ONLY"
+    },
+    {
+      "provider_label": "wowrouter 1000rmp",
+      "alias": "openrouter/free",
+      "live_rows": [],
+      "export_ids": [
+        "export:17:1"
+      ],
+      "status": "EXPORT_ONLY"
+    },
+    {
+      "provider_label": "wowrouter 1000rmp",
+      "alias": "z-ai/glm-latest:free",
+      "live_rows": [],
+      "export_ids": [
+        "export:17:4"
+      ],
+      "status": "EXPORT_ONLY"
+    },
+    {
+      "provider_label": "xai",
+      "alias": "grok-3-mini",
+      "live_rows": [
+        51
+      ],
+      "export_ids": [],
+      "status": "LIVE_ONLY"
+    },
+    {
+      "provider_label": "xai",
+      "alias": "grok-3-mini-fast",
+      "live_rows": [
+        52
+      ],
+      "export_ids": [],
+      "status": "LIVE_ONLY"
+    },
+    {
+      "provider_label": "xai",
+      "alias": "grok-4.20-0309-non-reasoning",
+      "live_rows": [
+        53
+      ],
+      "export_ids": [],
+      "status": "LIVE_ONLY"
+    },
+    {
+      "provider_label": "xai",
+      "alias": "grok-4.20-0309-reasoning",
+      "live_rows": [
+        54
+      ],
+      "export_ids": [],
+      "status": "LIVE_ONLY"
+    },
+    {
+      "provider_label": "xai",
+      "alias": "grok-4.20-multi-agent-0309",
+      "live_rows": [
+        55
+      ],
+      "export_ids": [],
+      "status": "LIVE_ONLY"
+    },
+    {
+      "provider_label": "xai",
+      "alias": "grok-4.3",
+      "live_rows": [
+        56
+      ],
+      "export_ids": [],
+      "status": "LIVE_ONLY"
+    },
+    {
+      "provider_label": "xai",
+      "alias": "grok-4.5",
+      "live_rows": [
+        57
+      ],
+      "export_ids": [],
+      "status": "LIVE_ONLY"
+    },
+    {
+      "provider_label": "xai",
+      "alias": "grok-4.6",
+      "live_rows": [
+        58
+      ],
+      "export_ids": [],
+      "status": "LIVE_ONLY"
+    },
+    {
+      "provider_label": "xai",
+      "alias": "grok-4.7",
+      "live_rows": [
+        59
+      ],
+      "export_ids": [],
+      "status": "LIVE_ONLY"
+    },
+    {
+      "provider_label": "xai",
+      "alias": "grok-4.7-build-fast",
+      "live_rows": [
+        60
+      ],
+      "export_ids": [],
+      "status": "LIVE_ONLY"
+    },
+    {
+      "provider_label": "xai",
+      "alias": "grok-build-0.1",
+      "live_rows": [
+        61
+      ],
+      "export_ids": [],
+      "status": "LIVE_ONLY"
+    },
+    {
+      "provider_label": "xai",
+      "alias": "grok-composer-2.5-fast",
+      "live_rows": [
+        62
+      ],
+      "export_ids": [],
+      "status": "LIVE_ONLY"
+    },
+    {
+      "provider_label": "xi",
+      "alias": "claude-fable-5",
+      "live_rows": [],
+      "export_ids": [
+        "export:37:3"
+      ],
+      "status": "EXPORT_ONLY"
+    },
+    {
+      "provider_label": "xi",
+      "alias": "claude-fable-5-1",
+      "live_rows": [],
+      "export_ids": [
+        "export:37:2"
+      ],
+      "status": "EXPORT_ONLY"
+    },
+    {
+      "provider_label": "xi",
+      "alias": "claude-fable-5-2",
+      "live_rows": [],
+      "export_ids": [
+        "export:37:0"
+      ],
+      "status": "EXPORT_ONLY"
+    },
+    {
+      "provider_label": "xi",
+      "alias": "claude-haiku-4-5-20251001",
+      "live_rows": [],
+      "export_ids": [
+        "export:37:14"
+      ],
+      "status": "EXPORT_ONLY"
+    },
+    {
+      "provider_label": "xi",
+      "alias": "claude-haiku-5-5",
+      "live_rows": [],
+      "export_ids": [
+        "export:37:15"
+      ],
+      "status": "EXPORT_ONLY"
+    },
+    {
+      "provider_label": "xi",
+      "alias": "claude-mythos-5-2",
+      "live_rows": [],
+      "export_ids": [
+        "export:37:1"
+      ],
+      "status": "EXPORT_ONLY"
+    },
+    {
+      "provider_label": "xi",
+      "alias": "claude-opus-4-5-20251101",
+      "live_rows": [],
+      "export_ids": [
+        "export:37:4"
+      ],
+      "status": "EXPORT_ONLY"
+    },
+    {
+      "provider_label": "xi",
+      "alias": "claude-opus-4-6",
+      "live_rows": [],
+      "export_ids": [
+        "export:37:5"
+      ],
+      "status": "EXPORT_ONLY"
+    },
+    {
+      "provider_label": "xi",
+      "alias": "claude-opus-4-7",
+      "live_rows": [],
+      "export_ids": [
+        "export:37:6"
+      ],
+      "status": "EXPORT_ONLY"
+    },
+    {
+      "provider_label": "xi",
+      "alias": "claude-opus-4-8",
+      "live_rows": [],
+      "export_ids": [
+        "export:37:7"
+      ],
+      "status": "EXPORT_ONLY"
+    },
+    {
+      "provider_label": "xi",
+      "alias": "claude-opus-5",
+      "live_rows": [],
+      "export_ids": [
+        "export:37:9"
+      ],
+      "status": "EXPORT_ONLY"
+    },
+    {
+      "provider_label": "xi",
+      "alias": "claude-opus-5-5",
+      "live_rows": [],
+      "export_ids": [
+        "export:37:8"
+      ],
+      "status": "EXPORT_ONLY"
+    },
+    {
+      "provider_label": "xi",
+      "alias": "claude-sonnet-4-5-20250929",
+      "live_rows": [],
+      "export_ids": [
+        "export:37:13"
+      ],
+      "status": "EXPORT_ONLY"
+    },
+    {
+      "provider_label": "xi",
+      "alias": "claude-sonnet-4-6",
+      "live_rows": [],
+      "export_ids": [
+        "export:37:12"
+      ],
+      "status": "EXPORT_ONLY"
+    },
+    {
+      "provider_label": "xi",
+      "alias": "claude-sonnet-5",
+      "live_rows": [],
+      "export_ids": [
+        "export:37:11"
+      ],
+      "status": "EXPORT_ONLY"
+    },
+    {
+      "provider_label": "xi",
+      "alias": "claude-sonnet-5-5",
+      "live_rows": [],
+      "export_ids": [
+        "export:37:10"
+      ],
+      "status": "EXPORT_ONLY"
+    },
+    {
+      "provider_label": "xkiro 1m-daily",
+      "alias": "qwen/qwen3.8-max-preview:free",
+      "live_rows": [
+        88
+      ],
+      "export_ids": [
+        "export:31:2"
+      ],
+      "status": "UNIQUE_LABEL"
+    },
+    {
+      "provider_label": "xkiro 1m-daily",
+      "alias": "qwen/qwen3.8-max:free",
+      "live_rows": [
+        89
+      ],
+      "export_ids": [
+        "export:31:1"
+      ],
+      "status": "UNIQUE_LABEL"
+    },
+    {
+      "provider_label": "xkiro 1m-daily",
+      "alias": "qwen/qwen3.8-omni-flash:free",
+      "live_rows": [
+        90
+      ],
+      "export_ids": [
+        "export:31:0"
+      ],
+      "status": "UNIQUE_LABEL"
+    },
+    {
+      "provider_label": "xkiro 1m-daily",
+      "alias": "recursive/flint-v1.1:free",
+      "live_rows": [
+        94
+      ],
+      "export_ids": [
+        "export:31:5"
+      ],
+      "status": "UNIQUE_LABEL"
+    },
+    {
+      "provider_label": "xkiro 1m-daily",
+      "alias": "stealth/glyph-cluster:free",
+      "live_rows": [],
+      "export_ids": [
+        "export:31:3"
+      ],
+      "status": "EXPORT_ONLY"
+    },
+    {
+      "provider_label": "xkiro 1m-daily",
+      "alias": "stealth/iceman:free",
+      "live_rows": [
+        99
+      ],
+      "export_ids": [
+        "export:31:4"
+      ],
+      "status": "UNIQUE_LABEL"
+    },
+    {
+      "provider_label": "zro",
+      "alias": "deepseek-v4.1-flash",
+      "live_rows": [
+        16
+      ],
+      "export_ids": [],
+      "status": "LIVE_ONLY"
+    },
+    {
+      "provider_label": "UNKNOWN",
+      "alias": "astra xi",
+      "live_rows": [],
+      "export_ids": [
+        "export:35:1"
+      ],
+      "status": "EXPORT_ONLY"
+    },
+    {
+      "provider_label": "UNKNOWN",
+      "alias": "gpt-6.3-astra",
+      "live_rows": [],
+      "export_ids": [
+        "export:35:0"
+      ],
+      "status": "EXPORT_ONLY"
+    }
+  ],
   "dispatch_enabled": false,
   "unresolved_live": [
     "@makers/deepseek-flash",

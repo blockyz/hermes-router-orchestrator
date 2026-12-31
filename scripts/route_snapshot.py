@@ -15,7 +15,11 @@ CONTRACT = "Hermes-Initial-Model-Intelligence-Scoring-Contract-v1.0.md"
 
 
 def build(data):
-    live = {(r["owner"], r["alias"]) for r in data["live"]}
+    indices = defaultdict(list)
+    exports = defaultdict(list)
+    for i, row in enumerate(data["live"]):
+        indices[row["owner"], row["alias"]].append(i)
+    live = set(indices)
     matched = set()
     routes = []
     for group, item in enumerate(data["export"]):
@@ -28,6 +32,7 @@ def build(data):
         for index, pair in enumerate(item["models"]):
             alias, _, upstream = pair.partition(" -> ")
             key = (item["name"], alias)
+            exports[key].append(f"export:{group}:{index}")
             if key in live:
                 matched.add(key)
             routes.append(
@@ -52,6 +57,18 @@ def build(data):
                     ),
                 }
             )
+    reconciliation = []
+    for owner, alias in sorted(live | set(exports), key=repr):
+        rows = indices[owner, alias]
+        ids = exports[owner, alias]
+        if not rows or not ids:
+            status = "EXPORT_ONLY" if ids else "LIVE_ONLY"
+        else:
+            status = "UNIQUE_LABEL" if len(rows) == len(ids) == 1 else "AMBIGUOUS"
+        reconciliation.append({
+            "provider_label": owner or "UNKNOWN", "alias": alias,
+            "live_rows": rows, "export_ids": ids, "status": status,
+        })
     historical = {}
     for row in data["registry"]:
         for category, value in row["legacy_checks"].items():
@@ -93,6 +110,7 @@ def build(data):
         ).hexdigest(),
         "date": data["date"],
         "routes": routes,
+        "reconciliation": reconciliation,
         "dispatch_enabled": False,
         "unresolved_live": sorted(alias for owner, alias in live - matched),
         "unresolved_bindings": [

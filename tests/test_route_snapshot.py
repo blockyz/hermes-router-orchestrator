@@ -2,6 +2,22 @@ import json
 from pathlib import Path
 
 
+def test_duplicate_bindings_are_not_unique():
+    from scripts.route_snapshot import build
+
+    data = json.loads(Path("docs/route-input.json").read_text(encoding="utf8"))
+    data["live"] = [{"owner": owner, "alias": "x"} for owner in ("a", "b", "b", "c", "d")]
+    data["export"] = [dict(data["export"][0], name=owner, models=["x"], disabled=None)
+                      for owner in ("a", "a", "b", "c", "e")]
+    result = build(data)
+    assert [(r["provider_label"], r["status"]) for r in result["reconciliation"]] == [
+        ("a", "AMBIGUOUS"), ("b", "AMBIGUOUS"), ("c", "UNIQUE_LABEL"),
+        ("d", "LIVE_ONLY"), ("e", "EXPORT_ONLY")]
+    assert sum(len(r["live_rows"]) for r in result["reconciliation"]) == 5
+    assert sum(len(r["export_ids"]) for r in result["reconciliation"]) == 5
+    assert all(r["upstream"] == r["disabled"] == "UNKNOWN" for r in result["routes"])
+
+
 def test_snapshot():
     from scripts.route_snapshot import build
 
