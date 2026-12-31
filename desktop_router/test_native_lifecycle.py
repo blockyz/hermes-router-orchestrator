@@ -61,6 +61,10 @@ def native(tmp_path):
 
     class Guard:
         settled = False
+        fully_settled = True
+
+        def settlement_complete(self, result):
+            return self.fully_settled
 
         def bind_handle(self, handle):
             events.append("bind")
@@ -247,3 +251,26 @@ print('installed public lifecycle import/signatures and no-parent rejection veri
                           capture_output=True, text=True, check=False)
     assert proc.returncode == 0, proc.stderr
     assert "verified" in proc.stdout
+
+@pytest.mark.parametrize("state", ["SUCCEEDED", "FAILED", "CANCELLED", "INTERRUPTED"])
+def test_terminal_child_does_not_release_unsettled_wire_guard(native, state):
+    n = native
+    n.service.state = state
+    n.guard.fully_settled = False
+    n.guard.settled = True
+    n.adapter.launch(n.binding, "goal")
+    outcome = n.adapter.result(n.binding)
+    assert outcome.result.terminal_state == state
+    assert not outcome.fallback_eligible
+    assert "disarm" not in n.events
+    n.guard.fully_settled = True
+    n.adapter.result(n.binding)
+    assert "disarm" in n.events
+
+
+def test_missing_settlement_callback_blocks_before_native_launch(native):
+    n = native
+    n.guard.settlement_complete = None
+    with pytest.raises(NativeUnavailable, match="settlement"):
+        n.adapter.launch(n.binding, "goal")
+    assert "launch" not in n.events

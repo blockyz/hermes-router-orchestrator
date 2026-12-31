@@ -11,7 +11,13 @@
 - همه عملکردهای قابل انتساب ثبت شوند: Model، Provider، Task، فراخوانی/ادامه، مصرف ACTUAL/ESTIMATED/UNKNOWN، زمان، خطا، fallback، نتیجه و پذیرش. ارزیابی اولیه و شواهد قبلی را دوباره اجرا نکن؛ فقدان انعکاس در `HERMES_HOME/skills/model-routing-policy/registry.json` و نمایش `previous tasks: 0/5` باید تا producer و مصرف‌کننده ردیابی و اصلاح شود، بدون جعل امتیاز یا فعال‌سازی خودکار.
 - منبع حقیقی فقط `X:\hermes-router-orchestrator`، شاخه `master`، مقصد `origin/master`. نصب پروفایل منبع توسعه نیست. پایان هر تحویل: تست واقعی، به‌روزرسانی همین یادداشت، commit/push مجاز و تطبیق SHA راه‌دور؛ کار قبلی حفظ شود.
 
-## وضعیت ادامه از a91257b — اجرای CLI بومی فقط
+## checkpoint جاری از b04fcba
+
+منبع X:/hermes-router-orchestrator، master؛ شروع b04fcbabd76c555d9432d00f69485dc6d3d746a7 با درخت تمیز و upstream origin/master. انتشار adapter/probe در همین SHA واقعاً انجام شده بود؛ عبارت «مرحله بعد» در بخش قبلی تاریخی است. note کامل و اسناد الزامی خوانده شدند.
+
+یک اشکال ایمنی adapter غیرفعال بازتولید و رفع شد: terminal بودن child حتی SUCCEEDED/CANCELLED/INTERRUPTED اثبات تسویه همه ارسال/اثرها نبود ولی guard آزاد می‌شد. پنج تست RED واقعی، سپس الزام callback مستقل settlement_complete پیش از launch و پیش از آزادسازی هر terminal؛ بدون تسویه، UNKNOWN و guard حفظ و fallback ممنوع است. هیچ retry یا اجرای جایگزین افزوده نشد. `python3 -m pytest -q desktop_router/test_native_lifecycle.py desktop_router/test_native.py tests/test_native_boundary_probe.py --tb=short`: **34 passed در 2.91s**، Ruff دو فایل سالم. این component repair است، نه پذیرش CLI زنده یا رفع شکاف API. runtime نصب، سایت و Provider دست‌نخورده؛ امتیاز و فرمول بدون تغییر. مرز پشتیبانی‌شده هر ارسال و اتصال runtime همچنان باز؛ Product Complete: NO. هیچ Docker/WSL/Desktop لازم یا استفاده نشد.
+
+## وضعیت ادامه از a91257b (تاریخی) — اجرای CLI بومی فقط
 
 دستور تازه مالک برای رفع موانع و ادامه بدون توقف، حفظ رفتار بومی و push master دریافت شد. مبنا `a91257b828f6e5c2d374ed1766645e9e69d1030f`؛ درخت شروع تمیز. تأکید CLI نه Desktop و عدم نیاز Docker/WSL در AGENTS، Product Definition/Contract، راهنمای CLI و خود Skill اضافه شد؛ دو تست قرارداد اسناد ابتدا RED سپس GREEN (0.59s). CMD واقعی `where hermes.exe`، `hermes.exe --version` و `hermes.exe chat --help`: exit 0، Hermes 1.1.2 Python 3.14.9؛ CLI native max-turns پیش‌فرض بدون سقف و run-budget اختیاری است. این preflight است نه پذیرش اجرای Skill.
 

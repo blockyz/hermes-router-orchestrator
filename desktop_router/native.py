@@ -78,7 +78,10 @@ class NativeIntegration:
     boundary *before launch*, keyed by parent+correlation, and keeps it armed
     until exit. Its guard.bind_handle(handle) atomically adds the native child
     identity without opening a send-before-bind window. guard.exhausted(result)
-    returns True only for definitive exhausted, fully settled failure. These
+    returns True only for definitive exhausted, fully settled failure.
+    guard.settlement_complete(result) must independently prove every send/effect
+    settled before ANY terminal child releases enforcement, including success,
+    cancellation and interruption. These
     callbacks must delegate existing Scheduler/Resource Coordination/ledger
     APIs, never implement a retry loop or grant planner authority.
     """
@@ -156,8 +159,9 @@ class NativeLifecycleAdapter:
             try:
                 scope = self.integration.install(self.service, binding)
                 guard = scope.__enter__()
-                if not callable(getattr(guard, "bind_handle", None)) or not callable(getattr(guard, "exhausted", None)):
-                    raise NativeUnavailable("Integration lacks child binding or definitive exhaustion settlement")
+                if not all(callable(getattr(guard, name, None)) for name in
+                           ("bind_handle", "exhausted", "settlement_complete")):
+                    raise NativeUnavailable("Integration lacks child binding or definitive send/effect settlement")
                 handle = self.service.launch(request)
                 self._validate_handle(binding, handle)
                 guard.bind_handle(handle)
@@ -202,7 +206,10 @@ class NativeLifecycleAdapter:
             state = _state(_field(result, "terminal_state"))
             if not _field(result, "ready"):
                 return NativeOutcome(result)
-            if state not in {"SUCCEEDED", "FAILED", "CANCELLED", "INTERRUPTED"}:
+            if (state not in {"SUCCEEDED", "FAILED", "CANCELLED", "INTERRUPTED"}
+                    or guard.settlement_complete(result) is not True):
+                # Child termination does not establish wire/effect settlement.
+                # Retain enforcement even on apparent success or cancellation.
                 self._update(binding.correlation, "UNKNOWN")
                 return NativeOutcome(result)
             eligible = state == "FAILED" and guard.exhausted(result) is True

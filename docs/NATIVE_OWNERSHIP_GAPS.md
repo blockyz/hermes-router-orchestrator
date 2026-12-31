@@ -40,6 +40,10 @@ Acceptance is native Windows **CLI in CMD/PowerShell only**, not Hermes Desktop;
 
 Independent repair: removed the arbitrary 8000-character objective/expected/CSV text ceiling in both graph/legacy Worker intake. Exact input text is retained; real context/route fit remains required. Three reproductions first failed Invalid child; after repair, 60 combined tests passed in 55.26 s (request-text, managed, methods, routing, owner contract). Owner contract tests protect CLI-only/no Docker/WSL and fixture/native ownership guidance. Source dispatch plugin was not synced or restarted. Token/iteration/fixture restrictions and full native execution integration remain open, not hidden by these narrower passes.
 
+## Follow-up: terminal child is not settled wire/effects
+
+Inactive adapter repair: require trusted `guard.settlement_complete(result)` before releasing enforcement for **any** native terminal state, not merely checking exhausted failure before fallback. SUCCEEDED, FAILED, CANCELLED and INTERRUPTED can coexist with unresolved auxiliary sends/effects. Missing callback blocks before native launch; false/non-True settlement retains UNKNOWN and armed guard, preserves native output unchanged, and denies fallback. Five focused tests failed before the repair. Combined native original/lifecycle/probe tests: **34 passed in 2.91 s**, Ruff clean. No installed activation or CLI execution acceptance; remaining external seam unchanged.
+
 ## Registry versus conversation checklist
 
 The initial static assessment exists in `docs/route-input.json` and `docs/route-snapshot.json`; `scripts/route_snapshot.py` only writes the latter. Installed Registry has historical benchmark/phase1c/phase1d evidence but no `evaluation`. Inventory projection in `skills/model-intelligence/worker.py` currently omits those historical objects. A metadata-only offline sync must preserve every operational field and existing score, joining exact Provider/Model identities only. No rerun or fabricated empirical score is needed.
