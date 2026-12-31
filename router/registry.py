@@ -215,10 +215,11 @@ def build_access_policies() -> list[AccessPolicy]:
     return policies
 
 
-def init_router_db():
-    """Initialize the router SQLite database."""
-    os.makedirs(os.path.dirname(ROUTER_DB), exist_ok=True)
-    conn = sqlite3.connect(ROUTER_DB)
+def init_router_db(db_path=None):
+    """Initialize an explicit ledger without changing process-global bindings."""
+    target = ROUTER_DB if db_path is None else str(db_path)
+    os.makedirs(os.path.dirname(target), exist_ok=True)
+    conn = sqlite3.connect(target)
     conn.execute("""CREATE TABLE IF NOT EXISTS catalog (
         model_id TEXT PRIMARY KEY, provider TEXT, credential_identity TEXT,
         alias TEXT, upstream_model_id TEXT, availability TEXT,

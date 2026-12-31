@@ -2,6 +2,10 @@
 
 Status: required external integration capability, **not implemented or requested upstream yet**. Based on fresh official documentation/installed-source review on 2026-12-31 at Router baseline `d507684650124314089da8c40c04a8eda63431da`. [Backlog PC2](PRODUCT_COMPLETION_BACKLOG.md) · [gap report](NATIVE_OWNERSHIP_GAPS.md).
 
+## Latest owner decision
+
+The global every-backend interception prerequisite below is superseded for native integration by the simplified decision in PRODUCT_CONTRACT.md. This document remains a precise higher-coverage upstream proposal, not a reason to stop all route-specific integration. Known physical rate limits must still be enforced by an actual native/provider/transport boundary; telemetry alone is not enforcement.
+
 ## Reuse what already exists
 
 Public `ctx.subagent_lifecycle.launch` supports explicit configured provider/model selection before child construction. Pinned children do **not** inherit the parent's cross-provider fallback chain. Thus lack of a separate fallback-policy field does not mean absence of all fallback control. Keep native same-route retries and verify pinned-child behavior; do not request a second fallback engine. Exact account/endpoint/shared-pool binding and auxiliary/credential rotation remain separate predicates.

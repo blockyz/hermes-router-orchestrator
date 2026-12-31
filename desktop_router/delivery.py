@@ -210,6 +210,18 @@ class Turn:
                        'run TEXT,request TEXT,model TEXT,provider TEXT,retry_count INTEGER,'
                        'outcome TEXT,status INTEGER,input_tokens INTEGER,output_tokens INTEGER,'
                        'duration REAL,observed TEXT DEFAULT CURRENT_TIMESTAMP,PRIMARY KEY(run,request))')
+            # Keep the old one-row projection for existing readers, but never
+            # overwrite the event stream: native retries can reuse request IDs.
+            db.execute('CREATE TABLE IF NOT EXISTS native_api_events('
+                       'id INTEGER PRIMARY KEY,run TEXT,request TEXT,model TEXT,provider TEXT,'
+                       'retry_count INTEGER,outcome TEXT,status INTEGER,input_tokens INTEGER,'
+                       'output_tokens INTEGER,duration REAL,observed TEXT DEFAULT CURRENT_TIMESTAMP)')
+            db.execute('INSERT INTO native_api_events(run,request,model,provider,retry_count,outcome,status,'
+                       'input_tokens,output_tokens,duration) VALUES(?,?,?,?,?,?,?,?,?,?)',
+                       (self.run, digest(request), event.get('model'), event.get('provider'),
+                        event.get('retry_count'), outcome, event.get('status_code'),
+                        usage.get('input_tokens', usage.get('prompt_tokens')),
+                        usage.get('output_tokens', usage.get('completion_tokens')), event.get('api_duration')))
             db.execute('INSERT INTO native_api(run,request,model,provider,retry_count,outcome,status,'
                        'input_tokens,output_tokens,duration) VALUES(?,?,?,?,?,?,?,?,?,?) '
                        'ON CONFLICT(run,request) DO UPDATE SET outcome=excluded.outcome,'
@@ -292,6 +304,22 @@ class Turn:
 
 def main_allowed(text):
     return isinstance(text, str) and text.split(maxsplit=2)[:2] == [COMMAND, "--allow-main"]
+
+
+def invocation_text(value):
+    """Normalize only the native Hermes Skill envelope, not arbitrary content."""
+    if not isinstance(value, str):
+        return ""
+    value = value.strip()
+    if value.startswith('[IMPORTANT: The user has invoked the "advanced-router-orc" skill,'):
+        from session_rules.turns import describe_skill_invocation
+
+        return describe_skill_invocation(value, separator=" ") or ""
+    return value
+
+
+def native_requested(value):
+    return invocation_text(value).split(maxsplit=2)[:2] == [COMMAND, "--native"]
 
 
 def explicit(value):
@@ -424,6 +452,14 @@ def install(loop):
             and text.strip()
             and not text.strip().startswith("/")
         )
+        if native_requested(text):
+            # Public lifecycle delivery belongs to the native parent. The legacy
+            # fixture output-replacement gate must not intercept this lane.
+            clear = active.set(None)
+            try:
+                return original(agent, user_message, *args, **kw)
+            finally:
+                active.reset(clear)
         if not (explicit(user_message) or explicit(text) or follow):
             clear = active.set(None)
             try:

@@ -185,8 +185,9 @@ class ScheduleDecision:
 # ---------------------------------------------------------------------------
 
 class Scheduler:
-    def __init__(self, db_path: str = ROUTER_DB, shadow_mode: bool = False):
+    def __init__(self, db_path: str = ROUTER_DB, shadow_mode: bool = False, *, state_provider=None):
         self.db_path = db_path
+        self._state_provider = state_provider
         self.shadow_mode = shadow_mode
         self._created: set[str] = set()
         self.main_model: str | None = None
@@ -197,6 +198,10 @@ class Scheduler:
         self.excluded: tuple[str, str] | None = None
         self.pinned_route: tuple[str, str, str, str] | None = None
         self.resume_reservation: str | None = None
+
+    def _state(self):
+        """Trusted in-process projection; legacy callers retain file snapshots."""
+        return self._state_provider() if self._state_provider is not None else snapshot()
 
     @contextmanager
     def _transaction(self, *, claim: bool = False):
@@ -285,7 +290,7 @@ class Scheduler:
                         c.rejection_reasons.append("main_held_in_reserve")
                 quota_ok = specialists
         quota_ok = self._rank_by_quality(quota_ok, contract)
-        overlay = snapshot().get("overlay", {}) if self.inventory_order else {}
+        overlay = self._state().get("overlay", {}) if self.inventory_order else {}
         priority = overlay.get("tasks", {}).get(contract.task_class, overlay.get("priority", []))
         if priority:
             quota_ok.sort(key=lambda c: next((i for i, key in enumerate(priority)
@@ -391,7 +396,7 @@ class Scheduler:
     def _filter_eligible(self, candidates: list, contract: TaskContract) -> list:
         """Filter candidates by eligibility requirements."""
         eligible = []
-        state = snapshot()
+        state = self._state()
         for c in candidates:
             # 1. Not disabled
             if c.disabled:
@@ -520,7 +525,7 @@ class Scheduler:
             return self.inventory_order.index(c.model_id) if self.inventory_order else c.model_id
 
         if self.inventory_order:
-            self._apply_evaluations(eligible, snapshot().get("evaluations", {}))
+            self._apply_evaluations(eligible, self._state().get("evaluations", {}))
         # Check comparability
         comparable = [c for c in eligible if c.quality_comparable]
         all_comparable = len(comparable) == len(eligible) and len(eligible) > 0
@@ -556,7 +561,7 @@ class Scheduler:
     def _pool_open(self, conn, pool, now):
         active = self._active_count(conn, pool, now)
         if self.inventory_order:
-            return available(conn, pool, snapshot().get("allocations", {}).get(pool), active)
+            return available(conn, pool, self._state().get("allocations", {}).get(pool), active)
         if pool == "uno-free":
             # Low-level reservation API: never turn six aliases into six slots.
             cutoff = (now - timedelta(seconds=60)).strftime("%Y-%m-%dT%H:%M:%SZ")
@@ -580,7 +585,7 @@ class Scheduler:
                         candidate.rejection_reasons.append("existing_attempt_not_resumable")
                         continue
                     active = max(0, self._active_count(conn, row[1], datetime.now(UTC)) - 1)
-                    if self.inventory_order and not available(conn, row[1], snapshot().get("allocations", {}).get(row[1]), active):
+                    if self.inventory_order and not available(conn, row[1], self._state().get("allocations", {}).get(row[1]), active):
                         continue
                     eligible.append(candidate)
                     continue
@@ -597,7 +602,7 @@ class Scheduler:
                     if self.inventory_order and (candidate.model_id != self.main_model or len(ranked) == 1):
                         pool = candidate.quota_identity
                         if (contract.constraints or {}).get("wait") and available(
-                            conn, pool, snapshot().get("allocations", {}).get(pool),
+                            conn, pool, self._state().get("allocations", {}).get(pool),
                             self._active_count(conn, pool, datetime.now(UTC)), window_wait=True,
                         ):
                             self.waitable = True
@@ -885,7 +890,7 @@ class Scheduler:
             if self.inventory_order:
                 pool = conn.execute("SELECT quota_identity FROM quota_reservations WHERE id=?",
                                     (reservation_id,)).fetchone()[0]
-                state = snapshot()
+                state = self._state()
                 if "overlay" in state:
                     from router.intelligence import current, denied
                     model = conn.execute("SELECT model_id FROM quota_reservations WHERE id=?", (reservation_id,)).fetchone()[0]

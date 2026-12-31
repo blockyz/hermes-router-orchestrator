@@ -27,6 +27,8 @@ Historical reports, dated checkpoints, source snapshots and engineering evidence
 
 Current verification and operator references:
 
+- [Native integration checkpoint](NATIVE_INTEGRATION_CHECKPOINT.md) — connected native AGENTIC lane, current regression and unresolved settlement/mode/CLI gates
+
 - [Native send SDK requirements](NATIVE_SEND_SDK_REQUIREMENTS.md) — fresh pinning/Relay findings, missing mandatory seam and offline acceptance contract
 
 - [Product completion backlog](PRODUCT_COMPLETION_BACKLOG.md) — current dependencies, concrete closure evidence and unestablished 98% target

@@ -116,8 +116,16 @@ SCHEMA["parameters"]["properties"]["contract"]["oneOf"].append({
 })
 
 
+SCHEMA["parameters"]["properties"]["contract"]["oneOf"].append({
+    "type": "object", "additionalProperties": False, "required": ["native"],
+    "description": "Public native Hermes AGENTIC lifecycle; use with explicit --native invocation. Semantic acceptance remains UNVERIFIED unless independently checked.",
+    "properties": {"native": {"enum": [True]}},
+})
+
+
 def register(ctx):
     from .delivery import main_allowed
+    from .delivery import native_requested as delivery_native_requested
 
     turns = {}
     host = False
@@ -132,6 +140,7 @@ def register(ctx):
         turns = delivery.install(conversation_loop)
         host = True
     pending = {}
+    native_turns = set()
     checked = {}
     lock = Lock()
 
@@ -152,7 +161,12 @@ def register(ctx):
             text = describe_skill_invocation(text, separator=" ") or ""
         with lock:
             checked.pop(session_id, None)
+            native_turns.difference_update({key for key in native_turns if key[0] == session_id})
             previous, expiry, _ = pending.pop(session_id, (None, 0, False))
+            if delivery_native_requested(text):
+                native_turns.add((session_id, turn_id))
+                pending[session_id] = (turn_id, float("inf"), False)
+                return
             if host:
                 active_turn = turns.get((session_id, turn_id))
                 if active_turn and not active_turn.bare:
@@ -194,6 +208,9 @@ def register(ctx):
                     "action": "block",
                     "message": "Explicit /advanced-router-orc required",
                 }
+            native_lane = (session_id, turn_id) in native_turns
+            if (args.get("contract") == {"native": True}) != native_lane:
+                return {"action": "block", "message": "Native execution requires explicit --native invocation and native contract"}
             checked[session_id] = (
                 tool_call_id,
                 json.dumps(args, sort_keys=True),
@@ -216,6 +233,28 @@ def register(ctx):
         ):
             return json.dumps({"error": "No checked invocation"})
         try:
+            if args.get("contract") == {"native": True}:
+                from hermes_constants import get_hermes_home
+
+                home = get_hermes_home().resolve()
+                state = home / "advanced-router-runtime"
+                state.mkdir(exist_ok=True)
+                # Installed runtime modules are packaged beside this plugin.
+                runtime = str(Path(__file__).resolve().parent / "runtime")
+                if runtime not in sys.path:
+                    sys.path.insert(0, runtime)
+                from .native_entry import invoke
+                from .native_inventory import prepare
+
+                scheduler, bindings = prepare(home / "skills/model-routing-policy/registry.json",
+                                              state / "router.db")
+                if not bindings:
+                    return json.dumps({"status": "BLOCKED", "acceptance": "NOT_EVALUATED",
+                                       "reason": "No qualified native route binding with enforced rate evidence"})
+                result = invoke(ctx.subagent_lifecycle, scheduler, bindings, args,
+                                db_path=state / "router.db", session_id=session_id,
+                                invocation_id=json.dumps([session_id, claim[3]]))
+                return json.dumps(result)
             turn = turns.get((session_id, claim[3]))
             if turn is None:
                 if host:

@@ -39,7 +39,8 @@ def provision(exe, env):
         if p.returncode:
             raise RuntimeError(p.stderr or p.stdout)
     plugin = HOME / 'plugins/advanced-router-orc'
-    for name in ('plugin.yaml','__init__.py','worker.py','workspace.py','project.py','delivery.py'):
+    for name in ('plugin.yaml','__init__.py','worker.py','workspace.py','project.py','delivery.py',
+                 'native.py','native_bridge.py','native_runtime.py','native_entry.py','native_inventory.py'):
         dest = plugin / name
         dest.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(ROOT / 'desktop_router' / name,dest)

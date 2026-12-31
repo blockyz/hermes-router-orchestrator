@@ -40,6 +40,12 @@ def installed_home(request, tmp_path, monkeypatch):
     return home
 
 
+def test_installed_native_modules_are_exact_source(installed_home):
+    plugin = installed_home / "plugins/advanced-router-orc"
+    for name in ('native.py', 'native_bridge.py', 'native_runtime.py', 'native_entry.py', 'native_inventory.py'):
+        assert (plugin / name).read_bytes() == (ROOT / 'desktop_router' / name).read_bytes()
+
+
 def test_installed_console_is_exact_source(installed_home):
     operator = installed_home / "plugins/advanced-router-orc/runtime/scripts/router_operator.py"
     assert operator.is_file(), "Installer omitted the trusted operator console"
@@ -47,6 +53,42 @@ def test_installed_console_is_exact_source(installed_home):
     assert (operator.parents[1] / "router/intelligence.py").read_bytes() == (
         ROOT / "router/intelligence.py"
     ).read_bytes()
+
+
+def test_installed_native_handler_bootstraps_packaged_runtime(installed_home):
+    driver = textwrap.dedent('''
+        import importlib.util
+        import json
+        import sys
+        from pathlib import Path
+        from types import SimpleNamespace
+
+        home = Path(sys.argv[1])
+        catalog = home / 'skills/model-routing-policy/registry.json'
+        catalog.parent.mkdir(parents=True, exist_ok=True)
+        catalog.write_text('{"models": []}', encoding='utf-8')
+        sys.modules['hermes_constants'] = SimpleNamespace(get_hermes_home=lambda: home)
+        sys.modules['approval.context'] = SimpleNamespace(current_tool_call_id=lambda: 'call')
+        plugin = home / 'plugins/advanced-router-orc/__init__.py'
+        spec = importlib.util.spec_from_file_location('installed_router', plugin,
+            submodule_search_locations=[str(plugin.parent)])
+        module = importlib.util.module_from_spec(spec)
+        sys.modules[spec.name] = module
+        spec.loader.exec_module(module)
+        hooks, tools = {}, {}
+        module.register(SimpleNamespace(register_hook=lambda n, f: hooks.update({n:f}),
+            register_tool=lambda **kw: tools.update(kw)))
+        ids = dict(session_id='parent', turn_id='turn', tool_call_id='call')
+        args = dict(task='work', contract={'native':True})
+        hooks['pre_llm_call'](user_message='/advanced-router-orc --native work', **ids)
+        assert hooks['pre_tool_call']('advanced_router_run', args, **ids) is None
+        result = json.loads(tools['handler'](args, session_id='parent'))
+        assert result['status'] == 'BLOCKED', result
+        import router
+        assert Path(router.__file__).resolve().is_relative_to(plugin.parent / 'runtime')
+    ''')
+    result = _isolated(installed_home, '-c', driver, installed_home)
+    assert result.returncode == 0, result.stderr or result.stdout
 
 
 def _isolated(home, *args, input=None):

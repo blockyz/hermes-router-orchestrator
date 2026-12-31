@@ -15,6 +15,10 @@ The puzzle-brick example exists only to test the explicit Skill path. Direct or 
 
 Implementation gap: the current direct-HTTP Worker, Router-executed retry schedule and constrained fixture tools do not yet implement this native execution ownership. Earlier retry-policy tests verify their stated mechanism, not native lifecycle ownership. Current initial-scope historical release conclusions do not close this gap.
 
+## Simplified native integration decision — latest owner authority
+
+The owner delegates architectural decisions to realize User Request → Skill → Successful Delivery without extra controls. Integrate the existing plugin with public native lifecycle; do not build a second retry, permission or workspace engine. Router admits launches/exposed invocations and records available telemetry; Hermes owns retries/tools/recovery. Document hidden-send coverage as UNKNOWN rather than claiming enforcement from observation. A route with a known hard physical-send rate/TPM limit is usable only when its native/provider/transport path enforces that limit; this is route-specific, not a universal blocker to native integration. Preserve >=5 effective RPM for AGENTIC, qualified Scheduler-only cross-route fallback, original acceptance and UNKNOWN no-replay. Native terminal success is execution evidence, not semantic acceptance. The prior universal every-backend interception acceptance requirement is superseded for integration, not falsely certified. Frozen scoring mathematics and exactly 15 principles are unchanged.
+
 ## Initial release boundary
 
 Only explicit `/advanced-router-orc` Skill use checks the external `advanced-router-orc` plugin through availability of `advanced_router_run` (including deferred tool discovery). If unavailable, name the plugin, offer installation on request and stop managed work. No global interception, cold Host gate, replacement plugin or installation certification. Ordinary inference is unchanged.

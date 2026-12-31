@@ -1,0 +1,199 @@
+"""Minimal native lifecycle bridge; no per-wire enforcement attestation.
+
+Inject ctx.subagent_lifecycle and a Scheduler-selected NativeBinding from trusted
+application code, never model-supplied route arguments. The caller still owns
+qualification/admission (including known RPM) and Scheduler fallback decisions.
+Native Hermes owns tools, permissions, retries and lifecycle. Telemetry coverage
+and send/effect settlement remain UNKNOWN; even FAILED is not proof of native
+retry exhaustion. This module never dispatches fallback or replays an Attempt.
+
+Only minimal attributable lifecycle evidence is stored, not conversations,
+request/output payloads or native capability-bearing handles. Unfinished intent
+is exposed as UNKNOWN on restart without modifying another live owner's record.
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import sqlite3
+from collections.abc import Mapping
+from contextlib import closing
+from dataclasses import asdict, dataclass
+from pathlib import Path
+from time import time
+from types import MappingProxyType
+
+from .native import NativeBinding, NativeUnknown
+
+_IDENTITY = ("subagent_id", "provider", "model", "parent_session_id", "correlation_id",
+             "version", "contract_version")
+
+
+def _field(value, name):
+    return value.get(name) if isinstance(value, Mapping) else getattr(value, name, None)
+
+
+def _identity(handle):
+    wire = handle.to_dict() if callable(getattr(handle, "to_dict", None)) else handle
+    if not isinstance(wire, Mapping):
+        raise NativeUnknown("Malformed native handle")
+    # The public lifecycle handle has contract_version; some facades also
+    # supply version. Validate the optional field when present, never require
+    # a synthetic field absent from the actual native dataclass.
+    result = {key: wire.get(key) for key in _IDENTITY if key != "version" or key in wire}
+    for key, value in result.items():
+        if key in {"version", "contract_version"}:
+            valid = (type(value) is int and value >= 1) or (
+                isinstance(value, str) and value.strip() and value.strip().upper() != "UNKNOWN")
+        else:
+            valid = isinstance(value, str) and value.strip() and value.strip().upper() != "UNKNOWN"
+        if not valid:
+            raise NativeUnknown("Incomplete native handle identity")
+    return result
+
+
+@dataclass(frozen=True)
+class BridgeOutcome:
+    execution_status: str
+    summary: str | None = None
+    acceptance_status: str = "UNVERIFIED"
+    result_hash: str | None = None
+    api_calls: int | None = None
+    fallback_eligible: bool = False
+    telemetry_coverage: str = "UNKNOWN"
+    settlement_status: str = "UNKNOWN"
+
+
+class NativeExecutionBridge:
+    """One launch/wait/result via injected public service, with durable dedupe.
+
+    run(binding, goal, context=None) returns BridgeOutcome. Exceptions or lost
+    visibility after intent become UNKNOWN; storage failure before intent raises
+    and performs zero launch. A duplicate Attempt raises NativeUnknown, including
+    after success: payloads are deliberately not retained for response replay.
+
+    provider_normalization is an optional trusted exact requested->returned
+    provider mapping; no implicit aliases/case folding are accepted. verifier,
+    if supplied by trusted application code, is called as (binding, native_result)
+    only on success. Exactly True means VERIFIED, exactly False means REJECTED;
+    exceptions/other values remain UNVERIFIED. Native success alone never accepts.
+    """
+
+    def __init__(self, service, db_path, *, provider_normalization=None, verifier=None):
+        self.service = service
+        self.db_path = str(db_path)
+        aliases = dict(provider_normalization or {})
+        if any(not isinstance(v, str) or not v.strip() or v.strip().upper() == "UNKNOWN"
+               for pair in aliases.items() for v in pair):
+            raise ValueError("Normalization requires explicit provider identities")
+        if verifier is not None and not callable(verifier):
+            raise TypeError("Verifier must be trusted callable")
+        self.provider_normalization = MappingProxyType(aliases)
+        self.verifier = verifier
+        with closing(sqlite3.connect(self.db_path)) as db, db:
+            db.execute("CREATE TABLE IF NOT EXISTS native_bridge_attempts ("
+                       "correlation TEXT PRIMARY KEY, binding TEXT NOT NULL, state TEXT NOT NULL, "
+                       "created_at REAL NOT NULL, updated_at REAL NOT NULL, finished_at REAL, "
+                       "native_state TEXT, result_hash TEXT, api_calls INTEGER, "
+                       "input_tokens INTEGER, output_tokens INTEGER, "
+                       "usage_status TEXT NOT NULL DEFAULT 'UNKNOWN', "
+                       "acceptance_status TEXT NOT NULL DEFAULT 'UNVERIFIED')")
+
+    def _claim(self, binding):
+        with closing(sqlite3.connect(self.db_path)) as db, db:
+            try:
+                now = time()
+                db.execute("INSERT INTO native_bridge_attempts "
+                           "(correlation,binding,state,created_at,updated_at) VALUES(?,?,?,?,?)",
+                           (binding.correlation, json.dumps(asdict(binding)), "LAUNCH_INTENT", now, now))
+            except sqlite3.IntegrityError as exc:
+                raise NativeUnknown("Attempt already retained; reconcile without replay") from exc
+
+    def _finish(self, binding, outcome, native_state=None):
+        with closing(sqlite3.connect(self.db_path)) as db, db:
+            now = time()
+            cursor = db.execute("UPDATE native_bridge_attempts SET state=?, updated_at=?, "
+                                "finished_at=?, native_state=?, result_hash=?, api_calls=?, "
+                                "acceptance_status=? WHERE correlation=? AND state='LAUNCH_INTENT'",
+                                (outcome.execution_status, now, now, native_state,
+                                 outcome.result_hash, outcome.api_calls, outcome.acceptance_status,
+                                 binding.correlation))
+            if cursor.rowcount != 1:
+                raise NativeUnknown("Durable intent missing or already finalized")
+
+    def history(self):
+        """Read-only evidence, not execution/admission/fallback permission."""
+        uri = Path(self.db_path).resolve().as_uri() + "?mode=ro"
+        with closing(sqlite3.connect(uri, uri=True)) as db:
+            db.row_factory = sqlite3.Row
+            records = [dict(row) for row in db.execute(
+                "SELECT * FROM native_bridge_attempts ORDER BY created_at,correlation")]
+        for row in records:
+            row["binding"] = json.loads(row["binding"])
+            row["recorded_state"] = row["state"]
+            if row["state"] == "LAUNCH_INTENT":
+                row["state"] = "UNKNOWN"
+            row["telemetry_coverage"] = "UNKNOWN"
+            row["settlement_status"] = "UNKNOWN"
+        return tuple(records)
+
+    def run(self, binding: NativeBinding, goal: str, *, context=None):
+        if not isinstance(binding, NativeBinding):
+            raise TypeError("Trusted selected NativeBinding required")
+        # Commit and close before the first possible native effect. This unique
+        # intent also arbitrates separate bridge instances/processes atomically.
+        self._claim(binding)
+        native_state = None
+        try:
+            request = {"goal": goal, "context": context, "role": "leaf",
+                       "provider": binding.provider, "model": binding.model,
+                       "parent_session_id": binding.parent, "correlation_id": binding.correlation,
+                       "metadata": {"router": asdict(binding)}}
+            handle = self.service.launch(request)
+            identity = _identity(handle)
+            expected = {"provider": self.provider_normalization.get(binding.provider, binding.provider),
+                        "model": binding.model, "parent_session_id": binding.parent,
+                        "correlation_id": binding.correlation}
+            if any(identity[key] != value for key, value in expected.items()):
+                raise NativeUnknown("Native selected identity mismatch")
+            self.service.wait(handle)
+            if _identity(handle) != identity:
+                raise NativeUnknown("Native launch handle mutated")
+            result = self.service.result(handle)
+            if _identity(_field(result, "handle")) != identity:
+                raise NativeUnknown("Native result identity mismatch")
+            state = _field(result, "terminal_state")
+            state = getattr(state, "value", state)
+            native_state = state if state in {"SUCCEEDED", "FAILED", "CANCELLED", "INTERRUPTED"} else None
+            status = state if _field(result, "ready") is True and state in {"SUCCEEDED", "FAILED"} else "UNKNOWN"
+            summary = _field(result, "summary") if status != "UNKNOWN" else None
+            if summary is not None and not isinstance(summary, str):
+                raise NativeUnknown("Malformed native summary")
+            # Hash only; never retain output or arbitrary result metadata in DB.
+            digest = hashlib.sha256(summary.encode()).hexdigest() if summary is not None else None
+            usage = _field(result, "usage_metadata")
+            calls = _field(usage, "api_calls")
+            calls = calls if type(calls) is int and 0 <= calls <= 2**63 - 1 else None
+            acceptance = "UNVERIFIED"
+            if status == "SUCCEEDED" and self.verifier is not None:
+                try:
+                    verified = self.verifier(binding, result)
+                    if verified is True:
+                        acceptance = "VERIFIED"
+                    elif verified is False:
+                        acceptance = "REJECTED"
+                except Exception:  # noqa: BLE001 -- verifier failure cannot imply acceptance
+                    acceptance = "UNVERIFIED"
+            outcome = BridgeOutcome(status, summary, acceptance, digest, calls)
+            self._finish(binding, outcome, native_state)
+            return outcome
+        except BaseException:  # noqa: BLE001 -- interruption after launch is UNKNOWN, never replay
+            # Launch may have created a child before raising; never retry. If
+            # persistence itself failed, original committed intent still fences
+            # restart. Do not persist exception text (may contain user secrets).
+            unknown = BridgeOutcome("UNKNOWN")
+            try:
+                self._finish(binding, unknown, native_state)
+            except (sqlite3.Error, NativeUnknown):
+                return unknown  # committed intent remains the durable no-replay fence
+            return unknown

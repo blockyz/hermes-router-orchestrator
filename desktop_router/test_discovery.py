@@ -39,6 +39,22 @@ def test_native_retry_evidence(tmp_path):
         assert 'private payload' not in str(list(db.iterdump()))
 
 
+def test_native_telemetry_is_append_only_and_redacted(tmp_path):
+    import sqlite3
+    from contextlib import closing
+
+    turn = delivery.Turn(NS(model='main'), 's', 't', tmp_path / 'router.db')
+    base = {'api_request_id': 'same-native-request', 'model': 'main', 'provider': 'custom',
+            'request_messages': ['private payload'], 'error_message': 'private failure'}
+    for retry, outcome in [(0, 'started'), (0, 'error'), (1, 'started'), (1, 'completed')]:
+        turn.record_api(outcome, dict(base, retry_count=retry))
+    with closing(sqlite3.connect(turn.db)) as db:
+        assert db.execute('SELECT retry_count,outcome FROM native_api_events ORDER BY id').fetchall() == [
+            (0, 'started'), (0, 'error'), (1, 'started'), (1, 'completed')]
+        assert 'private payload' not in str(list(db.iterdump()))
+        assert 'private failure' not in str(list(db.iterdump()))
+
+
 def test_nested_string_calls():
     assert delivery.nested_names({"calls": json.dumps([{"name": "advanced_router_run", "arguments": {}}])}) == ["advanced_router_run"]
     assert delivery.nested_names({"calls": [{"name": "terminal"}]}) == ["terminal"]
