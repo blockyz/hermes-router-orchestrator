@@ -15,7 +15,14 @@
 - [۱۵ اصل ثابت](docs/advanced-router-bible.md) و [فرمول v1.0](docs/Hermes-Initial-Model-Intelligence-Scoring-Contract-v1.0.md) تغییر نکنند. [adoption](docs/06-model-provider-intelligence-and-scoring.md) و [ممیزی](docs/SCORING_IMPLEMENTATION_AUDIT.md) وضعیت واقعی را جدا می‌کنند: محاسبات عددی پیاده‌اند، pipeline کامل empirical evidence نه؛ history عادی `quality_score: NOT_PRODUCED` است. پارامترهای PROVISIONAL کالیبره‌شده نیستند.
 - core/credential/default-profile/session/providerهای نامرتبط حفظ شوند. PiRouter/FreeAI بازنشسته، XAI و OAuthهای محفوظ فعال/benchmark نشوند. live dispatch نیازمند binding و ظرفیت/مجوز جاری است؛ تخصیص موقت تاریخی مجوز جاری یا سهمیه اثبات‌شده نیست.
 
-## checkpoint جاری — ادامه از 328ad84
+## checkpoint جاری — ادامه از a439649 (در حال اجرا)
+
+- تأکید مالک در این سشن: پذیرش مهم در CLI است نه Desktop؛ بعد از هر تسک تست‌شده باید به master push شود؛ همین checkout مرجع یکتا و این note حافظه ادامه است. کار مستقل تا حد امکان به SeaLion سپرده شود؛ سقف اعلامی ۱۰۵ request در هر سشن، کار پیچیده/کنترل کیفیت با Main.
+- شروع: master تمیز در `a439649`، دو commit جلوتر از origin/master؛ worktree قدیمی فقط prunable مشاهده شد. push مجدد واقعاً با exit 1 رد شد: OAuth فعلی scope `workflow` برای `.github/workflows/offline-checks.yml` ندارد. `git ls-remote` همچنان `328ad8423290550e0f46e69cb914a7dcf09566f9` را نشان داد. هیچ credential یا history دستکاری نشد؛ این مانع انتشار همه commitهای بعدی همان زنجیره است و هنوز رفع نشده.
+- PC2/T2 به producer معتبر settlement/exhaustion وابسته و همچنان باز؛ به‌جای audit عمومی، PC5c مستقل برای fresh-install به child `sa-0-38172a08` / `deleg_2732e37a` سپرده شد: فقط installer و تست topical تازه، بدون note/docs/commit/push/profile/core/fixture. پاسخ هنوز دریافت نشده. option صریح `sealion-coding` پیش از اجرا با `Unresolved model option` رد شد؛ dispatch دوم با default انجام شد، هویت واقعی مدل تأیید نشده و نباید SeaLion گزارش شود مگر ثابت شود.
+- Main گیت contained Windows CLI را با `python3 scripts/native_cli_acceptance.py --review --controls` اجرا کرد؛ process `proc_004dbd71edb6` با **exit 0** تمام شد. خروجی مستقل در `data/verification/native-cli-94f60148f4df/result.json` بررسی شد: default **10/10** (16.185s)، review **12/12** (10.587s)، controls جدا **9/9** شامل شش history assertion؛ parity نصب **49/49**. مجموع 31 assertion است نه 31 سناریو؛ دو managed chat از `hermes.exe` واقعی در Windows CMD اجرا شدند. fresh-home و synthetic؛ acceptance UNVERIFIED، settlement/exhaustion و usage UNKNOWN، live NOT_TESTED؛ holdها و منع replay حفظ شدند. این اجرا source runtime را تغییر نداد. child هنوز PENDING؛ پس از دریافت diff کامل را بررسی، فقط تست لازمِ اجرا نشده را انجام و publication blocker را حفظ کن. نتیجه این اجرا فقط همین lane باریک AGENTIC را پوشش می‌دهد، نه بسته‌های PC2–PC7.
+
+## checkpoint پیشین — تاریخی، ادامه از 328ad84
 
 مبنای این ادامه `328ad8423290550e0f46e69cb914a7dcf09566f9` روی master/upstream، شروع تمیز، root/remotes تأیید شد؛ worktree قدیمی prunable صرفاً مشاهده شد. مالک درخواست ادامه و یک ریویو مستقل قابل بررسی داد؛ ریویو مرجع هنجاری یا الزام تأیید نیست.
 
