@@ -11,7 +11,13 @@
 - همه عملکردهای قابل انتساب ثبت شوند: Model، Provider، Task، فراخوانی/ادامه، مصرف ACTUAL/ESTIMATED/UNKNOWN، زمان، خطا، fallback، نتیجه و پذیرش. ارزیابی اولیه و شواهد قبلی را دوباره اجرا نکن؛ فقدان انعکاس در `HERMES_HOME/skills/model-routing-policy/registry.json` و نمایش `previous tasks: 0/5` باید تا producer و مصرف‌کننده ردیابی و اصلاح شود، بدون جعل امتیاز یا فعال‌سازی خودکار.
 - منبع حقیقی فقط `X:\hermes-router-orchestrator`، شاخه `master`، مقصد `origin/master`. نصب پروفایل منبع توسعه نیست. پایان هر تحویل: تست واقعی، به‌روزرسانی همین یادداشت، commit/push مجاز و تطبیق SHA راه‌دور؛ کار قبلی حفظ شود.
 
-## checkpoint جاری از b04fcba
+## checkpoint جاری — ادامه از d507684
+
+منبع حقیقی X:/hermes-router-orchestrator، master، upstream origin/master؛ مبنای تأییدشده d507684650124314089da8c40c04a8eda63431da، شروع درخت تمیز. [backlog جاری Product Complete](docs/PRODUCT_COMPLETION_BACKLOG.md) با وابستگی، مسیر کد/تست و شرط بسته‌شدن ساخته شد؛ ۷ بسته اصلی در checklist گفتگو ثبت شدند. درصد checklist آمادگی یا اطمینان ۹۸٪ نیست؛ تا شواهد معتبر، NOT_ESTABLISHED. هیچ کار runtime به صرف نوشتن برنامه completed نشده است.
+
+دو بررسی مستقل فقط‌خواندنی تکمیل شدند: pin صریح provider/model به‌طور عمومی fallback chain والد را به child ارث نمی‌دهد؛ ادعای وسیع نبود کنترل fallback اصلاح شد. Relay نیز seam رسمی دارد ولی bypass مستند دارد و مرز الزامی هر ارسال نیست. [نیازمندی دقیق SDK و پذیرش آفلاین](docs/NATIVE_SEND_SDK_REQUIREMENTS.md) ثبت شد؛ issue عمومی ارسال نشده. ممیزی adapter سه نقص تازه (ابهام outcome نامطمئن، هویت child، teardown پیش از تسویه نهایی) و شکاف تاریخچه یافت؛ رفع TDD و گزارش durable در دو فایل native تکمیل و diff والد بررسی شد: outcome صریح UNKNOWN/acceptance_ready، binding کامل handle/نسخه، FINALIZING قبل teardown و منع تکرار teardown ناموفق، کنترل وجود ردیف durable، migration و history فقط‌خواندنی بدون payload. آزمون مستقل والد: `python3 -m pytest -q desktop_router/test_native_lifecycle.py desktop_router/test_native.py tests/test_native_boundary_probe.py`: **62 passed در 7.00s**؛ Ruff سالم؛ اسناد ۱۶/۱۷۱ لینک صفر خطا. این‌ها component evidence هستند، نه اتصال runtime یا پذیرش CLI. متن برنامه قبلی تاریخی: دو بررسی مستقل فقط‌خواندنی در جریان: بازبینی تازه API رسمی/نصب برای مرز هر ارسال و binding/fallback، و ممیزی ایمنی adapter و نزدیک‌ترین اتصال runtime. والد مالک تغییرات و آزمون‌های بازتولید است؛ هیچ inference، core/profile edit یا فعال‌سازی مجاز به children داده نشد. پس از رسیدن نتیجه، اشکال‌های واقعی با RED/GREEN رفع و مسیر قابل اجرا دنبال شود؛ نباید یک اشکال خرد منتشر و کل مأموریت تمام تلقی شود. UNKNOWN تاریخی حفظ؛ پذیرش فقط CLI بومی Windows CMD/PowerShell، نه Desktop/Docker/WSL. Product Complete: NO.
+
+## checkpoint پیشین از b04fcba (تاریخی)
 
 منبع X:/hermes-router-orchestrator، master؛ شروع b04fcbabd76c555d9432d00f69485dc6d3d746a7 با درخت تمیز و upstream origin/master. انتشار adapter/probe در همین SHA واقعاً انجام شده بود؛ عبارت «مرحله بعد» در بخش قبلی تاریخی است. note کامل و اسناد الزامی خوانده شدند.
 

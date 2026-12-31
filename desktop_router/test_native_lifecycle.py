@@ -262,6 +262,8 @@ def test_terminal_child_does_not_release_unsettled_wire_guard(native, state):
     outcome = n.adapter.result(n.binding)
     assert outcome.result.terminal_state == state
     assert not outcome.fallback_eligible
+    assert outcome.settlement_status == "UNKNOWN"
+    assert not outcome.acceptance_ready
     assert "disarm" not in n.events
     n.guard.fully_settled = True
     n.adapter.result(n.binding)
@@ -274,3 +276,222 @@ def test_missing_settlement_callback_blocks_before_native_launch(native):
     with pytest.raises(NativeUnavailable, match="settlement"):
         n.adapter.launch(n.binding, "goal")
     assert "launch" not in n.events
+
+@pytest.mark.parametrize("child", [None, "", "  ", " UNKNOWN ", 3])
+def test_launch_requires_meaningful_child_identity(native, child):
+    n = native
+    launch = n.service.launch
+
+    def malformed(request):
+        handle = launch(request)
+        handle["subagent_id"] = child
+        return handle
+
+    n.service.launch = malformed
+    with pytest.raises(NativeUnknown):
+        n.adapter.launch(n.binding, "goal")
+    assert "disarm" not in n.events
+
+
+@pytest.mark.parametrize("change", [{"subagent_id": "different"}, {"version": 2}])
+def test_result_must_match_exact_launched_handle(native, change):
+    n = native
+    n.adapter.launch(n.binding, "goal")
+    result = n.service.result
+
+    def wrong(handle):
+        value = result(handle)
+        value.handle = {**handle, **change}
+        return value
+
+    n.service.result = wrong
+    with pytest.raises(NativeUnknown):
+        n.adapter.result(n.binding)
+    assert "disarm" not in n.events
+
+
+def test_settled_success_explicitly_ready_for_acceptance(native):
+    outcome = native.adapter.run(native.binding, "goal")
+    assert outcome.acceptance_ready is True
+    assert outcome.settlement_status == "COMPLETE"
+
+@pytest.mark.parametrize("state", ["SUCCEEDED", "FAILED"])
+def test_teardown_failure_is_quarantined_without_repeat_exit(native, state):
+    import sqlite3
+
+    n = native
+    exits = []
+    n.service.state = state
+    n.guard.settled = True
+
+    class Scope:
+        def __enter__(self):
+            return n.guard
+
+        def __exit__(self, *args):
+            with sqlite3.connect(n.adapter.db_path) as db:
+                persisted = db.execute("SELECT state FROM native_lifecycle_attempts").fetchone()[0]
+            exits.append(persisted)
+            raise RuntimeError("uncertain teardown")
+
+    n.adapter.integration = NativeIntegration(n.integration.verify, lambda *_: Scope())
+    n.adapter.launch(n.binding, "goal")
+    with pytest.raises(NativeUnknown, match="finaliz"):
+        n.adapter.result(n.binding)
+    assert exits == ["FINALIZING"]
+    with pytest.raises(NativeUnknown):
+        n.adapter.result(n.binding)
+    with pytest.raises(NativeUnknown):
+        n.adapter.launch(n.binding, "goal")
+    assert exits == ["FINALIZING"]
+
+
+def test_update_missing_fence_never_releases_guard(native):
+    import sqlite3
+
+    n = native
+    n.adapter.launch(n.binding, "goal")
+    with sqlite3.connect(n.adapter.db_path) as db:
+        db.execute("DELETE FROM native_lifecycle_attempts")
+    with pytest.raises(NativeUnknown, match="fence"):
+        n.adapter.result(n.binding)
+    assert "disarm" not in n.events
+
+
+def test_durable_minimal_history_survives_restart_without_payload(native):
+    from pathlib import Path
+
+    n = native
+    n.service.state = "FAILED"
+    n.guard.settled = True
+    n.adapter.run(n.binding, "secret goal", context="secret context")
+    restarted = NativeLifecycleAdapter(n.service, n.adapter.db_path, n.integration)
+    before = Path(n.adapter.db_path).read_bytes()
+    rows = restarted.history()
+    assert len(rows) == 1
+    row = rows[0]
+    assert row.binding == n.binding
+    assert row.state == "FAILED"
+    assert row.native_state == "FAILED"
+    assert row.settlement_status == "COMPLETE"
+    assert row.exhaustion_status == "CONFIRMED"
+    assert row.fallback_review_eligible is True
+    assert row.acceptance_ready is False
+    assert row.failure_classification == "NATIVE_ERROR"
+    assert row.created_at <= row.updated_at
+    assert row.finished_at is not None
+    assert row.duration_seconds >= 0
+    assert Path(n.adapter.db_path).read_bytes() == before
+    raw = before.decode("utf-8", errors="ignore")
+    for secret in ["secret goal", "secret context", "native output", "usage_metadata"]:
+        assert secret not in raw
+    with pytest.raises(NativeUnknown):
+        restarted.launch(n.binding, "not permitted by history")
+
+
+def test_existing_schema_migrates_conservatively(tmp_path):
+    import json
+    import sqlite3
+    from dataclasses import asdict
+
+    path = tmp_path / "legacy.db"
+    binding = NativeBinding("j", "t", "a", "r", "p", "m", "parent")
+    with sqlite3.connect(path) as db:
+        db.execute("CREATE TABLE native_lifecycle_attempts (correlation TEXT PRIMARY KEY, "
+                   "binding TEXT NOT NULL, state TEXT NOT NULL, handle TEXT)")
+        db.execute("INSERT INTO native_lifecycle_attempts VALUES(?,?,?,NULL)",
+                   (binding.correlation, json.dumps(asdict(binding)), "SUCCEEDED"))
+    adapter = NativeLifecycleAdapter(None, path)
+    row, = adapter.history()
+    assert row.binding == binding
+    assert row.state == "SUCCEEDED"
+    assert row.settlement_status == "UNKNOWN"
+    assert row.exhaustion_status == "UNKNOWN"
+    assert not row.acceptance_ready and not row.fallback_review_eligible
+    assert row.created_at is None and row.duration_seconds is None
+
+@pytest.mark.parametrize("callback", ["settlement_complete", "exhausted"])
+def test_callback_failure_records_unknown_without_releasing_guard(native, callback):
+    n = native
+    n.service.state = "FAILED"
+
+    def fail(result):
+        raise RuntimeError("private error text")
+
+    setattr(n.guard, callback, fail)
+    n.adapter.launch(n.binding, "goal")
+    with pytest.raises(NativeUnknown):
+        n.adapter.result(n.binding)
+    row, = n.adapter.history()
+    assert row.state == "UNKNOWN"
+    assert not row.acceptance_ready and not row.fallback_review_eligible
+    assert "disarm" not in n.events
+
+
+@pytest.mark.parametrize("value", [1, "true", [], object()])
+@pytest.mark.parametrize("callback", ["settlement_complete", "exhausted"])
+def test_callbacks_require_exact_true(native, callback, value):
+    n = native
+    n.service.state = "FAILED"
+    setattr(n.guard, callback, lambda result: value)
+    outcome = n.adapter.run(n.binding, "goal")
+    assert not outcome.fallback_eligible and not outcome.acceptance_ready
+    assert ("disarm" in n.events) is (callback == "exhausted")
+
+
+def test_two_instances_race_same_attempt_launches_once(native):
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Barrier
+
+    n = native
+    other = NativeLifecycleAdapter(n.service, n.adapter.db_path, n.integration)
+    barrier = Barrier(2)
+
+    def launch(adapter):
+        barrier.wait(timeout=5)
+        try:
+            adapter.launch(n.binding, "goal")
+            return "launched"
+        except NativeUnknown:
+            return "fenced"
+
+    with ThreadPoolExecutor(2) as pool:
+        futures = [pool.submit(launch, adapter) for adapter in (n.adapter, other)]
+        assert sorted(f.result(timeout=10) for f in futures) == ["fenced", "launched"]
+    assert n.events.count("launch") == 1
+    owner = n.adapter if n.adapter._active else other
+    owner.result(n.binding)
+
+@pytest.mark.parametrize("change", ["remove_version", "mutate_child", "capability"])
+def test_result_identity_uses_immutable_full_launch_snapshot(native, change):
+    n = native
+    launch = n.service.launch
+
+    def versioned(request):
+        handle = launch(request)
+        handle.update(contract_version=1, capability="private-capability")
+        return handle
+
+    n.service.launch = versioned
+    n.adapter.launch(n.binding, "goal")
+    if change == "remove_version":
+        del n.service.handle["contract_version"]
+    elif change == "mutate_child":
+        n.service.handle["subagent_id"] = "replacement"
+    else:
+        n.service.handle["capability"] = "changed"
+    with pytest.raises(NativeUnknown, match="identity mismatch"):
+        n.adapter.result(n.binding)
+    assert "disarm" not in n.events
+    from pathlib import Path
+    assert b"private-capability" not in Path(n.adapter.db_path).read_bytes()
+
+
+def test_unsettled_success_history_cannot_imply_acceptance(native):
+    n = native
+    n.guard.fully_settled = False
+    outcome = n.adapter.run(n.binding, "goal")
+    row, = n.adapter.history()
+    assert row.state == "UNKNOWN" and row.native_state == "SUCCEEDED"
+    assert row.settlement_status == outcome.settlement_status == "UNKNOWN"
+    assert not row.acceptance_ready and not row.fallback_review_eligible

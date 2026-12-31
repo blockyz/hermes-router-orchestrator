@@ -21,7 +21,9 @@ import sqlite3
 from collections.abc import Callable
 from contextlib import AbstractContextManager, closing
 from dataclasses import asdict, dataclass
+from pathlib import Path
 from threading import RLock
+from time import time
 from typing import Any
 
 
@@ -93,6 +95,25 @@ class NativeIntegration:
 class NativeOutcome:
     result: Any
     fallback_eligible: bool = False
+    settlement_status: str = "UNKNOWN"
+    acceptance_ready: bool = False
+
+
+@dataclass(frozen=True)
+class NativeSnapshot:
+    """Descriptive evidence only: never a dispatch or fallback permission."""
+    binding: NativeBinding
+    state: str
+    native_state: str | None = None
+    settlement_status: str = "UNKNOWN"
+    exhaustion_status: str = "UNKNOWN"
+    acceptance_ready: bool = False
+    fallback_review_eligible: bool = False
+    failure_classification: str | None = None
+    created_at: float | None = None
+    updated_at: float | None = None
+    finished_at: float | None = None
+    duration_seconds: float | None = None
 
 
 def _field(value, key):
@@ -119,6 +140,7 @@ class NativeLifecycleAdapter:
         self.db_path = str(db_path)
         self.integration = integration
         self._active = {}
+        self._identities = {}
         self._quarantined = []  # retain armed scopes across ambiguous launch errors
         self._lock = RLock()
         with closing(sqlite3.connect(self.db_path)) as db, db:
@@ -126,11 +148,45 @@ class NativeLifecycleAdapter:
                        "correlation TEXT PRIMARY KEY, binding TEXT NOT NULL, "
                        "state TEXT NOT NULL, handle TEXT)")
 
-    def _update(self, correlation, state, handle=None):
+            # Atomic, idempotent migration also serializes concurrent constructors.
+            db.execute("BEGIN IMMEDIATE")
+            columns = {row[1] for row in db.execute("PRAGMA table_info(native_lifecycle_attempts)")}
+            if "snapshot" not in columns:
+                db.execute("ALTER TABLE native_lifecycle_attempts ADD COLUMN snapshot TEXT NOT NULL DEFAULT '{}'")
+
+    def history(self):
+        """Read-only minimal snapshots, without handles, payloads or authority.
+
+        Legacy rows retain UNKNOWN settlement and no inferred acceptance.
+        """
+        uri = Path(self.db_path).resolve().as_uri() + "?mode=ro"
+        with closing(sqlite3.connect(uri, uri=True)) as db:
+            rows = db.execute("SELECT binding,state,snapshot FROM native_lifecycle_attempts "
+                              "ORDER BY correlation").fetchall()
+        return tuple(NativeSnapshot(NativeBinding(**json.loads(binding)), state,
+                                    **json.loads(snapshot)) for binding, state, snapshot in rows)
+
+    def _update(self, correlation, state, handle=None, **evidence):
         with closing(sqlite3.connect(self.db_path)) as db, db:
-            db.execute("UPDATE native_lifecycle_attempts SET state=?, "
-                       "handle=COALESCE(?,handle) WHERE correlation=?",
-                       (state, json.dumps(handle) if handle is not None else None, correlation))
+            db.execute("BEGIN IMMEDIATE")
+            row = db.execute("SELECT snapshot FROM native_lifecycle_attempts WHERE correlation=?",
+                             (correlation,)).fetchone()
+            if row is None:
+                raise NativeUnknown("Durable native Attempt fence missing")
+            snapshot = json.loads(row[0])
+            snapshot.update(evidence, updated_at=time())
+            if evidence.get("finished_at") is not None and snapshot.get("created_at") is not None:
+                snapshot["duration_seconds"] = evidence["finished_at"] - snapshot["created_at"]
+            # Handles can contain capabilities; retain only attributable identity.
+            safe_handle = None if handle is None else {key: _field(handle, key) for key in
+                ("subagent_id", "provider", "model", "parent_session_id", "correlation_id",
+                 "version", "contract_version")}
+            cursor = db.execute("UPDATE native_lifecycle_attempts SET state=?, "
+                                "handle=COALESCE(?,handle), snapshot=? WHERE correlation=?",
+                                (state, json.dumps(safe_handle) if safe_handle is not None else None,
+                                 json.dumps(snapshot), correlation))
+            if cursor.rowcount != 1:
+                raise NativeUnknown("Durable native Attempt fence missing")
 
     def launch(self, binding: NativeBinding, goal: str, *, context=None):
         with self._lock:
@@ -151,8 +207,10 @@ class NativeLifecycleAdapter:
                        "metadata": {"router": asdict(binding)}}
             with closing(sqlite3.connect(self.db_path)) as db, db:
                 try:
-                    db.execute("INSERT INTO native_lifecycle_attempts VALUES(?,?,?,NULL)",
-                               (binding.correlation, json.dumps(asdict(binding)), "LAUNCH_INTENT"))
+                    db.execute("INSERT INTO native_lifecycle_attempts "
+                               "(correlation,binding,state,snapshot) VALUES(?,?,?,?)",
+                               (binding.correlation, json.dumps(asdict(binding)), "LAUNCH_INTENT",
+                                json.dumps({"created_at": time(), "updated_at": time()})))
                 except sqlite3.IntegrityError as exc:
                     raise NativeUnknown("Attempt already recorded; no relaunch, reconcile retained evidence") from exc
             scope = None
@@ -167,6 +225,7 @@ class NativeLifecycleAdapter:
                 guard.bind_handle(handle)
                 wire_handle = handle.to_dict() if hasattr(handle, "to_dict") else dict(handle)
                 self._update(binding.correlation, "RUNNING", wire_handle)
+                self._identities[binding.correlation] = json.loads(json.dumps(wire_handle))
                 self._active[binding.correlation] = (binding, handle, scope, guard)
                 return handle
             except BaseException:
@@ -181,6 +240,9 @@ class NativeLifecycleAdapter:
 
     @staticmethod
     def _validate_handle(binding, handle):
+        child = _field(handle, "subagent_id")
+        if not isinstance(child, str) or not child.strip() or child.strip().upper() == "UNKNOWN":
+            raise NativeUnknown("Native child identity missing; possible child execution")
         expected = {"provider": binding.provider, "model": binding.model,
                     "parent_session_id": binding.parent, "correlation_id": binding.correlation}
         if any(_field(handle, key) != val for key, val in expected.items()):
@@ -202,23 +264,45 @@ class NativeLifecycleAdapter:
         with self._lock:
             _, handle, scope, guard = self._entry(binding)
             result = self.service.result(handle)
-            self._validate_handle(binding, _field(result, "handle"))
+            result_handle = _field(result, "handle")
+            wire = result_handle.to_dict() if hasattr(result_handle, "to_dict") else dict(result_handle or {})
+            if wire != self._identities[binding.correlation]:
+                self._update(binding.correlation, "UNKNOWN")
+                raise NativeUnknown("Native result handle identity mismatch")
             state = _state(_field(result, "terminal_state"))
-            if not _field(result, "ready"):
+            if _field(result, "ready") is not True:
                 return NativeOutcome(result)
-            if (state not in {"SUCCEEDED", "FAILED", "CANCELLED", "INTERRUPTED"}
-                    or guard.settlement_complete(result) is not True):
+            native_state = state if state in {"SUCCEEDED", "FAILED", "CANCELLED", "INTERRUPTED"} else "UNKNOWN"
+            failure = _state(_field(result, "error_classification"))
+            failure = failure if isinstance(failure, str) and failure and len(failure) <= 80 and all(
+                c.isalnum() or c in "_-.:" for c in failure) else None
+            self._update(binding.correlation, "RUNNING", native_state=native_state,
+                         failure_classification=failure)
+            try:
+                settled = state in {"SUCCEEDED", "FAILED", "CANCELLED", "INTERRUPTED"} and (
+                    guard.settlement_complete(result) is True)
+                eligible = settled and state == "FAILED" and guard.exhausted(result) is True
+            except BaseException as exc:
+                self._update(binding.correlation, "UNKNOWN")
+                raise NativeUnknown("Native settlement/exhaustion evidence unavailable") from exc
+            if not settled:
                 # Child termination does not establish wire/effect settlement.
-                # Retain enforcement even on apparent success or cancellation.
                 self._update(binding.correlation, "UNKNOWN")
                 return NativeOutcome(result)
-            eligible = state == "FAILED" and guard.exhausted(result) is True
-            # Native failure remains failure; summary/usage/error fields unchanged.
-            self._update(binding.correlation, state if state in {
-                "SUCCEEDED", "FAILED", "CANCELLED", "INTERRUPTED"} else "UNKNOWN")
-            scope.__exit__(None, None, None)
+            # Fence teardown before invoking application code. Never repeat exit.
+            self._update(binding.correlation, "FINALIZING", settlement_status="COMPLETE",
+                         exhaustion_status="CONFIRMED" if eligible else "UNCONFIRMED")
             del self._active[binding.correlation]
-            return NativeOutcome(result, eligible)
+            try:
+                scope.__exit__(None, None, None)
+                self._update(binding.correlation, state, acceptance_ready=state == "SUCCEEDED",
+                             fallback_review_eligible=eligible, finished_at=time())
+            except BaseException as exc:
+                self._quarantined.append(scope)
+                self._update(binding.correlation, "UNKNOWN", settlement_status="UNKNOWN",
+                             acceptance_ready=False, fallback_review_eligible=False)
+                raise NativeUnknown("Native finalization uncertain; reconcile without replay") from exc
+            return NativeOutcome(result, eligible, "COMPLETE", state == "SUCCEEDED")
 
     def cancel(self, binding, *, reason):
         """Cooperative cancellation is not settlement or replay permission."""

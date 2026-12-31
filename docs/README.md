@@ -27,6 +27,10 @@ Historical reports, dated checkpoints, source snapshots and engineering evidence
 
 Current verification and operator references:
 
+- [Native send SDK requirements](NATIVE_SEND_SDK_REQUIREMENTS.md) — fresh pinning/Relay findings, missing mandatory seam and offline acceptance contract
+
+- [Product completion backlog](PRODUCT_COMPLETION_BACKLOG.md) — current dependencies, concrete closure evidence and unestablished 98% target
+
 - [Native ownership reconciliation](NATIVE_OWNERSHIP_GAPS.md) — latest owner decisions, confirmed implementation gaps, Registry versus conversation checklist
 
 - [Managed retry policy verification](RETRY_POLICY_VERIFICATION.md) — current offline repair and installed CMD checkpoint; website remains unaccepted
