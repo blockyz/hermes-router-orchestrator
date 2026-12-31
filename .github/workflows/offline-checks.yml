@@ -1,0 +1,33 @@
+name: Offline smoke checks
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  offline-smoke:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install test dependency
+        run: python -m pip install pytest
+      - name: Validate current documentation links
+        run: python scripts/check_canonical_docs.py
+      - name: Run offline smoke subset (not CLI or live acceptance)
+        run: python -m pytest -q tests/test_repository_onboarding.py tests/test_owner_contract.py tests/test_scoring_math.py --tb=short --junitxml=offline-smoke.xml
+      - name: Retain test report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: offline-smoke-results
+          path: offline-smoke.xml
+          if-no-files-found: ignore

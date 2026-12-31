@@ -27,6 +27,10 @@ Historical reports, dated checkpoints, source snapshots and engineering evidence
 
 Current verification and operator references:
 
+- [Repository quickstart and architecture](../README.md) — offline checks, contained native CLI fixture, live limitations and license status
+- [Offline Windows smoke CI](../.github/workflows/offline-checks.yml) — limited provider-free checks, not full CLI/live acceptance
+- [Compact resume checkpoint](../note.md) — current decisions and unresolved effects; complete previous chronology remains in Git at the revision named there
+
 - [Native integration checkpoint](NATIVE_INTEGRATION_CHECKPOINT.md) — connected native AGENTIC lane, current regression and unresolved settlement/mode/CLI gates
 
 - [Native send SDK requirements](NATIVE_SEND_SDK_REQUIREMENTS.md) — fresh pinning/Relay findings, missing mandatory seam and offline acceptance contract

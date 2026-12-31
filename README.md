@@ -1,33 +1,82 @@
 # Hermes Router & Orchestrator
 
-For Windows one-shot use `hermes.exe chat -s advanced-router-orc -t advanced_router -Q -q "/advanced-router-orc --auto Return 17 only"`. The Skill checks the external plugin tool, not ordinary turns. See [operator guide](docs/CLI_OPERATOR_GUIDE.md) for dependency diagnostics and on-demand Model Intelligence.
+Optional task routing for Hermes: the session Main understands the request, the Scheduler selects qualified routes, and SQLite retains attributable execution evidence. Quality comes before speed and resource savings; unknown outcomes never authorize blind replay.
 
-Repository implementation on canonical `master`; provider-unavailable live checks are an owner-accepted external verification limitation, not a reason to stop implementation or publication. Deterministic acceptance and remaining operational limitations are recorded in [release gates](docs/RELEASE_GATES_2026-12-30.md). No production or Desktop activation is implied. See [status](docs/PROJECT_STATUS.md), [contract](docs/PRODUCT_CONTRACT.md) and [documentation index](docs/README.md).
+**Product Complete: NO.** The connected native path currently supports one AGENTIC task. Native ONE_SHOT/HYBRID, dependency workflows, authoritative settlement/exhaustion receipts and complete native fallback acceptance remain open. Historical legacy-path results are not proof of native completion. See [current status](docs/PROJECT_STATUS.md) and [remaining work](docs/PRODUCT_COMPLETION_BACKLOG.md).
 
-## One request in a compatible, enabled Host
+```mermaid
+flowchart LR
+    U[Explicit Skill request] --> H[Hermes session Main: intent and planning]
+    H --> S[Scheduler: qualified route selection]
+    S --> C[Resource Coordination: admission]
+    C --> N[Hermes native lifecycle: tools and retries]
+    N --> L[(SQLite evidence)]
+    N --> A[Acceptance and caller delivery]
+```
 
-`/advanced-router-orc --allow-main --auto Compare the two supplied proposals independently and list the risks for each: …`
+Router fallback requires independently settled definitive native failure/exhaustion and a fresh Scheduler decision. The trusted recovery component exists, but its authoritative public receipt producer is not connected. A native success is not automatically semantic acceptance.
 
-The session model plans the request. It can return a simple answer directly. For complex work it supplies up to eight children; the Scheduler, not the planner, picks routes. Omit `--allow-main` to forbid using the session model as a last-resort Worker. Ordinary chats do not opt in. See the [planner contract](skills/advanced-router-orc/SKILL.md) for supported outputs and the limited Python workspace verifier. This is not a general-purpose shell agent.
+## Quickstart
 
-* ONE_SHOT text jobs need verified text routes. AGENTIC workspace loops need verified capability, tools and at least 5 effective RPM. A 1 RPM limit does not itself certify a text model. Optional categories require matching registry entries.
-* `parallel:true` permits two independent children; dependency edges serialize consumers. `wait:true` permits waiting for a rolling window within the 110-second execution budget. Waiting never replenishes an exhausted allocation.
-* `recover:true` rechecks eligibility after definitive rejections, recorded 500/503 failures or rejected one-shot answers. No automatic same-route resend. Unknown outcomes stop recovery. Main as Worker requires its own approved binding and capacity.
-* The active profile supplies `skills/model-routing-policy/registry.json`. Verified methods, access and pool policy are separate requirements. Snapshot allocations expire after 300 seconds; explicit operator-approved `rolling-local` policies persist but still require a fresh route/config projection and atomic rolling limits. Neither proves upstream balance. Never refresh timestamps to simulate availability or escape UNKNOWN exposure. No qualified route means blocked, not a substitute answer.
-* `advanced-router-runtime/router.db` stores managed child observations in `task_history` and run reports in `host_runs`. Inspect with `/model-intelligence {"evidence_review":"<model_id>"}`. Direct answers and shape-only outputs are unverified. Runtime observations do not automatically change rankings.
+### 1. Run offline repository checks
 
-## Offline synthetic public CLI
+From this checkout in Windows PowerShell, with Python and pip available:
 
-`python3 -B scripts/offline_cli_acceptance.py` provisions a new disposable home and runs installed `hermes.exe` through Windows CMD against contained synthetic transports. It never uses the normal profile or real provider proxy. See [CLI results and limits](docs/MISSION_CLI_EVIDENCE.md). This proves selected dispatch/acceptance plumbing, not model reasoning quality, upstream quota or Product Complete.
+```powershell
+python -m pip install pytest
+python scripts/check_canonical_docs.py
+python -m pytest -q tests/test_repository_onboarding.py tests/test_owner_contract.py tests/test_scoring_math.py
+```
 
-## Offline checks
+These checks require no Hermes account or provider credentials. The [offline CI](.github/workflows/offline-checks.yml) runs this limited smoke subset, not the full product acceptance suite.
 
-Run `python3 -B -m pytest -q --ignore=data` with temporary paths under `data/verification` (the generated CLI home contains third-party tests and is not project test source). `desktop_router/test_routing.py` uses controlled transports and a simulated Host. `desktop_router/host_smoke.py` separately requires a compatible Hermes Python environment. Neither establishes live provider performance or Desktop activation.
+### 2. Exercise the installed public CLI with a synthetic fixture
 
-## Operator-approved project edits
+Prerequisites: native Windows, a compatible bundled Hermes installation discoverable by the harness, and its Python dependencies. Inspect [the harness](scripts/native_cli_acceptance.py) before running:
 
-A child can use `workspace:{"project":"my-project"}` when the active Hermes home contains an operator-written `router-projects.json`. Each ID must define an absolute `root`, relative existing `allowed` files, optional immutable `inputs`, `checks` as arrays of argv beginning with an absolute executable, and explicit `execute_generated_code:true`. Optional operator-only `max_output_tokens` is an integer from 1 to 8192 (default 1024), enforced by the Task Contract and dispatch grant; it includes any provider-counted reasoning tokens. The model cannot provide roots, commands or token budgets. Candidate text is staged, checked, then delivered only after matching the passed candidate and rechecking original files.
+```powershell
+python scripts/native_cli_acceptance.py --review --controls
+```
 
-This is authorized local execution, **not an OS sandbox**. Only approve nonsecret trusted projects and commands; generated code retains your user privileges. New-file creation is not supported. Multi-file replacement is not globally atomic; preserve partial results and reconcile after interruption rather than blindly retrying.
+It provisions a fresh home under `data/verification`, invokes real `hermes.exe` through CMD, confines Python transports to fixture endpoints and records commands, outputs, installation parity and SQLite snapshots. It does not use the normal profile or real provider inference. This is Python-level containment, **not an OS sandbox**. See [verification and limits](docs/NATIVE_INTEGRATION_CHECKPOINT.md).
 
-`scripts/cli_acceptance.py` provisions the repository-contained test home only; it does not change the normal profile. Host retries and outage auto-recovery are disabled there so acceptance failures cannot silently expand into long retry ladders. Test credentials are supplied through process environment, not written by the harness.
+Expected evidence is a new `native-cli-*` directory with `result.json`. The fixture checks caller delivery, committed launch intent and UNKNOWN holds; acceptance remains UNVERIFIED. Do not mistake its fixed output for a live model demo.
+
+### 3. Use an already prepared native route
+
+Only after the compatible external plugin and Skill are installed/enabled in the intended Hermes home, with reviewed route capability, binding and capacity:
+
+```powershell
+hermes.exe chat -s advanced-router-orc -t advanced_router -Q -q "/advanced-router-orc --native Explain the supplied code and identify its edge cases."
+```
+
+This command can consume provider quota. It is a command example, not an accepted live run. Missing plugin or eligible route must be reported, not silently replaced by an ordinary answer. Installation does not configure credentials, qualify routes or grant capacity. Follow the [operator guide](docs/CLI_OPERATOR_GUIDE.md); do not copy private keys into prompts or commands.
+
+## Boundaries
+
+- The current session model remains Main; the planner cannot grant itself routes, capacity or permissions.
+- Hermes owns native tools, workspace permissions and retries. Router must not impose fixture-specific request types, token ceilings or tool loops as universal behavior.
+- AGENTIC eligibility needs at least 5 effective RPM **and** applicable capability evidence. Roughly 1 RPM may suit qualified ONE_SHOT work; it does not qualify an Agentic loop.
+- UNKNOWN sends/effects remain fenced. Stored usage is ACTUAL, ESTIMATED or UNKNOWN, never invented zero. Observations do not automatically update scores or activate routes.
+- Acceptance is native Windows CLI in CMD/PowerShell. Desktop, Docker and WSL are not prerequisites. Broader portability is not claimed.
+- `examples/puzzle-brick` is a Skill-only acceptance fixture, not an independently completed product demo.
+
+## Where to look
+
+| Path | Purpose |
+|---|---|
+| `desktop_router/` | Explicit Skill plugin integration and native bridge; historical module name, not a Desktop requirement |
+| `router/` | Scheduler, capacity, registry and advisory scoring |
+| `orchestrator/` | Managed execution and retained legacy paths |
+| `tests/` | Deterministic regression checks |
+| `scripts/` | Install, operator and verification entrypoints |
+| `docs/` | Product contract, current evidence and historical reports |
+| `note.md` | Compact Persian resume checkpoint; older chronology is retained in Git |
+
+Local `.backup`, generated `data/verification` and staging material are not quickstart prerequisites. Do not delete them blindly: retained evidence and recovery state may still matter. Root `wp2a_*` files are legacy implementation/verification surfaces, not disposable clutter.
+
+Start with [Product Definition](docs/PRODUCT_DEFINITION.md), [Product Contract](docs/PRODUCT_CONTRACT.md) and [documentation index](docs/README.md). The [scoring audit](docs/SCORING_IMPLEMENTATION_AUDIT.md) separates implemented mathematics from empirical qualification.
+
+## License
+
+No repository-wide license has been selected by the owner. Public visibility is not a license grant. A license decision remains outstanding; no third-party or Hermes license is implicitly applied to this repository.

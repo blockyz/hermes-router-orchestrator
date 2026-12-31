@@ -6,7 +6,13 @@ See [current status](PROJECT_STATUS.md), [CLI evidence](CANONICAL_CLI_EVIDENCE.m
 
 Use native Windows Hermes CLI through CMD/PowerShell only. Hermes Desktop is not the acceptance interface. Docker and WSL are not required, must not be introduced as prerequisites, and do not replace the Windows CLI evidence. The puzzle-brick project is only a Skill test fixture: implement its changes exclusively through explicit `/advanced-router-orc`, never by direct Main/subagent edits. The target is successful user delivery via native Hermes planning/tools/retry and Scheduler-qualified fallback, without Router-invented request, permission, token or workspace restrictions. See [current owner decisions](../note.md) and [native integration status](NATIVE_OWNERSHIP_GAPS.md) before using historical fixture commands below.
 
-## Explicit Windows CLI use
+## Current native-path demo (synthetic, not live acceptance)
+
+From the canonical checkout run `python3 scripts/native_cli_acceptance.py --review --controls`. A compatible bundled Windows Hermes installation is required. The runner creates a fresh disposable home under `data/verification`, exercises real `hermes.exe` through CMD with contained synthetic transports and retains commands/results/SQLite snapshots. It does not dispatch to live providers or change the normal profile. Python containment is not an OS sandbox. Inspect `result.json`: caller delivery can pass while semantic acceptance remains UNVERIFIED and settlement UNKNOWN. See [native checkpoint](NATIVE_INTEGRATION_CHECKPOINT.md).
+
+For an already prepared qualified native route, the command shape is `hermes.exe chat -s advanced-router-orc -t advanced_router -Q -q "/advanced-router-orc --native Explain the supplied code and identify its edge cases."`. Unlike the synthetic runner, this may consume provider quota. Installation, route evidence, access and capacity must already be configured. Public native intake currently supports one AGENTIC Task; ONE_SHOT/HYBRID and authoritative recovery receipt integration remain open. The legacy commands and fixture controls below must not be read as general native request limits.
+
+## Explicit Windows CLI use (legacy fixture lane)
 
 Use `hermes.exe chat -s advanced-router-orc -t advanced_router -Q -q "/advanced-router-orc --auto Return 17 only"` in the intended home. `-s` explicitly loads the Skill; literal one-shot `-q` alone is not a reliable Skill loader. If `advanced_router_run` cannot be resolved, the Skill names `advanced-router-orc` and stops. Ask for installation or enablement if desired. This is a model instruction, not a Host interceptor. No additional installation test is required.
 
