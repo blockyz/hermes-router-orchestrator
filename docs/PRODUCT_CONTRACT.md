@@ -2,6 +2,16 @@
 
 This document defines runtime enforcement obligations for the product described in [PRODUCT_DEFINITION.md](PRODUCT_DEFINITION.md). It is normative for the managed execution boundary. It does not replace Hermes' native planner or Agent lifecycle.
 
+## Current owner clarification — 2026-12-31
+
+Hermes owns native retries as well as its agent lifecycle, tools, workspace and permission decisions. Router records attributable attempts and applies Scheduler-selected qualified fallback after definitive native failure/exhaustion; it must not implement a competing retry loop. Native retry behavior must not depend on Router fallback consent. UNKNOWN sends/effects remain fenced against unsafe replay.
+
+Router must not impose its own request-type whitelist, workspace/permission system, generation-token ceiling or agent-iteration/deadline defaults. Actual native Hermes safety, explicit user settings and real Provider/Model/protocol limits still apply. Optional exact-output, CSV and project-check fixture adapters are not universal request prerequisites. Admission estimates are not generation limits.
+
+The puzzle-brick example exists only to test the explicit Skill path. Direct or substitute implementation is not acceptance. The owner's 98% readiness target requires evidence, not an invented confidence claim. Exercise ONE_SHOT, AGENTIC and HYBRID with qualified available routes. Initial documentation/evidence assessment and descriptive history must be visible without fabricating empirical quality scores or changing access automatically. The frozen 15 principles and scoring mathematics are unchanged.
+
+Implementation gap: the current direct-HTTP Worker, Router-executed retry schedule and constrained fixture tools do not yet implement this native execution ownership. Earlier retry-policy tests verify their stated mechanism, not native lifecycle ownership. Current initial-scope historical release conclusions do not close this gap.
+
 ## Initial release boundary
 
 Only explicit `/advanced-router-orc` Skill use checks the external `advanced-router-orc` plugin through availability of `advanced_router_run` (including deferred tool discovery). If unavailable, name the plugin, offer installation on request and stop managed work. No global interception, cold Host gate, replacement plugin or installation certification. Ordinary inference is unchanged.
@@ -32,7 +42,8 @@ A historical path, hard-coded provider name, implementation shortcut, old missio
 | Task Contract validation and managed enforcement | Managed Runtime |
 | Final eligible Route selection | Scheduler only |
 | Capacity, shared pools, reservations and grants | Resource Coordination |
-| Bounded retry and classified fallback | Existing Router recovery authority |
+| Native retries | Hermes native execution lifecycle |
+| Qualified fallback after definitive native failure/exhaustion | Existing Router recovery authority + Scheduler |
 | Per-Task lifecycle and acceptance | Orchestrator + validated Task Contract |
 | Durable execution history and settlement | SQLite ledger |
 | Scoring/evidence review | Independent on-demand Model Intelligence (advisory only) |
@@ -77,7 +88,7 @@ Keep logical parallelism in the Task graph even when physical dispatch is serial
 
 ## 7. Retry, fallback and UNKNOWN
 
-Use existing bounded retries and explicit failure classification. A retry is a new Attempt and physical invocation. After retry exhaustion:
+Observe Hermes native retries and explicit failure classification without duplicating the native loop. Each physical retry needs attributable invocation evidence and admission. After definitive native retry exhaustion:
 
 1. Preserve prior failure and exposure records.
 2. Exclude the failed Route/shared pool as required.

@@ -27,6 +27,8 @@ Historical reports, dated checkpoints, source snapshots and engineering evidence
 
 Current verification and operator references:
 
+- [Native ownership reconciliation](NATIVE_OWNERSHIP_GAPS.md) — latest owner decisions, confirmed implementation gaps, Registry versus conversation checklist
+
 - [Managed retry policy verification](RETRY_POLICY_VERIFICATION.md) — current offline repair and installed CMD checkpoint; website remains unaccepted
 
 - [Initial route review](ROUTE_REVIEW.md) · [inputs](route-input.json) · [snapshot](route-snapshot.json)

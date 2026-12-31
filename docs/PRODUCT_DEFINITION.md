@@ -5,6 +5,16 @@
 **Canonical source checkout:** `X:\hermes-router-orchestrator`
 **Publication branch:** `master`
 
+## Current owner clarification — 2026-12-31
+
+Hermes owns native retries as well as its agent lifecycle, tools, workspace and permission decisions. Router records attributable attempts and applies Scheduler-selected qualified fallback after definitive native failure/exhaustion; it must not implement a competing retry loop. Native retry behavior must not depend on Router fallback consent. UNKNOWN sends/effects remain fenced against unsafe replay.
+
+Router must not impose its own request-type whitelist, workspace/permission system, generation-token ceiling or agent-iteration/deadline defaults. Actual native Hermes safety, explicit user settings and real Provider/Model/protocol limits still apply. Optional exact-output, CSV and project-check fixture adapters are not universal request prerequisites. Admission estimates are not generation limits.
+
+The puzzle-brick example exists only to test the explicit Skill path. Direct or substitute implementation is not acceptance. The owner's 98% readiness target requires evidence, not an invented confidence claim. Exercise ONE_SHOT, AGENTIC and HYBRID with qualified available routes. Initial documentation/evidence assessment and descriptive history must be visible without fabricating empirical quality scores or changing access automatically. The frozen 15 principles and scoring mathematics are unchanged.
+
+Implementation gap: the current direct-HTTP Worker, Router-executed retry schedule and constrained fixture tools do not yet implement this native execution ownership. Earlier retry-policy tests verify their stated mechanism, not native lifecycle ownership. Current initial-scope historical release conclusions do not close this gap.
+
 ## Initial release boundary
 
 Only explicit `/advanced-router-orc` Skill use checks the external `advanced-router-orc` plugin through availability of `advanced_router_run` (including deferred tool discovery). If unavailable, name the plugin, offer installation on request and stop managed work. No global interception, cold Host gate, replacement plugin or installation certification. Ordinary inference is unchanged.
@@ -104,7 +114,7 @@ Each Agentic continuation is a new physical model invocation and requires fresh 
 
 ## 7. Retry and qualified fallback
 
-Follow the existing bounded retry/failure classification policy first. When it is exhausted:
+Hermes executes its native retry/failure classification behavior; Router observes each attempt rather than implementing another retry loop. When native retries are definitively exhausted:
 
 1. Preserve the failure record and original Task Contract.
 2. Exclude the failed route and any failed/exhausted pool as required by the failure class.
@@ -155,7 +165,8 @@ The 2026-12-30 provider-documentation coverage score (20 points each for RPM, qu
 - **Managed Runtime:** validation/enforcement of Task Contract, admission boundary, grant/reservation checks, per-invocation control, durable receipts, recovery permission checks, acceptance and evidence integrity.
 - **Scheduler:** sole final authority selecting an eligible Route from the prepared candidate set.
 - **Resource Coordination:** capacity, shared-pool accounting, admission, grants and reservations.
-- **Router/Recovery:** bounded retries and classified fallback under the unchanged Task Contract.
+- **Hermes native recovery:** native retries, without a competing Router retry loop.
+- **Router/Recovery:** classified qualified fallback after definitive native exhaustion under the unchanged Task Contract.
 - **SQLite Ledger:** execution history and settlement source of truth.
 - **Model Intelligence:** independent, on-demand, versioned evidence assessment and preference advice only.
 

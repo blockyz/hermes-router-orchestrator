@@ -4,6 +4,16 @@
 > **Canonical publication branch:** `master`
 > **Acceptance surface:** Hermes CLI from Windows CMD / PowerShell. Desktop UI testing is not required.
 
+## Current owner clarification — 2026-12-31
+
+Hermes owns native retries as well as its agent lifecycle, tools, workspace and permission decisions. Router records attributable attempts and applies Scheduler-selected qualified fallback after definitive native failure/exhaustion; it must not implement a competing retry loop. Native retry behavior must not depend on Router fallback consent. UNKNOWN sends/effects remain fenced against unsafe replay.
+
+Router must not impose its own request-type whitelist, workspace/permission system, generation-token ceiling or agent-iteration/deadline defaults. Actual native Hermes safety, explicit user settings and real Provider/Model/protocol limits still apply. Optional exact-output, CSV and project-check fixture adapters are not universal request prerequisites. Admission estimates are not generation limits.
+
+The puzzle-brick example exists only to test the explicit Skill path. Direct or substitute implementation is not acceptance. The owner's 98% readiness target requires evidence, not an invented confidence claim. Exercise ONE_SHOT, AGENTIC and HYBRID with qualified available routes. Initial documentation/evidence assessment and descriptive history must be visible without fabricating empirical quality scores or changing access automatically. The frozen 15 principles and scoring mathematics are unchanged.
+
+Implementation gap: the current direct-HTTP Worker, Router-executed retry schedule and constrained fixture tools do not yet implement this native execution ownership. Earlier retry-policy tests verify their stated mechanism, not native lifecycle ownership. Current initial-scope historical release conclusions do not close this gap.
+
 ## Initial release boundary
 
 Only explicit `/advanced-router-orc` Skill use checks the external `advanced-router-orc` plugin through availability of `advanced_router_run` (including deferred tool discovery). If unavailable, name the plugin, offer installation on request and stop managed work. No global interception, cold Host gate, replacement plugin or installation certification. Ordinary inference is unchanged.
@@ -80,7 +90,7 @@ Provider documentation or access gaps are not permission to stop implementation.
 
 ### 4.5 Retry and fallback
 
-- Follow the existing bounded retry and failure-classification mechanism first. Do not add blind retries or retry indefinitely.
+- Follow Hermes native retry and failure-classification behavior first; Router observes it rather than executing a competing retry loop. Do not add blind retries.
 - After the permitted retry policy is exhausted, exclude the failed Route and any exhausted/rejected shared pool as required by the failure classification.
 - Ask the authoritative Scheduler for the **next qualified and currently eligible candidate for this exact Task**. It must match task category/subtype, required capability, role, execution mode, tools, context/output, permission, adapter/protocol, risk and acceptance constraints. It is not “the next model in the list” or any generally available model.
 - Preserve the original Task Contract, inputs, permissions, objective, outputs, and acceptance criteria across every retry/fallback.
@@ -113,7 +123,7 @@ Provider documentation or access gaps are not permission to stop implementation.
 
 - Hermes owns user intent, planning proposals, native Agent lifecycle and tool semantics.
 - The Minimum Sufficient Managed Runtime validates the Task Contract and enforces final dispatch/admission/receipt/acceptance boundaries. Do not reimplement the entire Hermes DAG/Agent lifecycle in a parallel framework.
-- The Scheduler is the sole final route-selection authority. Resource Coordination owns live grants/reservations/admission. The Orchestrator owns managed Task lifecycle. Existing Router recovery policy owns retries/fallback. Model Intelligence is advisory only and cannot dispatch/admit/settle/promote.
+- The Scheduler is the sole final route-selection authority. Resource Coordination owns live grants/reservations/admission. The Orchestrator owns managed Task lifecycle. Hermes owns native retries; existing Router recovery policy owns qualified fallback after definitive native exhaustion. Model Intelligence is advisory only and cannot dispatch/admit/settle/promote.
 - SQLite ledger is durable execution truth. Model Intelligence evidence/reporting is independent and on demand.
 - The compatible Hermes managed plugin is an accepted external installation/runtime prerequisite, not a component to recreate. Do not implement a Host-owned replacement gate or alternate plugin. Explicit managed operations without the dependency must report a clear prerequisite diagnostic; ordinary non-managed CLI inference remains unaffected. Missing plugin source or provider access does not block independent implementation/testing.
 - Do not allow Planner/model output to grant itself capacity, tools, workspace roots, commands, permissions, fallback, or resource access.

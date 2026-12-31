@@ -32,6 +32,14 @@ REGISTRY_FIELDS = (
     "evidence_source",
     "evaluation",
     "capacity",
+    "initial_assessment",
+)
+INITIAL_ASSESSMENT_FIELDS = (
+    "schema_version", "source", "snapshot_sha256", "input_sha256",
+    "contract_sha256_lf", "date", "identity_match", "quality", "qualification",
+    "historical_interpretation", "historical_check_categories",
+    "historical_checks_passed", "historical_checks_total", "historical_checks_unparsed",
+    "historical_attempt_count",
 )
 EVALUATION_FIELDS = (
     "cohort",
@@ -129,6 +137,8 @@ def _configured_registry(home: Path, unique_hook) -> dict[str, Any]:
                     continue
                 if key == "evaluation":
                     item[key] = _safe_nested(row, key, EVALUATION_FIELDS)
+                elif key == "initial_assessment":
+                    item[key] = _safe_nested(row, key, INITIAL_ASSESSMENT_FIELDS)
                 elif key == "capacity":
                     item[key] = _safe_nested(row, key, CAPACITY_FIELDS)
                 else:

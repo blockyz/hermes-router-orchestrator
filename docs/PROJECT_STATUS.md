@@ -1,5 +1,7 @@
 # Current project status — 2026-12-31
 
+**Current owner-contract acceptance: NO.** [Native ownership gaps](NATIVE_OWNERSHIP_GAPS.md): policy-helper reuse is not native Hermes retry ownership; fixture request/tools/token/workspace restrictions remain implementation gaps. The latest owner decisions are explicit in AGENTS/Product Definition/Contract and note.md. Registry metadata repair applied and installed projection verified: 66/66 records, 23 descriptive attempts, no operational/scoring changes; 37 affected tests passed. Previous tasks 0/5 is conversation checklist state, not model evidence. No 98% reliability claim.
+
 Latest continuation: [managed retry policy checkpoint](RETRY_POLICY_VERIFICATION.md). Offline 209 tests passed; installed CMD extended assertions 18/18, file parity 46/46. Native-policy backoff/count mapping repaired after independent review. No live-provider qualification, persistent installation sync or website acceptance; current mission Product Complete: NO. Earlier release GO below is historical.
 
 [Initial route review](ROUTE_REVIEW.md): 42 owner groups, 110 mappings; 68 exact label joins against 103 earlier observations. Documentary gaps accepted. No promotion or live qualification. The brick site is a Skill-only test fixture; the previous brand proposal was rejected.

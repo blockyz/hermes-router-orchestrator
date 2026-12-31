@@ -1,0 +1,39 @@
+# Native ownership reconciliation — 2026-12-31
+
+Owner decisions supersede historical runtime restrictions. Source baseline: `a44f20494788401011432a31a260c0d2e1134798`, canonical `X:/hermes-router-orchestrator`, `master`. This is a source audit, not a live-provider acceptance report.
+
+## Confirmed gaps and acceptance requirements
+
+| Gap | Current implementation | Required verification before closure |
+|---|---|---|
+| Retry ownership | `desktop_router/__init__.py:277–295,330–331` imports native policy helpers; Worker HTTP remains `worker.py:252–267`; `operational_slice.py:739–745` executes retries. Policy reuse is not native lifecycle ownership. | Native Specialist and Main retry lifecycle, independent of fallback consent; fresh admission/accounting for each physical send; definitive exhaustion → qualified Scheduler fallback; ambiguous send → no replay. |
+| Request restrictions | `worker.py:112–148,173–219` equates workspace with coding/AGENTIC and other outputs with consultation/ONE_SHOT, restricting dependency artifacts. | Native task capabilities/mode/tools independent of optional exact/CSV/project verification adapters; long objectives and noncoding iterative tasks. |
+| Artificial ceilings | `worker.py:191–192,219,376,620–678`, `project.py:41–43`, `delivery.py:195` impose token, iteration and deadline defaults. | Native/user lifecycle settings; real route/protocol constraints; capacity estimates separate from generation; fallback retains full objective. |
+| Parallel permissions/tools | `project.py:37–69,108–122`, `workspace.py:144–168` and `worker.py:681–692` provide a restricted fixture tool system. | Hermes-native tools and trusted permission/workspace context. Retain traversal/race and uncertain-effect safety; do not simply delete checks. |
+| Native planning/delivery | `delivery.py:318–330,366–405,454–456,486–493` constrains tool rounds and simple completion. | Ordinary native tools, direct simple Main completion and native continuation remain available without presenting substitute work as managed delivery. |
+
+The next integration investigation must identify a supported native physical-send admission boundary. Observation-only hooks cannot authorize hidden SDK retries. Do not replace one custom loop with another or introduce a replacement external plugin.
+
+## Registry versus conversation checklist
+
+The initial static assessment exists in `docs/route-input.json` and `docs/route-snapshot.json`; `scripts/route_snapshot.py` only writes the latter. Installed Registry has historical benchmark/phase1c/phase1d evidence but no `evaluation`. Inventory projection in `skills/model-intelligence/worker.py` currently omits those historical objects. A metadata-only offline sync must preserve every operational field and existing score, joining exact Provider/Model identities only. No rerun or fabricated empirical score is needed.
+
+“Previous tasks 0/5” belongs to the Hermes conversation TodoStore, not Router model assessment. Installed `tools/todo_tool.py` stores session todos; `gateway/run_turn_progress.py` publishes `todo.updated`; the Desktop numerator counts status `completed`. The five particular historical entries were not recovered. Current session `todo_list` returned an empty list (revision 0); this does not justify inventing or completing historical entries.
+
+Read-only retained-ledger audit found 17 host runs, 16 task-history rows with 23 attempts, and 27 reservations (26 CONSUMED, one RELEASED). Three successful task rows do not imply all-site acceptance, independent benchmark trials, or 98% reliability. Preserve failed and unknown history.
+
+## Verified metadata repair
+
+Implemented `scripts/registry_assessment.py` (offline dry-run by default, explicit `--apply`) and allowlisted `initial_assessment` inventory projection. Snapshot is recomputed from input. Exact Provider/Model joins only; duplicate identities fail. All non-assessment fields, existing scores, historic objects and ordering must remain identical before atomic replacement. Freshness checking is optimistic; concurrent Registry writers must be excluded.
+
+Executed from canonical checkout:
+
+`python3 scripts/registry_assessment.py --registry E:/hermes/skills/model-routing-policy/registry.json --snapshot docs/route-snapshot.json --input docs/route-input.json --apply`
+
+Exit 0, **66/66 matched records updated**, zero unmatched. Registry SHA-256 changed from `c19d00a781c50a4e341094de154cd02de20d8baaafc3e9ce388e2be9b2aacae2` to `daa000eff3d52b138f02135c767d4e1ddc715c34387af368353567b0061ff217`. Repeated dry-run: zero changes. No operational activation or invented quality score. Source and installed MI worker bytes match SHA-256 `b1ad29fcc42a4f41a4ad1ee0097e4e0d9c67655c9e22958535fdd3e14b2adc54`. Installed projection returned 66 assessment records, all quality NOT_PRODUCED, 23 descriptive historical attempts. Only MI worker was synchronized; dispatch plugin files were not synchronized or restarted.
+
+`python3 -m pytest -q tests/test_registry_assessment.py tests/test_model_intelligence_workflow.py tests/test_model_intelligence_e2e.py --basetemp E:/hermes/cache/scratch/registry-assessment-parent-verification`: **37 passed in 21.72 s**, exit 0. Ruff on sync, its tests, MI worker and retained retry-safety test: exit 0. Canonical docs checker: 13 documents, 159 local links, zero errors. No numerical scoring formulas changed; the prior formula audit remains linked in ROUTE_REVIEW.md. Public live CLI acceptance is not established by this offline metadata operation.
+
+## Verification and limits
+
+`python3 -m pytest -q desktop_router/test_retry_safety.py --tb=short`: **16 passed, 43.35 s**, exit 0. These tests verify existing deterministic retry settlement/restart behavior, not the required native ownership integration. Frozen scoring mathematics and 15-principle Bible unchanged. No live-provider calls, website edits, production activation or native runtime completion credited. **Product Complete: NO.**
