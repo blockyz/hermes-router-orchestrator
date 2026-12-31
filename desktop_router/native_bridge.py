@@ -4,7 +4,7 @@ Inject ctx.subagent_lifecycle and a Scheduler-selected NativeBinding from truste
 application code, never model-supplied route arguments. The caller still owns
 qualification/admission (including known RPM) and Scheduler fallback decisions.
 Native Hermes owns tools, permissions, retries and lifecycle. Telemetry coverage
-and send/effect settlement remain UNKNOWN; even FAILED is not proof of native
+remains UNKNOWN; settlement requires independent application evidence. FAILED is not proof of native
 retry exhaustion. This module never dispatches fallback or replays an Attempt.
 
 Only minimal attributable lifecycle evidence is stored, not conversations,
@@ -53,6 +53,44 @@ def _identity(handle):
 
 
 @dataclass(frozen=True)
+class NativeEvidence:
+    """Independent application evidence, never an attestation from model output.
+
+    The trusted callback must consult authoritative send/effect or native retry
+    records for this exact binding. source/reference identify that evidence; only
+    their digest is retained. This container itself proves no public API coverage.
+    """
+    binding: NativeBinding
+    confirmed: bool
+    source: str
+    reference: str
+
+
+def _evidence_hash(callback, binding, result):
+    if callback is None:
+        return None
+    try:
+        evidence = callback(binding, result)
+        if type(evidence) is not NativeEvidence or evidence.binding != binding or evidence.confirmed is not True:
+            return None
+        if any(not isinstance(v, str) or not v.strip() or v.strip().upper() == "UNKNOWN"
+               for v in (evidence.source, evidence.reference)):
+            return None
+        return hashlib.sha256(json.dumps(
+            [asdict(binding), evidence.source, evidence.reference], sort_keys=True).encode()).hexdigest()
+    except Exception:  # noqa: BLE001 -- evidence failures never establish settlement/exhaustion
+        return None
+
+
+_EVIDENCE_COLUMNS = {
+    "settlement_status": "TEXT NOT NULL DEFAULT 'UNKNOWN'",
+    "exhaustion_status": "TEXT NOT NULL DEFAULT 'UNKNOWN'",
+    "settlement_evidence_hash": "TEXT",
+    "exhaustion_evidence_hash": "TEXT",
+}
+
+
+@dataclass(frozen=True)
 class BridgeOutcome:
     execution_status: str
     summary: str | None = None
@@ -62,6 +100,9 @@ class BridgeOutcome:
     fallback_eligible: bool = False
     telemetry_coverage: str = "UNKNOWN"
     settlement_status: str = "UNKNOWN"
+    exhaustion_status: str = "UNKNOWN"
+    settlement_evidence_hash: str | None = None
+    exhaustion_evidence_hash: str | None = None
 
 
 def read_native_history(db_path):
@@ -81,7 +122,8 @@ def read_native_history(db_path):
         if row["state"] == "LAUNCH_INTENT":
             row["state"] = "UNKNOWN"
         row["telemetry_coverage"] = "UNKNOWN"
-        row["settlement_status"] = "UNKNOWN"
+        for key in _EVIDENCE_COLUMNS:
+            row.setdefault(key, "UNKNOWN" if key.endswith("status") else None)
     return tuple(records)
 
 
@@ -98,9 +140,20 @@ class NativeExecutionBridge:
     if supplied by trusted application code, is called as (binding, native_result)
     only on success. Exactly True means VERIFIED, exactly False means REJECTED;
     exceptions/other values remain UNVERIFIED. Native success alone never accepts.
+
+    Optional settlement_verifier/exhaustion_verifier are trusted application
+    callbacks (binding, native_result) returning NativeEvidence. They must consult
+    independently supplied authoritative records, not infer evidence from terminal
+    state. Settlement covers ALL sends/effects; exhaustion covers native retry
+    exhaustion separately. Missing, malformed or failed callbacks remain UNKNOWN.
+    Only settled FAILED with confirmed exhaustion is fallback-review eligible;
+    Scheduler still owns qualification, consent and fresh admission. Neither the
+    outcome nor retained history authorizes dispatch or replay. Telemetry coverage
+    is unchanged; no actual public native receipt integration is established here.
     """
 
-    def __init__(self, service, db_path, *, provider_normalization=None, verifier=None):
+    def __init__(self, service, db_path, *, provider_normalization=None, verifier=None,
+                 settlement_verifier=None, exhaustion_verifier=None):
         self.service = service
         self.db_path = str(db_path)
         aliases = dict(provider_normalization or {})
@@ -109,6 +162,11 @@ class NativeExecutionBridge:
             raise ValueError("Normalization requires explicit provider identities")
         if verifier is not None and not callable(verifier):
             raise TypeError("Verifier must be trusted callable")
+        for callback in (settlement_verifier, exhaustion_verifier):
+            if callback is not None and not callable(callback):
+                raise TypeError("Evidence verifier must be trusted callable")
+        self.settlement_verifier = settlement_verifier
+        self.exhaustion_verifier = exhaustion_verifier
         self.provider_normalization = MappingProxyType(aliases)
         self.verifier = verifier
         with closing(sqlite3.connect(self.db_path)) as db, db:
@@ -119,6 +177,13 @@ class NativeExecutionBridge:
                        "input_tokens INTEGER, output_tokens INTEGER, "
                        "usage_status TEXT NOT NULL DEFAULT 'UNKNOWN', "
                        "acceptance_status TEXT NOT NULL DEFAULT 'UNVERIFIED')")
+            # Additive migration under one write lock: concurrent constructors
+            # cannot both observe and add the same absent legacy column.
+            db.execute("BEGIN IMMEDIATE")
+            columns = {row[1] for row in db.execute("PRAGMA table_info(native_bridge_attempts)")}
+            for name, declaration in _EVIDENCE_COLUMNS.items():
+                if name not in columns:
+                    db.execute(f"ALTER TABLE native_bridge_attempts ADD COLUMN {name} {declaration}")
 
     def _claim(self, binding):
         with closing(sqlite3.connect(self.db_path)) as db, db:
@@ -135,9 +200,13 @@ class NativeExecutionBridge:
             now = time()
             cursor = db.execute("UPDATE native_bridge_attempts SET state=?, updated_at=?, "
                                 "finished_at=?, native_state=?, result_hash=?, api_calls=?, "
-                                "acceptance_status=? WHERE correlation=? AND state='LAUNCH_INTENT'",
+                                "acceptance_status=?, settlement_status=?, exhaustion_status=?, "
+                                "settlement_evidence_hash=?, exhaustion_evidence_hash=? "
+                                "WHERE correlation=? AND state='LAUNCH_INTENT'",
                                 (outcome.execution_status, now, now, native_state,
                                  outcome.result_hash, outcome.api_calls, outcome.acceptance_status,
+                                 outcome.settlement_status, outcome.exhaustion_status,
+                                 outcome.settlement_evidence_hash, outcome.exhaustion_evidence_hash,
                                  binding.correlation))
             if cursor.rowcount != 1:
                 raise NativeUnknown("Durable intent missing or already finalized")
@@ -193,7 +262,17 @@ class NativeExecutionBridge:
                         acceptance = "REJECTED"
                 except Exception:  # noqa: BLE001 -- verifier failure cannot imply acceptance
                     acceptance = "UNVERIFIED"
-            outcome = BridgeOutcome(status, summary, acceptance, digest, calls)
+            settlement_hash = exhaustion_hash = None
+            if native_state is not None and _field(result, "ready") is True:
+                settlement_hash = _evidence_hash(self.settlement_verifier, binding, result)
+                if settlement_hash is not None and status == "FAILED":
+                    exhaustion_hash = _evidence_hash(self.exhaustion_verifier, binding, result)
+            outcome = BridgeOutcome(
+                status, summary, acceptance, digest, calls,
+                fallback_eligible=exhaustion_hash is not None,
+                settlement_status="SETTLED" if settlement_hash else "UNKNOWN",
+                exhaustion_status="CONFIRMED" if exhaustion_hash else "UNKNOWN",
+                settlement_evidence_hash=settlement_hash, exhaustion_evidence_hash=exhaustion_hash)
             self._finish(binding, outcome, native_state)
             return outcome
         except BaseException:  # noqa: BLE001 -- interruption after launch is UNKNOWN, never replay

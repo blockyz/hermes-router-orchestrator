@@ -2,7 +2,27 @@
 
 Baseline: `01b09277c721809caab32a5f7525099af0ed9734`, `master`, `X:/hermes-router-orchestrator`. Candidate remains unpublished until the contained public CLI result is reconciled. No production installation, route activation, core changes or provider inference is credited.
 
-## Continuation from 6263542 — profile intake and read-only history
+## Continuation from 5ea20d3 — parallel implementation, final gates pending
+
+The current candidate adds independent trusted application settlement/exhaustion callbacks with exact binding and retained evidence hashes; missing or invalid evidence stays UNKNOWN. This is an integration input, **not an implemented public native receipt producer**. No native terminal state, error class or model metadata certifies settlement/exhaustion. Additive migration and legacy read-only history are covered by component tests.
+
+The public on-demand Model Intelligence worker now accepts `{"native_history":true}` or an exact recorded-model filter. It reads the active home's native attempts without service construction or database initialization, preserves UNKNOWN usage and produces `quality_score: NOT_PRODUCED`. This is separate from legacy `latest_run`/`inspect_run`/`evidence_review`.
+
+Parallel child verification (not a single final-tree gate): bridge/native 74 tests in 11.27 s; MI/history/packaging 51 tests in 36.72 s; harness 10 tests in 0.90 s, Ruff clean in each owned scope. Do not add these overlapping counts. Extended contained public CMD harness `python3 scripts/native_cli_acceptance.py --review --controls` exited 0: default CLI 10/10 (12.428 s), explicit review CLI 12/12 (10.492 s), separate installed API controls 9/9 (0.369 s), parity 49/49. Evidence: `data/verification/native-cli-d7fc2cc4f001`; failed provider/pool fixture retained at `native-cli-1c14108778a0`. The 9 API controls are not public CLI scenarios. Both attempts retain UNVERIFIED semantic acceptance and UNKNOWN settlement/usage.
+
+Independent review identified and repaired dispatch-time inventory revocation, trusted-evidence runtime plumbing, missing reporting-module handling and corrupt retained binding error boundaries. Scheduler revalidates current model/provider/pool identity in the claim transaction. Runtime preserves a checked TaskContract as a descriptive immutable snapshot, explicit Attempt identity and caller context; independently settled SUCCEEDED/FAILED launches consume their launch reservation, not invented physical-send/token totals. `managed_ready` requires SUCCEEDED + VERIFIED + SETTLED. No callback or historical record grants fallback dispatch; production Host still supplies no settlement/exhaustion receipt.
+
+Final fixed-tree verification after all implementation writers finished:
+
+- `python3 -m pytest -q desktop_router tests/test_native_claim_revocation.py tests/test_native_intelligence_history.py tests/test_native_boundary_probe.py tests/test_owner_contract.py tests/test_registry_assessment.py tests/test_installed_operator.py tests/test_native_cli_acceptance.py --tb=short --junitxml=data/verification/native-parallel-final.xml` — **501 passed in 143.56 s**, exit 0.
+- `python3 -m ruff check desktop_router router scripts/native_cli_acceptance.py skills/model-intelligence/worker.py tests/test_native_claim_revocation.py tests/test_native_intelligence_history.py tests/test_native_cli_acceptance.py` — exit 0.
+- Fresh `python3 scripts/native_cli_acceptance.py --review --controls` — exit 0; evidence `data/verification/native-cli-0625a24b2e65`. Default public CMD CLI **10/10**, **17.623 s**; review public CMD CLI **12/12**, **11.421 s**; separate installed API controls **9/9**, **0.423 s**. Fresh installation parity **49/49**. Exact executable/CMD quoting, commands, HTTP observations, SQLite snapshots and cleanup are retained there. Both native deliveries remain semantically UNVERIFIED with UNKNOWN settlement/usage, no replay and held exposure.
+- Independent unchanged scoring surface: ten math/pipeline/evidence test modules, `--junitxml=data/verification/native-parallel-scoring-regression.xml` — **89 passed in 18.36 s**, exit 0. This is not a new model score or empirical confidence claim. Frozen scoring/Bible and numerical sources have no diff.
+- `python3 scripts/check_canonical_docs.py` — 16 documents, 180 links, zero errors at the pre-publication checkpoint. Full repository suite/formal models were not rerun; this is an affected regression, not full product acceptance.
+
+Independent final read-only runtime/Scheduler review `deleg_3aa3d1ef` found no serious concrete bug in the reviewed diff; it did not repeat tests or certify public settlement integration. No production/profile/core/site changes, provider calls, scoring changes or Product Complete are credited.
+
+## Historical continuation from 6263542 — profile intake and read-only history
 
 The preceding milestone was published; its old "unpublished" wording below is historical. Current repairs do not close ONE_SHOT/HYBRID or settlement gates.
 

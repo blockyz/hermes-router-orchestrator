@@ -891,9 +891,20 @@ class Scheduler:
                 pool = conn.execute("SELECT quota_identity FROM quota_reservations WHERE id=?",
                                     (reservation_id,)).fetchone()[0]
                 state = self._state()
+                model = conn.execute("SELECT model_id FROM quota_reservations WHERE id=?", (reservation_id,)).fetchone()[0]
+                # Native state has no intelligence overlay. It still revokes
+                # identities independently of shared-pool capacity. Legacy
+                # capacity-only snapshot harnesses retain their existing API.
+                if self._state_provider is not None or "overlay" in state:
+                    identity = conn.execute(
+                        "SELECT provider,credential_identity FROM catalog WHERE model_id=?",
+                        (model,)).fetchone()
+                    if (not identity or identity[1] != pool
+                            or state.get("bindings", {}).get(model) != pool
+                            or not route_live(state, identity[0], model)):
+                        raise ValueError("Route identity no longer available")
                 if "overlay" in state:
                     from router.intelligence import current, denied
-                    model = conn.execute("SELECT model_id FROM quota_reservations WHERE id=?", (reservation_id,)).fetchone()[0]
                     if denied(current(conn)[1], model, state["models"][model]):
                         raise ValueError("Access revoked")
                 limit = state.get("allocations", {}).get(pool)

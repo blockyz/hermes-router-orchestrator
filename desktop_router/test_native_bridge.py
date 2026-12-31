@@ -252,3 +252,159 @@ def test_restart_unfinished_fence(tmp_path, binding):
     with pytest.raises(NativeUnknown):
         restarted.run(binding, "goal")
     assert service.calls == []
+
+
+def evidence(binding, confirmed=True):
+    from desktop_router.native_bridge import NativeEvidence
+
+    return NativeEvidence(binding, confirmed, "private authority", "private receipt")
+
+
+@pytest.mark.parametrize("state", ["SUCCEEDED", "FAILED", "CANCELLED", "INTERRUPTED"])
+def test_independent_settlement_evidence(tmp_path, binding, state):
+    from desktop_router.native_bridge import read_native_history
+
+    service = Service()
+    service.state = state
+    settlement = Mock(side_effect=lambda b, r: evidence(b))
+    exhaustion = Mock(side_effect=lambda b, r: evidence(b))
+    db = tmp_path / "db"
+    bridge = NativeExecutionBridge(service, db, settlement_verifier=settlement,
+                                   exhaustion_verifier=exhaustion)
+    out = bridge.run(binding, "private request")
+    assert out.settlement_status == "SETTLED"
+    assert out.exhaustion_status == ("CONFIRMED" if state == "FAILED" else "UNKNOWN")
+    assert out.fallback_eligible is (state == "FAILED")
+    assert out.telemetry_coverage == "UNKNOWN"
+    settlement.assert_called_once()
+    assert exhaustion.call_count == int(state == "FAILED")
+    before = db.read_bytes()
+    row, = read_native_history(db)
+    assert row["settlement_status"] == out.settlement_status
+    assert row["exhaustion_status"] == out.exhaustion_status
+    assert len(row["settlement_evidence_hash"]) == 64
+    assert "private" not in json.dumps(row)
+    assert "child" not in json.dumps(row)
+    assert db.read_bytes() == before
+    with pytest.raises(NativeUnknown):
+        bridge.run(binding, "no replay even when settled")
+    assert len(service.calls) == 1
+
+
+@pytest.mark.parametrize("bad", [None, True, 1, {}, "SETTLED", "raises", "wrong_binding",
+                                  "false", "truthy", "blank_source", "blank_reference"])
+@pytest.mark.parametrize("which", ["settlement", "exhaustion"])
+def test_evidence_failure_closed(tmp_path, binding, bad, which):
+    from dataclasses import replace
+
+    service = Service()
+    service.state = "FAILED"
+
+    def check(b, result):
+        if bad == "raises":
+            raise RuntimeError("private failure")
+        if bad == "wrong_binding":
+            return evidence(replace(b, route="other"))
+        if bad == "false":
+            return evidence(b, False)
+        if bad == "truthy":
+            return evidence(b, 1)
+        if bad == "blank_source":
+            return replace(evidence(b), source=" ")
+        if bad == "blank_reference":
+            return replace(evidence(b), reference="UNKNOWN")
+        return bad
+
+    callbacks = {"settlement_verifier": lambda b, r: evidence(b),
+                 "exhaustion_verifier": lambda b, r: evidence(b)}
+    callbacks[which + "_verifier"] = check
+    bridge = NativeExecutionBridge(service, tmp_path / "db", **callbacks)
+    out = bridge.run(binding, "goal")
+    assert out.execution_status == "FAILED"
+    assert out.fallback_eligible is False
+    assert getattr(out, which + "_status") == "UNKNOWN"
+    assert "private" not in json.dumps(bridge.history())
+
+
+@pytest.mark.parametrize("which", ["settlement_verifier", "exhaustion_verifier"])
+def test_callback_configuration_checked_before_launch(tmp_path, binding, which):
+    service = Service()
+    with pytest.raises(TypeError):
+        NativeExecutionBridge(service, tmp_path / "db", **{which: True})
+    assert service.calls == []
+
+
+def test_unready_result_cannot_use_evidence(tmp_path, binding):
+    service = Service()
+    original = service.result
+    service.result = lambda h: dict(original(h), ready=False)
+    callback = Mock(side_effect=lambda b, r: evidence(b))
+    out = NativeExecutionBridge(service, tmp_path / "db", settlement_verifier=callback,
+                                exhaustion_verifier=callback).run(binding, "goal")
+    assert out.settlement_status == "UNKNOWN"
+    assert out.exhaustion_status == "UNKNOWN"
+    assert out.fallback_eligible is False
+    callback.assert_not_called()
+
+
+@pytest.mark.parametrize("missing", ["settlement_verifier", "exhaustion_verifier", "both"])
+def test_missing_evidence_cannot_infer_exhaustion(tmp_path, binding, missing):
+    service = Service()
+    service.state = "FAILED"
+    original = service.result
+    service.result = lambda h: dict(original(h), settlement_status="SETTLED",
+                                    exhaustion_status="CONFIRMED", fallback_eligible=True)
+    callbacks = {"settlement_verifier": lambda b, r: evidence(b),
+                 "exhaustion_verifier": lambda b, r: evidence(b)}
+    if missing == "both":
+        callbacks.clear()
+    else:
+        callbacks.pop(missing)
+    bridge = NativeExecutionBridge(service, tmp_path / "db", **callbacks)
+    out = bridge.run(binding, "goal")
+    assert out.fallback_eligible is False
+    assert out.exhaustion_status == "UNKNOWN"
+    assert out.settlement_status == ("SETTLED" if missing == "exhaustion_verifier" else "UNKNOWN")
+    assert len(service.calls) == 1
+
+
+def test_evidence_persistence_failure_never_returns_fallback_permission(tmp_path, binding):
+    service = Service()
+    service.state = "FAILED"
+    bridge = NativeExecutionBridge(service, tmp_path / "db",
+                                   settlement_verifier=lambda b, r: evidence(b),
+                                   exhaustion_verifier=lambda b, r: evidence(b))
+    bridge._finish = Mock(side_effect=sqlite3.OperationalError("private disk error"))
+    out = bridge.run(binding, "goal")
+    assert out.execution_status == out.settlement_status == out.exhaustion_status == "UNKNOWN"
+    assert out.fallback_eligible is False
+    assert bridge.history()[0]["recorded_state"] == "LAUNCH_INTENT"
+    with pytest.raises(NativeUnknown):
+        bridge.run(binding, "no replay")
+    assert len(service.calls) == 1
+
+
+def test_legacy_history_additive_migration(tmp_path, binding):
+    from desktop_router.native_bridge import read_native_history
+
+    db = tmp_path / "db"
+    with sqlite3.connect(db) as conn:
+        conn.execute("CREATE TABLE native_bridge_attempts (correlation TEXT PRIMARY KEY, "
+                     "binding TEXT NOT NULL, state TEXT NOT NULL, created_at REAL NOT NULL, "
+                     "updated_at REAL NOT NULL, finished_at REAL, native_state TEXT, "
+                     "result_hash TEXT, api_calls INTEGER, input_tokens INTEGER, output_tokens INTEGER, "
+                     "usage_status TEXT NOT NULL DEFAULT 'UNKNOWN', "
+                     "acceptance_status TEXT NOT NULL DEFAULT 'UNVERIFIED')")
+        conn.execute("INSERT INTO native_bridge_attempts "
+                     "(correlation,binding,state,created_at,updated_at) VALUES('legacy','{}','FAILED',1,1)")
+    before = db.read_bytes()
+    row, = read_native_history(db)
+    assert row["settlement_status"] == row["exhaustion_status"] == "UNKNOWN"
+    assert db.read_bytes() == before
+    bridge = NativeExecutionBridge(Service(), db)
+    row, = bridge.history()
+    assert row["correlation"] == "legacy"
+    assert row["settlement_evidence_hash"] is None
+    assert row["exhaustion_status"] == "UNKNOWN"
+    bridge.run(binding, "goal")
+    assert len(bridge.history()) == 2

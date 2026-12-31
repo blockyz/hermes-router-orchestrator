@@ -63,6 +63,7 @@ def test_low_rate_route_rejected_before_launch(runtime):
     state['allocations']['pool']['rpm'] = 1
     out = execute_native(service, scheduler, bindings, db_path=db, job='job', parent='parent', objective='work')
     assert out['status'] == 'BLOCKED'
+    assert out['managed_ready'] is False
     assert calls == []
 
 
@@ -100,6 +101,139 @@ def test_all_unsettled_terminal_results_hold_pool(runtime, terminal):
         assert conn.execute('SELECT finished FROM pool_calls').fetchone() == (None,)
     blocked = execute_native(service, scheduler, bindings, db_path=db, job='other', parent='parent', objective='work')
     assert blocked['status'] == 'BLOCKED'
+    assert len(calls) == 1
+
+
+def evidence(binding, result):
+    from desktop_router.native_bridge import NativeEvidence
+
+    return NativeEvidence(binding, True, 'independent test ledger', 'settled exact attempt')
+
+
+@pytest.mark.parametrize('terminal', ['SUCCEEDED', 'FAILED', 'CANCELLED', 'INTERRUPTED'])
+def test_trusted_settlement_releases_only_definitive_launch_accounting(runtime, terminal):
+    db, scheduler, service, calls, bindings, _ = runtime
+    result = service.result
+    service.result = lambda handle: {**result(handle), 'terminal_state': terminal}
+    out = execute_native(service, scheduler, bindings, db_path=db, job='job', parent='parent',
+                         objective='work', settlement_verifier=evidence,
+                         exhaustion_verifier=evidence, verifier=lambda *_: True)
+    definitive = terminal in {'SUCCEEDED', 'FAILED'}
+    assert out.settlement_status == 'SETTLED'
+    assert out.managed_ready is (terminal == 'SUCCEEDED')
+    assert out.fallback_eligible is (terminal == 'FAILED')
+    # Settlement does not attest physical request or token counts.
+    assert out.api_calls is None
+    with sqlite3.connect(db) as conn:
+        assert conn.execute('SELECT status FROM quota_reservations').fetchone() == (
+            'CONSUMED' if definitive else 'UNKNOWN_OUTCOME',)
+        finished = conn.execute('SELECT finished FROM pool_calls').fetchone()[0]
+        assert (finished is not None) is definitive
+    assert len(calls) == 1  # Eligibility never launches fallback.
+
+
+@pytest.mark.parametrize('accepted,settled', [(True, False), (False, True), (None, True)])
+def test_managed_ready_requires_verified_acceptance_and_settlement(runtime, accepted, settled):
+    from dataclasses import FrozenInstanceError, asdict
+
+    db, scheduler, service, _, bindings, _ = runtime
+    out = execute_native(service, scheduler, bindings, db_path=db, job='job', parent='parent',
+                         objective='work', verifier=lambda *_: accepted,
+                         settlement_verifier=evidence if settled else None)
+    assert out.managed_ready is False
+    assert asdict(out)['managed_ready'] is False
+    with pytest.raises(FrozenInstanceError):
+        out.managed_ready = True
+
+
+def test_checked_contract_is_preserved_as_descriptive_context(runtime):
+    import json
+    from copy import deepcopy
+    from dataclasses import asdict
+
+    from router.scheduler import TaskContract
+
+    db, scheduler, service, calls, bindings, _ = runtime
+    contract = TaskContract('ROUTINE_CODING', 'coding', task_id='checked-task',
+                            parent_request_id='job', objective='work',
+                            allowed_execution_adapters=['AGENTIC'],
+                            acceptance_criteria='independent tests', tools=['read'],
+                            constraints={'original_input': ['reference'], 'permission': 'not a grant'},
+                            dependencies=['accepted-input'], expected_artifacts=['report'])
+    original = deepcopy(asdict(contract))
+    seen = []
+    schedule = scheduler.schedule
+    scheduler.schedule = lambda c, *args: (seen.append(asdict(c)), schedule(c, *args))[1]
+    out = execute_native(service, scheduler, bindings, db_path=db, job='job', parent='parent',
+                         objective='work', contract=contract, context='caller context', attempt_id='native-2')
+    assert out.execution_status == 'SUCCEEDED'
+    assert seen == [original]
+    envelope = json.loads(calls[0]['context'])
+    assert envelope['caller_context'] == 'caller context'
+    assert envelope['task_contract'] == original
+    assert envelope['authority'] == 'DESCRIPTIVE_ONLY_NOT_PERMISSION'
+    assert calls[0]['metadata']['router']['attempt'] == 'native-2'
+    assert calls[0]['metadata']['router']['task'] == 'checked-task'
+    assert 'tools' not in calls[0] and 'permissions' not in calls[0]
+    assert asdict(contract) == original
+
+
+@pytest.mark.parametrize('change', [
+    {'task_id': 'other'}, {'parent_request_id': 'other'}, {'objective': 'other'},
+    {'allowed_execution_adapters': ['ONE_SHOT']}, {'allowed_execution_adapters': []},
+    {'allowed_execution_adapters': ['AGENTIC', 'ONE_SHOT']},
+])
+def test_checked_contract_inconsistency_rejected_before_reservation(runtime, change):
+    from router.scheduler import TaskContract
+
+    db, scheduler, service, calls, bindings, _ = runtime
+    values = {'capability': 'ROUTINE_CODING', 'task_class': 'coding', 'task_id': 'task',
+              'parent_request_id': 'job', 'objective': 'work', 'allowed_execution_adapters': ['AGENTIC']}
+    contract = TaskContract(**(values | change))
+    with pytest.raises(ValueError):
+        execute_native(service, scheduler, bindings, db_path=db, job='job', parent='parent',
+                       task_id='task', objective='work', contract=contract)
+    assert not calls
+    with sqlite3.connect(db) as conn:
+        assert conn.execute('SELECT count(*) FROM quota_reservations').fetchone() == (0,)
+
+
+def test_settled_attempt_never_replayed_when_pool_is_free(runtime):
+    db, scheduler, service, calls, bindings, _ = runtime
+    kwargs = {'db_path': db, 'job': 'job', 'parent': 'parent', 'objective': 'work',
+              'settlement_verifier': evidence}
+    execute_native(service, scheduler, bindings, **kwargs)
+    repeated = execute_native(service, scheduler, bindings, **kwargs)
+    assert repeated['managed_ready'] is False
+    assert len(calls) == 1
+    # A new explicit Attempt requires and obtains its own admission.
+    execute_native(service, scheduler, bindings, **kwargs, attempt_id='native-2')
+    assert len(calls) == 2
+
+
+@pytest.mark.parametrize('name', ['settlement_verifier', 'exhaustion_verifier'])
+def test_evidence_dependencies_are_callable_not_json(runtime, name):
+    db, scheduler, service, calls, bindings, _ = runtime
+    with pytest.raises(TypeError, match='trusted callable'):
+        execute_native(service, scheduler, bindings, db_path=db, job='job', parent='parent',
+                       objective='work', **{name: {'confirmed': True}})
+    assert not calls
+    with sqlite3.connect(db) as conn:
+        assert conn.execute('SELECT count(*) FROM quota_reservations').fetchone() == (0,)
+
+
+@pytest.mark.parametrize('confirmed', [False, True])
+def test_settled_failure_needs_separate_exhaustion_for_eligibility(runtime, confirmed):
+    db, scheduler, service, calls, bindings, _ = runtime
+    result = service.result
+    service.result = lambda handle: {**result(handle), 'terminal_state': 'FAILED'}
+    out = execute_native(service, scheduler, bindings, db_path=db, job='job', parent='parent',
+                         objective='work', settlement_verifier=evidence,
+                         exhaustion_verifier=evidence if confirmed else None)
+    assert out.execution_status == 'FAILED'
+    assert out.fallback_eligible is confirmed
+    assert out.exhaustion_status == ('CONFIRMED' if confirmed else 'UNKNOWN')
+    assert out.managed_ready is False
     assert len(calls) == 1
 
 

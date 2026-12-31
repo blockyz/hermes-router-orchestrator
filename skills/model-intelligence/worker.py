@@ -1,10 +1,13 @@
 """Standalone offline CLI for Model Intelligence. No network or active-catalog edits."""
 
 import hashlib
+import importlib
 import json
 import math
 import os
+import sqlite3
 import sys
+import types
 from collections import Counter
 from pathlib import Path
 from typing import Any
@@ -266,6 +269,59 @@ def _run_diagnostics(result: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def _native_history(home: Path, options: Any) -> dict[str, Any]:
+    """Project native evidence without constructing a bridge or loading plugin hooks."""
+    if options is True:
+        options = {}
+    if not isinstance(options, dict) or options.keys() - {"model"}:
+        raise ValueError("native_history requires true or an optional model filter")
+    model = options.get("model")
+    if "model" in options and (not isinstance(model, str) or not model.strip()):
+        raise ValueError("native_history model must be a nonempty exact model identity")
+    # Installers place native modules beside the plugin, not inside runtime.
+    # A private package path preserves relative imports without executing the
+    # plugin __init__ (registration/execution authority is not needed for reads).
+    source = Path(__file__).resolve().parents[2] / "desktop_router"
+    modules = source if source.is_dir() else home / "plugins/advanced-router-orc"
+    package_name = "_model_intelligence_native_history"
+    package = types.ModuleType(package_name)
+    package.__path__ = [str(modules)]
+    sys.modules[package_name] = package
+    result = {
+        "status": "AVAILABLE", "attempt_count": 0, "attempts": [],
+        "quality_score": "NOT_PRODUCED",
+        "interpretation": (
+            "Descriptive native execution evidence only; not independent comparative "
+            "samples, semantic acceptance, scoring, promotion or replay permission."
+        ),
+    }
+    try:
+        bridge = importlib.import_module(package_name + ".native_bridge")
+    except ModuleNotFoundError as exc:
+        if exc.name not in {package_name + ".native_bridge", package_name + ".native"}:
+            raise
+        result["status"] = "UNAVAILABLE"
+        result["reason"] = "Native history modules missing"
+        return result
+    try:
+        attempts = bridge.read_native_history(home / "advanced-router-runtime/router.db")
+    except sqlite3.Error:
+        result["status"] = "UNAVAILABLE"
+        result["reason"] = "Native history database/table missing or unreadable"
+        return result
+    except json.JSONDecodeError:
+        result["status"] = "UNAVAILABLE"
+        result["reason"] = "Native history binding JSON malformed"
+        return result
+    if any(not isinstance(row["binding"], dict) for row in attempts):
+        result["status"] = "UNAVAILABLE"
+        result["reason"] = "Native history binding must be an object"
+        return result
+    rows = [row for row in attempts if model is None or row["binding"].get("model") == model]
+    result.update(attempt_count=len(rows), attempts=rows)
+    return result
+
+
 def main():
     home = Path(os.environ["HERMES_HOME"]).resolve()
     runtime = Path(__file__).resolve().parents[2]
@@ -283,7 +339,9 @@ def main():
         raise ValueError("Use a trusted operator console, not Skill input")
     if set(request) & {"register_provider", "propose_change"}:
         db.parent.mkdir(parents=True, exist_ok=True)
-    if request.get("inventory") is True and not db.is_file():
+    if "native_history" in request:
+        result = _native_history(home, request["native_history"])
+    elif request.get("inventory") is True and not db.is_file():
         result = {"ledger": "UNAVAILABLE", "catalog": None, "pending": None}
     else:
         result = query(str(db), request)

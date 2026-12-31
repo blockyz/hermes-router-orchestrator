@@ -37,6 +37,13 @@ def test_explicit_synthetic_native_inventory():
     assert 'contained' in row['native_binding']['rate_evidence']
 
 
+def test_combined_fixture_pools_are_not_invalidated_by_provider_conflict():
+    from router.capacity import allocations
+
+    combined = cli.inventory()['models'] + cli.inventory(review=True)['models']
+    assert set(allocations(combined)) == {'contained-pool', 'contained-review-pool'}
+
+
 def test_success_means_delivery_not_settlement_or_acceptance():
     ledger, events = fixture()
     assert all(cli.checks({'exit_code': 0}, cli.EXPECTED + '\n', events,
@@ -56,6 +63,57 @@ def test_output_alone_cannot_fake_native_delivery():
     assert not result['one_native_child_send']
     assert not result['one_successful_native_attempt']
     assert not result['planner_tool_and_relay']
+
+
+def test_history_controls_use_installed_package_and_exact_attempt(tmp_path):
+    import subprocess
+    import sys
+
+    from desktop_router.native import NativeBinding
+    from desktop_router.native_bridge import NativeExecutionBridge
+
+    db = tmp_path / 'history.db'
+    binding = NativeBinding('job', 'task', 'attempt', 'route', 'provider', 'model', 'parent')
+    NativeExecutionBridge(None, db)._claim(binding)
+    proc = subprocess.run([sys.executable, '-B', '-c', cli.control_script(
+        Path(__file__).resolve().parents[1] / 'desktop_router', db)],
+        capture_output=True, text=True, check=False)
+    assert proc.returncode == 0, proc.stderr
+    result = json.loads(proc.stdout)
+    assert result['attempt_count'] == 1
+    assert all(result['checks'].values())
+    assert result['history'][0]['state'] == 'UNKNOWN'
+    assert result['history'][0]['recorded_state'] == 'LAUNCH_INTENT'
+
+
+def test_review_inventory_is_explicit_and_separate_from_coding():
+    row = cli.inventory(review=True)['models'][0]
+    assert row['verified_capability'] == 'REVIEW'
+    assert row['verified_task_class'] == 'review'
+    assert row['model_id'] == row['native_binding']['model'] == 'review-worker'
+    assert row['shared_quota_group'] != cli.inventory()['models'][0]['shared_quota_group']
+
+
+def test_review_arguments_are_descriptive_not_route_authority():
+    args = cli.tool_arguments(review=True)
+    assert args['contract'] == {'native': True, 'profile': {
+        'capability': 'REVIEW', 'task_class': 'review'}}
+    assert cli.tool_arguments()['contract'] == {'native': True}
+    assert 'route' not in json.dumps(args['contract'])
+
+
+def test_review_evaluator_requires_profile_and_selected_child():
+    ledger, events = fixture()
+    events[0]['model'] = 'review-worker'
+    events.insert(0, {'model': 'planner', 'messages': [{'role': 'assistant',
+        'tool_calls': [{'function': {'name': 'advanced_router_run',
+                                    'arguments': json.dumps(cli.tool_arguments(review=True))}}]}]})
+    result = cli.review_checks({'exit_code': 0}, cli.EXPECTED, events,
+                               ledger, [{'equal': True}])
+    assert all(result.values())
+    events[0]['messages'][0]['tool_calls'][0]['function']['arguments'] = '{}'
+    assert not cli.review_checks({'exit_code': 0}, cli.EXPECTED, events,
+                                 ledger, [{'equal': True}])['explicit_review_profile_reached_handler']
 
 
 def test_child_must_see_committed_launch_intent():

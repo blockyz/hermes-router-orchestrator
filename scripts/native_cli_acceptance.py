@@ -14,6 +14,7 @@ import shutil
 import socket
 import sqlite3
 import subprocess
+import sys
 import threading
 import time
 import uuid
@@ -31,9 +32,9 @@ def load_script(name):
     return module
 
 
-def inventory():
+def inventory(review=False):
     """Explicit synthetic suitability/capacity; never claims Provider evidence."""
-    return {'models': [{
+    result = {'models': [{
         'model_id': 'worker', 'provider': 'contained', 'enabled': True,
         'usage_mode': 'active', 'verification_status': 'verified',
         'access_policy': 'NORMAL', 'tool_calling': True,
@@ -46,6 +47,19 @@ def inventory():
         'native_binding': {'provider': 'custom', 'model': 'worker', 'route': 'fixture',
                            'rate_evidence': 'contained synthetic 5 RPM fixture'},
     }]}
+    if review:
+        row = result['models'][0]
+        row.update(model_id='review-worker', provider='contained-review', verified_capability='REVIEW',
+                   verified_task_class='review', shared_quota_group='contained-review-pool')
+        row['native_binding']['model'] = 'review-worker'
+    return result
+
+
+def tool_arguments(review=False):
+    contract = {'native': True}
+    if review:
+        contract['profile'] = {'capability': 'REVIEW', 'task_class': 'review'}
+    return {'task': 'Return ' + EXPECTED + ' only; do not use tools.', 'contract': contract}
 
 
 def snapshot(path):
@@ -68,10 +82,10 @@ def rows(data, table):
     return data.get(table, {}).get('rows', [])
 
 
-def checks(record, stdout, events, ledger, parity):
+def checks(record, stdout, events, ledger, parity, child_model='worker'):
     attempts = rows(ledger, 'native_bridge_attempts')
     reservations = rows(ledger, 'quota_reservations')
-    children = [e for e in events if e.get('model') == 'worker']
+    children = [e for e in events if e.get('model') == child_model]
     replies = [m.get('content', '') for e in events if e.get('model') == 'planner'
                for m in e.get('messages', []) if m.get('role') == 'tool']
     reports = []
@@ -104,6 +118,71 @@ def checks(record, stdout, events, ledger, parity):
     }
 
 
+def review_checks(record, stdout, events, ledger, parity):
+    result = checks(record, stdout, events, ledger, parity, child_model='review-worker')
+    arguments = []
+    for event in events:
+        if event.get('model') != 'planner':
+            continue
+        for message in event.get('messages', []):
+            for call in message.get('tool_calls', []):
+                function = call.get('function', {})
+                if function.get('name') == 'advanced_router_run':
+                    try:
+                        arguments.append(json.loads(function.get('arguments', '')))
+                    except (ValueError, TypeError):
+                        pass
+    result['explicit_review_profile_reached_handler'] = any(
+        arg.get('contract') == tool_arguments(review=True)['contract'] for arg in arguments)
+    result['no_coding_child_substitution'] = not any(e.get('model') == 'worker' for e in events)
+    return result
+
+
+def control_script(plugin, database):
+    """Supplemental installed API controls, not public CLI execution evidence."""
+    return f'''import importlib.util, json, sys, types
+from pathlib import Path
+plugin = Path({str(plugin)!r})
+package = types.ModuleType('native_acceptance_plugin')
+package.__path__ = [str(plugin)]
+sys.modules[package.__name__] = package
+from native_acceptance_plugin.native import NativeBinding, NativeUnknown
+from native_acceptance_plugin.native_bridge import read_native_history, NativeExecutionBridge
+db = Path({str(database)!r})
+before = db.read_bytes()
+history = read_native_history(db)
+read_only = db.read_bytes() == before
+class NoLaunch:
+    calls = 0
+    def launch(self, request):
+        self.calls += 1
+        raise AssertionError('duplicate attempted a native launch')
+service = NoLaunch()
+bridge = NativeExecutionBridge(service, db)
+blocked = 0
+for row in history:
+    try:
+        bridge.run(NativeBinding(**row['binding']), 'never replay retained attempt')
+    except NativeUnknown:
+        blocked += 1
+missing = db.parent / 'missing-native-history.db'
+missing_failed = False
+try:
+    read_native_history(missing)
+except Exception:
+    missing_failed = True
+print(json.dumps({{'attempt_count': len(history), 'history': history, 'checks': {{
+    'fresh_process_history_read_only': read_only,
+    'duplicate_attempts_refused': bool(history) and blocked == len(history),
+    'zero_replay_launches': service.calls == 0,
+    'duplicate_controls_preserve_database': db.read_bytes() == before,
+    'missing_history_not_created': missing_failed and not missing.exists(),
+    'history_remains_unknown_settlement': bool(history) and all(
+        row['settlement_status'] == 'UNKNOWN' for row in history),
+}}}}))
+'''
+
+
 def installation_parity(home):
     plugin = home / 'plugins/advanced-router-orc'
     entries = []
@@ -131,6 +210,8 @@ def installation_parity(home):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--output', type=Path)
+    parser.add_argument('--review', action='store_true', help='Add explicit review-profile CLI scenario')
+    parser.add_argument('--controls', action='store_true', help='Add installed history/no-replay API controls')
     args = parser.parse_args()
     if os.name != 'nt':
         raise SystemExit('Native Windows CMD and installed hermes.exe required')
@@ -150,6 +231,7 @@ def main():
     provisioner = load_script('cli_acceptance')
     ledger_path = home / 'advanced-router-runtime/router.db'
     events, records = [], []
+    active_scenario = {'review': False}
 
     def save(name, value):
         (output / name).write_text(json.dumps(value, indent=2, default=str), encoding='utf-8')
@@ -159,7 +241,7 @@ def main():
             pass
 
         def do_GET(self):
-            self.respond({'data': [{'id': 'planner'}, {'id': 'worker'}]})
+            self.respond({'data': [{'id': m} for m in ('planner', 'worker', 'review-worker')]})
 
         def do_POST(self):
             body = json.loads(self.rfile.read(int(self.headers['Content-Length'])))
@@ -167,12 +249,12 @@ def main():
             messages = body.get('messages') or []
             tools = [t['function']['name'] for t in body.get('tools', [])]
             event = {'model': model, 'messages': messages, 'tools': tools, 'path': self.path}
-            if model == 'worker':
+            if model in {'worker', 'review-worker'}:
                 event['dispatch_snapshot'] = snapshot(ledger_path)
             events.append(event)
             save('http.json', events)
             msg = {'role': 'assistant', 'content': 'NATIVE_FIXTURE_NO_TOOL'}
-            if model == 'worker':
+            if model in {'worker', 'review-worker'}:
                 msg['content'] = EXPECTED
             elif model == 'planner':
                 received = [m['content'] for m in messages if m.get('role') == 'tool']
@@ -189,8 +271,7 @@ def main():
                     msg = {'role': 'assistant', 'content': '', 'tool_calls': [{
                         'id': 'native-fixture-call', 'type': 'function', 'function': {
                             'name': 'advanced_router_run', 'arguments': json.dumps({
-                                'task': 'Return ' + EXPECTED + ' only; do not use tools.',
-                                'contract': {'native': True}})}}]}
+                                **tool_arguments(review=active_scenario['review'])})}}]}
             response = {'id': 'contained-' + uuid.uuid4().hex, 'object': 'chat.completion',
                         'created': int(time.time()), 'model': model,
                         'choices': [{'index': 0, 'message': msg,
@@ -288,7 +369,8 @@ def main():
                 raise RuntimeError('Config failed: ' + key)
         catalog = home / 'skills/model-routing-policy/registry.json'
         catalog.parent.mkdir(parents=True, exist_ok=True)
-        catalog.write_text(json.dumps(inventory()), encoding='utf-8')
+        catalog.write_text(json.dumps({'models': inventory()['models'] +
+                                             inventory(review=True)['models']}), encoding='utf-8')
         proc, _ = run('version', [exe, '--version'])
         if proc.returncode != 0 or not Path(settings['log']).exists():
             raise RuntimeError('Public executable or early Python guard not verified')
@@ -308,6 +390,37 @@ def main():
         ledger = snapshot(ledger_path)
         save('ledger.json', ledger)
         result = checks(record, proc.stdout, events, ledger, parity)
+        if args.review:
+            active_scenario['review'] = True
+            start = len(events)
+            proc, review_record = run('review', [exe, 'chat', '--provider', 'custom', '--base-url',
+                env['OPENAI_BASE_URL'], '-m', 'planner', '-s', 'advanced-router-orc',
+                '-t', 'advanced_router', '-Q', '-q',
+                '/advanced-router-orc --native Review the fixture using contract.profile '
+                'capability REVIEW and task_class review. Return ' + EXPECTED + ' only.'])
+            review_ledger = snapshot(ledger_path)
+            save('review-ledger.json', review_ledger)
+            # Evaluate this scenario's new rows, retaining the full ledger separately.
+            subset = dict(review_ledger)
+            for table in ('native_bridge_attempts', 'quota_reservations'):
+                previous = rows(ledger, table)
+                subset[table] = {'rows': [r for r in rows(review_ledger, table) if r not in previous]}
+            reviewed = review_checks(review_record, proc.stdout, events[start:], subset, parity)
+            save('review-checks.json', reviewed)
+            result.update({'review_' + key: value for key, value in reviewed.items()})
+        if args.controls:
+            control_path = output / 'history-controls.py'
+            control_path.write_text(bootstrap + control_script(
+                home / 'plugins/advanced-router-orc', ledger_path), encoding='utf-8')
+            count_before = len(events)
+            controlled, _ = run('history-controls', [sys.executable, '-IB', control_path])
+            control_report = json.loads(controlled.stdout) if controlled.returncode == 0 else {}
+            save('history-controls.json', control_report)
+            controls = control_report.get('checks', {})
+            result['controls_exit_zero'] = controlled.returncode == 0
+            result['controls_present'] = bool(controls)
+            result['controls_no_transport'] = len(events) == count_before
+            result.update({'controls_' + key: value for key, value in controls.items()})
         save('checks.json', result)
         save('commands.json', records)
         save('result.json', {'surface': 'public hermes.exe via Windows CMD',
