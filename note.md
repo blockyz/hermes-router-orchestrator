@@ -6,11 +6,20 @@
 - **retry متعلق به رفتار بومی Hermes است.** Router حلقه یا سقف retry مستقل تحمیل نمی‌کند؛ گزارش و انتساب تلاش‌ها را نگه می‌دارد و پس از شکست قطعی/اتمام رفتار بومی، Scheduler متخصص واجد شرایط بعدی را برای همان درخواست انتخاب می‌کند. پس از اتمام متخصص‌ها، Main جلسه مسئول ادامه است؛ وضعیت نامعلوم و اثر نامطمئن مجوز تکرار ناامن نیست.
 - **هیچ محدودیت خودساخته Router روی نوع درخواست کاربر، محل کار مدل، دسترسی/دایرکتوری یا مصرف توکن پذیرفته نیست.** متن، کد و سایر درخواست‌ها نباید به خاطر قالب محدود نمونه رد شوند. مجوزها و ابزارها متعلق به Hermes هستند؛ Router سامانه موازی مجوز نیست. محدودیت واقعی Provider/Model و ایمنی بومی Hermes جداست؛ UNKNOWN را نامحدود یا مجوز تلقی نکن. سقف‌های آزمایشی گذشته تصمیم دائمی مالک نیستند.
 - **آجرپازلی فقط fixture آزمون Skill است، نه محصول مستقل.** تکمیل آن خارج از `/advanced-router-orc` فاقد ارزش پذیرش است؛ Main یا ساب‌ایجنت جایگزین نباید سایت را مستقیم پیاده کند. هدف رساندن Skill به آمادگی قابل اتکا با هدف اطمینان ۹۸٪ است؛ درصد اثبات‌نشده اعلام نشود.
+- **سطح پذیرش فقط Hermes CLI بومی ویندوز در CMD/PowerShell است؛ نه Desktop Hermes. Docker و WSL لازم نیستند و پیش‌نیاز یا سطح پذیرش این مأموریت نیستند.**
 - آزمون واقعی باید ONE_SHOT، AGENTIC و ترکیب HYBRID، Provider/Modelهای متنوع واجد شرایط، وابستگی و موازی‌سازی امن، retry/fallback و پذیرش نتیجه را از مسیر Skill نشان دهد؛ موفقیت build به‌تنهایی اثبات این مسیر نیست.
 - همه عملکردهای قابل انتساب ثبت شوند: Model، Provider، Task، فراخوانی/ادامه، مصرف ACTUAL/ESTIMATED/UNKNOWN، زمان، خطا، fallback، نتیجه و پذیرش. ارزیابی اولیه و شواهد قبلی را دوباره اجرا نکن؛ فقدان انعکاس در `HERMES_HOME/skills/model-routing-policy/registry.json` و نمایش `previous tasks: 0/5` باید تا producer و مصرف‌کننده ردیابی و اصلاح شود، بدون جعل امتیاز یا فعال‌سازی خودکار.
 - منبع حقیقی فقط `X:\hermes-router-orchestrator`، شاخه `master`، مقصد `origin/master`. نصب پروفایل منبع توسعه نیست. پایان هر تحویل: تست واقعی، به‌روزرسانی همین یادداشت، commit/push مجاز و تطبیق SHA راه‌دور؛ کار قبلی حفظ شود.
 
-## وضعیت این ادامه
+## وضعیت ادامه از a91257b — اجرای CLI بومی فقط
+
+دستور تازه مالک برای رفع موانع و ادامه بدون توقف، حفظ رفتار بومی و push master دریافت شد. مبنا `a91257b828f6e5c2d374ed1766645e9e69d1030f`؛ درخت شروع تمیز. تأکید CLI نه Desktop و عدم نیاز Docker/WSL در AGENTS، Product Definition/Contract، راهنمای CLI و خود Skill اضافه شد؛ دو تست قرارداد اسناد ابتدا RED سپس GREEN (0.59s). CMD واقعی `where hermes.exe`، `hermes.exe --version` و `hermes.exe chat --help`: exit 0، Hermes 1.1.2 Python 3.14.9؛ CLI native max-turns پیش‌فرض بدون سقف و run-budget اختیاری است. این preflight است نه پذیرش اجرای Skill.
+
+یک مانع مستقل رفع شد: سقف خودساخته ۸۰۰۰ کاراکتر objective/expected/csv در هر دو مسیر graph و legacy حذف شد؛ متن کامل حفظ می‌شود و محدودیت واقعی context در انتخاب Route باقی است. سه تست ابتدا Invalid child، سپس GREEN؛ مجموعه `desktop_router/test_request_text.py desktop_router/test_managed.py desktop_router/test_methods.py desktop_router/test_routing.py tests/test_owner_contract.py`: **60 passed در 55.26s** و Ruff سالم. چک اسناد اکنون خود Skill و راهنمای CLI/گزارش شکاف‌ها را نیز می‌خواند: ۱۶ سند، ۱۶۵ لینک، صفر خطا.
+
+دو کار مستقل در جریان: adapter API عمومی native lifecycle با guard قابلیت trusted برای عدم اجرای ناامن و تست‌ها؛ بررسی extensionهای transport/provider پشتیبانی‌شده برای پوشش واقعی هر ارسال و probe بدون استنتاج. هیچ پروژه آجر، core نصب، Provider یا تخصیص دستکاری نشده؛ تغییرها هنوز منتشر نشده‌اند. گیت admission/no-replay هنوز باز است و نباید با adapter تنها PASS شود.
+
+## وضعیت ادامه پیشین (تاریخی)
 
 مبنا `a44f20494788401011432a31a260c0d2e1134798` روی master برابر upstream؛ در شروع **درخت کثیف بود**: note.md تغییر محلی و desktop_router/test_retry_safety.py تازه. هر دو حفظ شدند. worktree قدیمی prunable مشاهده شد؛ استفاده یا حذف نشد. آزمون موجود `python3 -m pytest -q desktop_router/test_retry_safety.py --tb=short`: **16 passed در 43.35s**. این فقط شاهد قطعی آفلاین است، نه اثبات مالکیت کامل retry بومی یا آمادگی Skill.
 

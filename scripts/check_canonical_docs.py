@@ -10,7 +10,8 @@ CURRENT = (
     'docs/PROJECT_STATUS.md', 'docs/06-model-provider-intelligence-and-scoring.md',
     'docs/RELEASE_GATES_2026-12-30.md', 'docs/REQUIREMENT_TRACEABILITY.md',
     'docs/SCORING_IMPLEMENTATION_AUDIT.md', 'docs/CANONICAL_CLI_EVIDENCE.md',
-    'docs/DOCUMENTATION_MIGRATION.md',
+    'docs/DOCUMENTATION_MIGRATION.md', 'docs/CLI_OPERATOR_GUIDE.md',
+    'docs/NATIVE_OWNERSHIP_GAPS.md', 'skills/advanced-router-orc/SKILL.md',
 )
 
 

@@ -106,7 +106,7 @@ def plan(spec, run):
             ))
             or not all(
                 isinstance(item.get(k), str)
-                and 0 < len(item[k].strip()) <= len(item[k]) <= 8000
+                and bool(item[k].strip())
                 for k in ("id", "objective")
             )
             or len(item.keys() & {"workspace", "csv_row", "expected", "deliverable"})
@@ -117,7 +117,7 @@ def plan(spec, run):
                     not isinstance(item["csv_row"], list)
                     or not 1 <= len(item["csv_row"]) <= 128
                     or not all(
-                        isinstance(value, str) and len(value) <= 8000
+                        isinstance(value, str)
                         for value in item["csv_row"]
                     )
                 )
@@ -127,7 +127,6 @@ def plan(spec, run):
                 and (
                     not isinstance(item["expected"], str)
                     or not item["expected"].strip()
-                    or len(item["expected"]) > 8000
                 )
             )
             or not re.fullmatch(r"[A-Za-z][A-Za-z0-9_-]{0,47}", item["id"])
@@ -349,7 +348,7 @@ def _execute(args, work, catalog, cfg, inventory, wire, run):
         set(args) != {"task", "contract"}
         or not isinstance(contract, dict)
         or not isinstance(objective, str)
-        or not 0 < len(objective.strip()) <= len(objective) <= 8000
+        or not objective.strip()
     ):
         raise ValueError("Invalid task")
     # Desktop may retain the old strict schema until its gateway restarts.
@@ -388,7 +387,6 @@ def _execute(args, work, catalog, cfg, inventory, wire, run):
             if (
                 not isinstance(expected, str)
                 or not expected.strip()
-                or len(expected) > 8000
             ):
                 raise ValueError("Exact output required")
             criterion = AcceptanceCriterion(

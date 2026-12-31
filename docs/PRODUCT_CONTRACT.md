@@ -122,4 +122,4 @@ The compatible Hermes managed plugin is an accepted external dependency required
 
 ## 11. Acceptance surface
 
-The required acceptance interface is Hermes CLI under Windows CMD/PowerShell. Desktop UI testing is not required. Public Hermes CLI end-to-end proof is distinct from a direct Python harness. Provider-unavailable live checks are recorded as external limitations; they do not block model-independent implementation, offline fault tests, CLI tests, or publication. Production activation remains separate from product implementation/publication.
+The required acceptance interface is native Windows Hermes CLI under CMD/PowerShell only, not Hermes Desktop. Docker and WSL are neither required nor acceptance prerequisites. Public Hermes CLI end-to-end proof is distinct from a direct Python harness. Provider-unavailable live checks are recorded as external limitations; they do not block model-independent implementation, offline fault tests, CLI tests, or publication. Production activation remains separate from product implementation/publication.

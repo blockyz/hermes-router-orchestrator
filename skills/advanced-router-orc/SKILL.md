@@ -5,6 +5,16 @@ metadata:
   hermes:
     requires_tools: [advanced_router_run]
 ---
+## Owner contract — read before every managed request
+
+**User Request → Skill → Successful Delivery**: best practical accepted quality, highest practical speed, least unnecessary resource use. Hermes owns native retries, planning, conversations, tools and permissions. Router records attributable evidence and asks Scheduler for qualified fallback after definitive native exhaustion; it must not add another retry loop. Preserve UNKNOWN no-replay safety. The session Main stays pinned and is the final eligible fallback after specialists, not a hard-coded model.
+
+Do not impose Router-created restrictions on request type, model workspace, access, tokens or iterations. Existing exact/CSV/project examples below are fixture adapters and current implementation limitations, **not universal request restrictions**. Real native Hermes safety and Provider/Model/protocol limits remain in force. Do not claim the current custom Worker is native integration; report unsupported execution honestly, not as a forbidden user request.
+
+The puzzle-brick project is only a fixture for verifying this Skill, not an independent deliverable. Never implement it directly or via a substitute agent. Required evidence includes ONE_SHOT, AGENTIC, HYBRID, qualified cross-provider selection, dependency-safe execution, retry/fallback, accounting and accepted delivery. 98% readiness is a target, not a measured claim.
+
+Acceptance uses native Windows Hermes **CLI** in CMD/PowerShell only, not Hermes **Desktop**. **Docker and WSL are not required** or prerequisites. Canonical source: **X:/hermes-router-orchestrator**, branch **master**, publication **origin/master**. Resume from note.md and its current evidence, preserve prior work, update note.md at milestones/end, test real behavior and verify remote SHA after authorized push. Do not modify another checkout or treat installed profiles as source.
+
 Before planning an explicit invocation, check for the callable `advanced_router_run` tool. If already callable, skip discovery. If deferred, use separate single-call rounds: `tool_search` with exactly `{"queries":["advanced_router_run"],"limit":1}` then `tool_describe` with exactly `{"names":["advanced_router_run"]}`. Never batch these or add other queries. For an approved project, carry relevant design Skill constraints, source facts, verification requirements and deliverable paths into the child objective: Workers do not inherit planner Skill context. Do not stop after announcing a plan. If absent, disabled, incompatible or not callable, stop and reply exactly:
 
 Required Hermes plugin advanced-router-orc is unavailable. Ask me to install or enable it.

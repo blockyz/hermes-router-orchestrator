@@ -2,7 +2,7 @@
 
 > **Canonical source checkout:** `X:\hermes-router-orchestrator`
 > **Canonical publication branch:** `master`
-> **Acceptance surface:** Hermes CLI from Windows CMD / PowerShell. Desktop UI testing is not required.
+> **Acceptance surface:** Native Windows Hermes CLI from CMD / PowerShell only. Do not use Hermes Desktop for acceptance. Docker and WSL are not required or acceptance prerequisites.
 
 ## Current owner clarification — 2026-12-31
 

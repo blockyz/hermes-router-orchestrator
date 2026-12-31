@@ -2,6 +2,10 @@
 
 See [current status](PROJECT_STATUS.md), [CLI evidence](CANONICAL_CLI_EVIDENCE.md) and [release gates](RELEASE_GATES_2026-12-30.md). Source commands below use the canonical checkout `X:/hermes-router-orchestrator`; the installed operator console described below does not require that checkout. No Desktop restart or test is needed. Do not copy credentials into commands or files.
 
+## Mandatory acceptance surface
+
+Use native Windows Hermes CLI through CMD/PowerShell only. Hermes Desktop is not the acceptance interface. Docker and WSL are not required, must not be introduced as prerequisites, and do not replace the Windows CLI evidence. The puzzle-brick project is only a Skill test fixture: implement its changes exclusively through explicit `/advanced-router-orc`, never by direct Main/subagent edits. The target is successful user delivery via native Hermes planning/tools/retry and Scheduler-qualified fallback, without Router-invented request, permission, token or workspace restrictions. See [current owner decisions](../note.md) and [native integration status](NATIVE_OWNERSHIP_GAPS.md) before using historical fixture commands below.
+
 ## Explicit Windows CLI use
 
 Use `hermes.exe chat -s advanced-router-orc -t advanced_router -Q -q "/advanced-router-orc --auto Return 17 only"` in the intended home. `-s` explicitly loads the Skill; literal one-shot `-q` alone is not a reliable Skill loader. If `advanced_router_run` cannot be resolved, the Skill names `advanced-router-orc` and stops. Ask for installation or enablement if desired. This is a model instruction, not a Host interceptor. No additional installation test is required.

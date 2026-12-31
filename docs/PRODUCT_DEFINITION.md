@@ -1,7 +1,7 @@
 # Hermes Router & Orchestrator — Product Definition
 
 **Status:** Normative product target
-**Primary user interface:** Hermes CLI (Windows CMD / PowerShell)
+**Primary user interface:** Native Windows Hermes CLI (CMD / PowerShell) only. Not Hermes Desktop; Docker and WSL are not required or acceptance prerequisites.
 **Canonical source checkout:** `X:\hermes-router-orchestrator`
 **Publication branch:** `master`
 
