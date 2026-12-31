@@ -2,6 +2,23 @@
 
 Baseline: `01b09277c721809caab32a5f7525099af0ed9734`, `master`, `X:/hermes-router-orchestrator`. Candidate remains unpublished until the contained public CLI result is reconciled. No production installation, route activation, core changes or provider inference is credited.
 
+## Continuation from 6263542 — profile intake and read-only history
+
+The preceding milestone was published; its old "unpublished" wording below is historical. Current repairs do not close ONE_SHOT/HYBRID or settlement gates.
+
+- `native_entry.native_contract` now accepts an optional descriptive `profile` with exactly `capability` and `task_class`. The registered authorization check, handler and entry use the same validator. Requirements flow to the existing Scheduler; they do not create evidence or select a route. Omission preserves coding compatibility. The real registered handler test now exercises both coding and review inventory, with malformed/route-granting profiles refused. Original review intake failed RED at the authorization check before this repair.
+- `native_bridge.read_native_history` opens SQLite read-only without constructing a service/initializing tables. Existing instance history delegates to it. The supplemental command `python3 -m desktop_router.native_bridge --history <database>` reconstructs redacted attempts in a fresh process. Tests prove unchanged database bytes, missing database not created, unfinished intent projected UNKNOWN, and no prompt/output retained. Two missing-reader RED tests and a fresh-process empty-output RED preceded implementation. This command is reporting evidence, **not public Hermes CLI execution acceptance**.
+- Independent read-only installed-API review `deleg_5ec6246e` / `sa-0-df2c6452`: bounded `ctx.llm.complete` exists, but auxiliary recovery can change routes even with explicit provider/model. Installed `agent/plugin_llm.py:616–624` calls auxiliary execution; `agent/auxiliary_client.py:7579–7669,7901–7983` retains native cross-route recovery. No per-call same-route-only option or complete settlement/exhaustion receipt was established. Therefore ONE_SHOT was **not enabled** by treating initial binding as exclusive routing. Native lifecycle result also does not certify settlement. No exception or terminal status was promoted to fallback permission. The [official Plugin LLM documentation](https://hermesagent.com/docs/developer-guide/plugin-llm-access) confirms bounded calls, host trust and shared auxiliary fallback; legacy ctx.llm is deprecated in favor of SDK services.llm, not a reason to bypass trust.
+
+Verification on this candidate:
+
+- `python3 -m pytest -q desktop_router tests/test_native_boundary_probe.py tests/test_owner_contract.py tests/test_registry_assessment.py tests/test_installed_operator.py tests/test_native_cli_acceptance.py --tb=short --junitxml=data/verification/native-profile-history-regression.xml`: **398 passed in 116.59 s**, exit 0. Affected regression, not complete repository/formal verification.
+- `python3 -m ruff check desktop_router router scripts/cli_acceptance.py scripts/native_cli_acceptance.py tests/test_installed_operator.py tests/test_native_cli_acceptance.py`: exit 0.
+- `python3 scripts/check_canonical_docs.py`: 16 documents / 177 links / zero errors before this documentation update.
+- Fresh `python3 scripts/native_cli_acceptance.py`: exit 0, **10/10 checks and 49/49 source parity**, retained `data/verification/native-cli-8521d4b003a5`. Public CMD `hermes.exe chat --provider custom --base-url http://127.0.0.1:6689/v1 -m planner -s advanced-router-orc -t advanced_router -Q -q "/advanced-router-orc --native Return NATIVE_CLI_FIXTURE_OUTPUT only; do not use tools."` exited 0 in **31.843 s**. This revalidates the default native lane with synthetic contained transport; review-profile public CLI is not separately demonstrated. Acceptance stays UNVERIFIED and settlement UNKNOWN; the pool hold remains.
+
+No production sync, live-provider call, fixture edit, scoring math or Bible changes. PC3 intake/history improved; native ONE_SHOT/HYBRID, safe qualified fallback/Main-last, trusted settlement/reconciliation, semantic acceptance and broader CLI/live gates remain open. **Product Complete: NO; 98% NOT_ESTABLISHED.**
+
 ## Implemented and tested
 
 | Requirement | Code | Evidence |

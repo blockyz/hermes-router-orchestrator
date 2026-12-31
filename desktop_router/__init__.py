@@ -119,13 +119,20 @@ SCHEMA["parameters"]["properties"]["contract"]["oneOf"].append({
 SCHEMA["parameters"]["properties"]["contract"]["oneOf"].append({
     "type": "object", "additionalProperties": False, "required": ["native"],
     "description": "Public native Hermes AGENTIC lifecycle; use with explicit --native invocation. Semantic acceptance remains UNVERIFIED unless independently checked.",
-    "properties": {"native": {"enum": [True]}},
+    "properties": {"native": {"enum": [True]}, "profile": {
+        "type": "object", "additionalProperties": False,
+        "required": ["capability", "task_class"],
+        "description": "Task requirements only; Scheduler still requires matching trusted evidence.",
+        "properties": {"capability": {"type": "string", "minLength": 1},
+                       "task_class": {"type": "string", "minLength": 1}},
+    }},
 })
 
 
 def register(ctx):
     from .delivery import main_allowed
     from .delivery import native_requested as delivery_native_requested
+    from .native_entry import native_contract
 
     turns = {}
     host = False
@@ -209,7 +216,7 @@ def register(ctx):
                     "message": "Explicit /advanced-router-orc required",
                 }
             native_lane = (session_id, turn_id) in native_turns
-            if (args.get("contract") == {"native": True}) != native_lane:
+            if (native_contract(args.get("contract"))) != native_lane:
                 return {"action": "block", "message": "Native execution requires explicit --native invocation and native contract"}
             checked[session_id] = (
                 tool_call_id,
@@ -233,7 +240,7 @@ def register(ctx):
         ):
             return json.dumps({"error": "No checked invocation"})
         try:
-            if args.get("contract") == {"native": True}:
+            if native_contract(args.get("contract")):
                 from hermes_constants import get_hermes_home
 
                 home = get_hermes_home().resolve()

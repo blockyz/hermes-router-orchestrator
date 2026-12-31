@@ -64,6 +64,27 @@ class BridgeOutcome:
     settlement_status: str = "UNKNOWN"
 
 
+def read_native_history(db_path):
+    """Read retained attempts without a service, initialization or write access.
+
+    Unfinished intent is projected as UNKNOWN, not rewritten or authorized for
+    replay. Missing databases/tables fail explicitly rather than creating history.
+    """
+    uri = Path(db_path).resolve().as_uri() + "?mode=ro"
+    with closing(sqlite3.connect(uri, uri=True)) as db:
+        db.row_factory = sqlite3.Row
+        records = [dict(row) for row in db.execute(
+            "SELECT * FROM native_bridge_attempts ORDER BY created_at,correlation")]
+    for row in records:
+        row["binding"] = json.loads(row["binding"])
+        row["recorded_state"] = row["state"]
+        if row["state"] == "LAUNCH_INTENT":
+            row["state"] = "UNKNOWN"
+        row["telemetry_coverage"] = "UNKNOWN"
+        row["settlement_status"] = "UNKNOWN"
+    return tuple(records)
+
+
 class NativeExecutionBridge:
     """One launch/wait/result via injected public service, with durable dedupe.
 
@@ -123,19 +144,7 @@ class NativeExecutionBridge:
 
     def history(self):
         """Read-only evidence, not execution/admission/fallback permission."""
-        uri = Path(self.db_path).resolve().as_uri() + "?mode=ro"
-        with closing(sqlite3.connect(uri, uri=True)) as db:
-            db.row_factory = sqlite3.Row
-            records = [dict(row) for row in db.execute(
-                "SELECT * FROM native_bridge_attempts ORDER BY created_at,correlation")]
-        for row in records:
-            row["binding"] = json.loads(row["binding"])
-            row["recorded_state"] = row["state"]
-            if row["state"] == "LAUNCH_INTENT":
-                row["state"] = "UNKNOWN"
-            row["telemetry_coverage"] = "UNKNOWN"
-            row["settlement_status"] = "UNKNOWN"
-        return tuple(records)
+        return read_native_history(self.db_path)
 
     def run(self, binding: NativeBinding, goal: str, *, context=None):
         if not isinstance(binding, NativeBinding):
@@ -197,3 +206,13 @@ class NativeExecutionBridge:
             except (sqlite3.Error, NativeUnknown):
                 return unknown  # committed intent remains the durable no-replay fence
             return unknown
+
+
+if __name__ == "__main__":
+    import argparse
+
+    parser = argparse.ArgumentParser(description="Read-only native attempt history; never dispatches")
+    parser.add_argument("--history", required=True, metavar="DATABASE")
+    arguments = parser.parse_args()
+    attempts = read_native_history(arguments.history)
+    print(json.dumps({"attempt_count": len(attempts), "attempts": attempts}, ensure_ascii=True))

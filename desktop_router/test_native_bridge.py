@@ -196,6 +196,51 @@ def test_trusted_normalization_and_verifier(tmp_path, binding):
     verifier.assert_called_once()
 
 
+def test_history_without_service_is_read_only(tmp_path, binding):
+    from desktop_router.native_bridge import read_native_history
+
+    db = tmp_path / "db"
+    bridge = NativeExecutionBridge(Service(), db)
+    bridge._claim(binding)
+    before = db.read_bytes()
+    row, = read_native_history(db)
+    assert row["state"] == "UNKNOWN"
+    assert row["recorded_state"] == "LAUNCH_INTENT"
+    assert row["binding"]["attempt"] == binding.attempt
+    assert row["settlement_status"] == "UNKNOWN"
+    assert db.read_bytes() == before
+
+
+def test_fresh_process_history_cli_is_read_only(tmp_path, binding):
+    import subprocess
+    import sys
+
+    db = tmp_path / "db"
+    NativeExecutionBridge(Service(), db).run(binding, "private request")
+    before = db.read_bytes()
+    process = subprocess.run(
+        [sys.executable, "-m", "desktop_router.native_bridge", "--history", str(db)],
+        capture_output=True, text=True, check=False,
+    )
+    assert process.returncode == 0, process.stderr
+    report = json.loads(process.stdout)
+    assert report["attempt_count"] == 1
+    assert report["attempts"][0]["state"] == "SUCCEEDED"
+    assert report["attempts"][0]["acceptance_status"] == "UNVERIFIED"
+    assert "private request" not in process.stdout
+    assert "private output" not in process.stdout
+    assert db.read_bytes() == before
+
+
+def test_history_missing_database_does_not_create_it(tmp_path):
+    from desktop_router.native_bridge import read_native_history
+
+    db = tmp_path / "absent.db"
+    with pytest.raises(sqlite3.OperationalError):
+        read_native_history(db)
+    assert not db.exists()
+
+
 def test_restart_unfinished_fence(tmp_path, binding):
     service = Service()
     db = tmp_path / "db"
