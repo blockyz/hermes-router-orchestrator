@@ -475,6 +475,13 @@ def _execute(args, work, catalog, cfg, inventory, wire, run):
     models = {}
     bindings = {}
     evidence = []
+    schedule = json.loads(os.environ.get("ROUTER_NATIVE_RETRY", "{}")) if managed else {}
+    if not isinstance(schedule, dict) or any(
+        key not in ("500", "503") or not isinstance(delays, list)
+        or any(type(d) not in (int, float) or not 0 < d <= 60 for d in delays)
+        for key, delays in schedule.items()
+    ):
+        raise ValueError("Invalid native retry schedule")
     requested = max(t.constraints["max_output_tokens"] for t in tasks)
     # Keep a conservative grant when the route has no trusted limit. For
     # implicit project budgets only, defer sizing to each physical route.
@@ -636,7 +643,9 @@ def _execute(args, work, catalog, cfg, inventory, wire, run):
                 bindings[model],
                 run,
                 "advanced-router-orc",
-                sum(2 * t.constraints["max_iterations"] - 1 for t in tasks),
+                sum(2 * t.constraints["max_iterations"] - 1 for t in tasks)
+                + sum(max(map(len, schedule.values()), default=0) for t in tasks
+                      if t.fallback_policy == "exhaust"),
                 output_caps[model],
                 ttl_minutes=7 if large_project else 3,
                 execution_modes=",".join(sorted({e.adapter for e in route_evidence})) if route_evidence else "AGENTIC",
@@ -708,6 +717,7 @@ def _execute(args, work, catalog, cfg, inventory, wire, run):
     runtime = RequestRuntime(
         task_observer=record_task,
         durable_recovery=True,
+        retry_schedule=schedule,
         db_path=db,
         run_id=run,
         grant_id="no-default",

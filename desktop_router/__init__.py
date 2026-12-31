@@ -274,12 +274,34 @@ def register(ctx):
     )
 
 
+def native_retry_schedule(config):
+    """Host policy only. Never run an SDK retry behind a managed send."""
+    try:
+        from agent.auxiliary_error_policy import same_provider_retry
+        from agent.error_classifier import classify_api_error
+        from agent.retry_utils import jittered_backoff
+    except ImportError:
+        return {}
+    count = config.get("agent", {}).get("api_max_retries", 3)
+    if type(count) is not int or count <= 1:
+        return {}
+    schedule = {}
+    for status in (500, 503):
+        error = RuntimeError(f"HTTP {status}")
+        error.status_code = status  # type: ignore[attr-defined]
+        verdict = classify_api_error(error, provider="custom", base_url=BASE)
+        if same_provider_retry(verdict):
+            schedule[str(status)] = [jittered_backoff(i) for i in range(1, count)]
+    return schedule
+
+
 def launch(args, origin, *, allow_main=False, main_model=None):
     from hermes_cli.config import get_env_value, load_config
     from hermes_constants import get_hermes_home
 
     home = get_hermes_home().resolve()
-    model = load_config()["model"]
+    config = load_config()
+    model = config["model"]
     selected = model.get("default") if main_model is None else main_model
     # This explicitly named credential binds the Worker to BASE, independently
     # of the session Main provider. Never borrow an unrelated Main credential.
@@ -305,6 +327,8 @@ def launch(args, origin, *, allow_main=False, main_model=None):
         env["ROUTER_MAIN_MODEL"] = selected
     env["ROUTER_ALLOW_MAIN"] = "1" if allow_main else "0"
     env["ROUTER_ORIGIN"] = origin
+    if args.get("contract", {}).get("recover") is True:
+        env["ROUTER_NATIVE_RETRY"] = json.dumps(native_retry_schedule(config))
     env[KEY] = key
     env["HERMES_HOME"] = str(home)
     env["HERMES_ROUTER_DB"] = str(state / "router.db")

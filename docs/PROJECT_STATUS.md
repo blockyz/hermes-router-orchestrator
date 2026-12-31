@@ -1,5 +1,7 @@
 # Current project status — 2026-12-31
 
+Latest continuation: [managed retry policy checkpoint](RETRY_POLICY_VERIFICATION.md). Offline 209 tests passed; installed CMD extended assertions 18/18, file parity 46/46. Native-policy backoff/count mapping repaired after independent review. No live-provider qualification, persistent installation sync or website acceptance; current mission Product Complete: NO. Earlier release GO below is historical.
+
 [Initial route review](ROUTE_REVIEW.md): 42 owner groups, 110 mappings; 68 exact label joins against 103 earlier observations. Documentary gaps accepted. No promotion or live qualification. The brick site is a Skill-only test fixture; the previous brand proposal was rejected.
 
 **Current redesign: NOT ACCEPTED.** Earlier PASS/GO below applies only to the prior release. Same-run specialist failover verified with injected 503, not live. Gateway reloaded; native_api confirmed. Calculator delivered but fails blank and decimal Chrome checks. Branding outstanding; no replay of the interrupted writer. [Current evidence](../note.md).

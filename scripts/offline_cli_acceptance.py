@@ -196,7 +196,7 @@ def main():
         for key,value in [('model.default','sol xi'),('model.provider','custom'),
                          ('model.base_url',f'http://127.0.0.1:{port}/v1'),
                          ('plugins.enabled','["advanced-router-orc"]'),('tools.tool_search.enabled','false'),
-                         ('fallback_models','[]'),('agent.api_max_retries','0'),('agent.auto_recovery_cycles','0'),
+                         ('fallback_models','[]'),('agent.api_max_retries','2' if args.extended else '0'),('agent.auto_recovery_cycles','0'),
                          ('display.streaming','false')]:
             r,_,_=run('config-'+key,[exe,'config','set',key,value]); assert r['exit_code']==0
         if args.extended:

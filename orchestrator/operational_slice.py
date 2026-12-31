@@ -56,7 +56,7 @@ _grants_mod = _load_router_module("operational_router_grants", "grants.py")
 consume_grant = _grants_mod.consume_grant
 get_grant = _grants_mod.get_grant
 
-from router.recovery import recovery_scheduler
+from router.recovery import next_scheduler
 from router.scheduler import IdempotencyConflictError
 
 from .agentic import Conversation, Tool
@@ -117,6 +117,7 @@ class OperationalMultiProviderSlice:
             execution_adapter, db_path, grant_id, run_id, task_class, route_grants
         )
         self.protected_adapter.cancelled = self.is_cancelled
+        self.retry_schedule: dict[str, list[float]] = {}
         self.scheduler = Scheduler(db_path=db_path)
         sched_adapter = SchedulerAdapter(self.scheduler)
         res_api = SchedulerReservationAPI(sched_adapter)
@@ -705,17 +706,20 @@ class OperationalMultiProviderSlice:
         previous = None
         attempts: list[dict[str, Any]] = []
         progress = self.checkpoints.load_progress(task_contract) if self.checkpoints else None
+        retry_delay = None
         if progress:
             attempts = progress["attempts"]
             prior = progress["response"]
             # Re-run existing Router policy, not a persisted model decision.
-            scheduler = recovery_scheduler(self.db_path, task_contract.fallback_policy, attempts[-1])
+            scheduler, retry_delay = next_scheduler(
+                self.db_path, task_contract.fallback_policy, attempts, self.retry_schedule)
             if scheduler is None or any("tools" in a for a in attempts):
                 raise ValueError("Unsafe continuation checkpoint")
             scheduler.main_model = self.scheduler.main_model
             scheduler.inventory_order = self.scheduler.inventory_order
             scheduler.rejected_pools = self.scheduler.rejected_pools | {
                 a["quota_identity"] for a in attempts
+                if retry_delay is None or a["quota_identity"] != attempts[-1]["quota_identity"]
                 if a["execution_outcome"] == "failed" or a["acceptance_outcome"] == "rejected"}
             previous = prior["reservation_id"]
             adapter = SchedulerAdapter(scheduler)
@@ -732,6 +736,17 @@ class OperationalMultiProviderSlice:
         while True:
             if self.token_limit is not None:
                 conversation.remaining = self.token_limit - self.known_tokens
+            is_retry = retry_delay is not None
+            if retry_delay is not None:
+                if self.is_cancelled() or (self.deadline is not None and
+                                           time.monotonic() + retry_delay >= self.deadline):
+                    response = prior
+                    break
+                time.sleep(retry_delay)
+                retry_delay = None
+                if self.is_cancelled():
+                    response = prior
+                    break
             before = self.protected_adapter.grant_consumptions
             active_scheduler = coordinator.scheduler_adapter.scheduler
             started = time.monotonic()
@@ -779,7 +794,7 @@ class OperationalMultiProviderSlice:
                            reported_model=invocation.evidence.get("reported_model") if invocation else None,
                            routing=active_scheduler.receipt,
                            role="main_worker" if attempt["selected_model"] == self.scheduler.main_model else "specialist",
-                           kind="initial" if not attempts else "continuation" if (
+                           kind="initial" if not attempts else "retry" if is_retry else "continuation" if (
                                "tools" in attempts[-1] or attempts[-1].get("length_continuation")) else "fallback")
             if active_scheduler.inventory_order and not response.get("recovered_without_dispatch"):
                 active_scheduler.finish_call(attempt["reservation_id"], attempt["http_status"],
@@ -826,8 +841,8 @@ class OperationalMultiProviderSlice:
                         and not response.get("tool_calls") and not response.get("recovered_without_dispatch")):
                     attempt["pre_effect_rejection"] = response.get("acceptance_outcome") == "rejected"
                 # Never migrate an active tool session or carry a draft to another route.
-                scheduler = None if conversation.seen else recovery_scheduler(
-                    self.db_path, task_contract.fallback_policy, attempt)
+                scheduler, retry_delay = (None, None) if conversation.seen else next_scheduler(
+                    self.db_path, task_contract.fallback_policy, attempts, self.retry_schedule)
                 if scheduler is not None:
                     conversation.history = initial_history.copy()
                     conversation.truncated = False
@@ -843,6 +858,7 @@ class OperationalMultiProviderSlice:
                 self.scheduler.rejected_pools.add(attempt["quota_identity"])
             scheduler.rejected_pools = self.scheduler.rejected_pools | {
                 a["quota_identity"] for a in attempts
+                if retry_delay is None or a["quota_identity"] != attempts[-1]["quota_identity"]
                 if a["execution_outcome"] == "failed" or a["acceptance_outcome"] == "rejected"
             }
             prior = response
@@ -1175,6 +1191,7 @@ class OperationalMultiProviderSlice:
         def isolated(t):
             engine = OperationalMultiProviderSlice(self.db_path, self.run_id, self.grant_id,
                 execution_adapter=fork(self.run_id), route_grants=self.route_grants)
+            engine.retry_schedule = self.retry_schedule
             engine.scheduler.main_model = self.scheduler.main_model
             engine.scheduler.inventory_order = self.scheduler.inventory_order
             engine.scheduler.rejected_pools = self.scheduler.rejected_pools.copy()

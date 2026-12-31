@@ -29,6 +29,33 @@ def test_server_recovery(job, status, monkeypatch):  # noqa: F811
         assert db.execute("SELECT status FROM managed_receipts ORDER BY rowid").fetchall() == [(status,), (503,), (200,)]
 
 
+@pytest.mark.parametrize("codes,models", [([503, 200], ["z", "z"]),
+                                          ([500, 503, 200], ["z", "z", "a"])])
+def test_native_retry_before_fallback(job, monkeypatch, codes, models):  # noqa: F811
+    run, _, wire = job
+    monkeypatch.setenv("ROUTER_NATIVE_RETRY", '{"500":[0.01],"503":[0.01]}')
+    wire.post.side_effect = [reply(code=code) for code in codes]
+    result = run(child(), recover=True)
+    attempts = result["task_outputs"]["build"]["attempts"]
+    assert result["parent_accepted"] and result["retries"] == 1
+    assert [a["selected_model"] for a in attempts] == models
+    assert [a["kind"] for a in attempts] == ["initial", "retry", "fallback"][:len(codes)]
+    assert len({a["reservation_id"] for a in attempts}) == len(codes)
+    assert all(a["settlement"] == "CONSUMED" and a["grant_consumed"] for a in attempts)
+    with closing(sqlite3.connect(registry.ROUTER_DB)) as db:
+        assert db.execute("SELECT status FROM managed_receipts ORDER BY rowid").fetchall() == [(c,) for c in codes]
+
+
+def test_native_retry_no_replay_on_timeout(job, monkeypatch):  # noqa: F811
+    run, _, wire = job
+    monkeypatch.setenv("ROUTER_NATIVE_RETRY", '{"503":[0.01]}')
+    wire.post.side_effect = [reply(code=503), TimeoutError(), reply()]
+    result = run(child(), recover=True)
+    assert not result["parent_accepted"] and wire.post.call_count == 2
+    assert result["retries"] == 1 and result["fallbacks"] == 0
+    assert result["task_outputs"]["build"]["attempts"][-1]["settlement"] == "UNKNOWN_OUTCOME"
+
+
 def test_single_request_specialist_failover(job):  # noqa: F811
     import json
     run, _, wire = job
@@ -50,7 +77,20 @@ def test_single_request_specialist_failover(job):  # noqa: F811
         assert db.execute('SELECT status FROM managed_receipts ORDER BY rowid').fetchall() == [(503,), (200,)]
 
 
-def test_receipt_loss(job):  # noqa: F811
+def test_native_retry_two_mixed_failures(job, monkeypatch):  # noqa: F811
+    run, _, wire = job
+    monkeypatch.setenv("ROUTER_NATIVE_RETRY", '{"500":[0.01,0.01],"503":[0.01,0.01]}')
+    wire.post.side_effect = [reply(code=500), reply(code=503), reply(code=500), reply()]
+    result = run(child(), recover=True)
+    attempts = result["task_outputs"]["build"]["attempts"]
+    assert result["parent_accepted"] and result["retries"] == 2
+    assert [a["selected_model"] for a in attempts] == ["z", "z", "z", "a"]
+    assert len({a["reservation_id"] for a in attempts}) == 4
+    assert all(a["settlement"] == "CONSUMED" for a in attempts)
+
+
+def test_receipt_loss(job, monkeypatch):  # noqa: F811
+    monkeypatch.setenv("ROUTER_NATIVE_RETRY", '{"503":[0.01]}')
     run, _, wire = job
     def lost(*args):
         with closing(sqlite3.connect(registry.ROUTER_DB)) as db, db:

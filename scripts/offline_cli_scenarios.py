@@ -95,8 +95,13 @@ def check(case, record, stdout, events, snapshot, home):
     elif case == 'low-rpm-oneshot':
         checks['one_worker_send'] = models == ['z']
     elif case == 'specialist-fallback':
-        checks['next_specialist_not_main'] = models == ['z', 'a']
-        checks['counted_failed_and_successful'] = len(selected) == 2 and all(r['status'] == 'CONSUMED' for r in selected)
+        checks['next_specialist_not_main'] = models == ['z', 'z', 'a']
+        checks['counted_failed_and_successful'] = len(selected) == 3 and all(r['status'] == 'CONSUMED' for r in selected)
+        checks['native_policy_retry'] = report.get('retries') == 1 and report.get('fallbacks') == 1
+        checks['fresh_claims'] = len(workers) == len(selected) and all(
+            any(r['id'] == reservation['id'] and r.get('dispatched_at')
+                for r in event.get('dispatch_snapshot', []))
+            for event, reservation in zip(workers, selected))
     elif case == 'queue':
         checks['both_branches'] = models == ['z', 'z']
         checks['parallel_graph_preserved'] = report.get('parallel_width') == 2 and all(not child['dependencies'] for child in report.get('task_outputs', {}).values())

@@ -15,7 +15,27 @@ function Brick({x,y}) {
   </g>;
 }
 
-export default function Assembly() {
+export default function Panel(){return <><Assembly/><Calculator/></>} function Calculator(){
+  const [width,setWidth] = useState(5);
+  const [height,setHeight] = useState(3);
+  const [openings,setOpenings] = useState(1);
+  const [density,setDensity] = useState(15);
+  const [waste,setWaste] = useState(10);
+  const toPersian = n => String(n).replace(/\d/g, d => '۰۱۲۳۴۵۶۷۸۹'[d]);
+  const area = width * height;
+  const valid = width > 0 && height > 0 && density > 0 && openings >= 0 && openings < area && waste >= 0;
+  const result = valid ? Math.ceil((area - openings) * density * (100 + waste) / 100) : null;
+  const reset = () => { setWidth(5); setHeight(3); setOpenings(1); setDensity(15); setWaste(10); };
+  return <section id="estimate">
+    <label>عرض <input type="number" value={width} onChange={e=>setWidth(Number(e.target.value))}/></label>
+    <label>ارتفاع <input type="number" value={height} onChange={e=>setHeight(Number(e.target.value))}/></label>
+    <label>بازشوها <input type="number" value={openings} onChange={e=>setOpenings(Number(e.target.value))}/></label>
+    <label>تراکم <input type="number" value={density} onChange={e=>setDensity(Number(e.target.value))}/></label>
+    <label>پرت <input type="number" value={waste} onChange={e=>setWaste(Number(e.target.value))}/></label>
+    <p>{result !== null ? toPersian(result) : 'نامعتبر'}</p>
+    <button onClick={reset}>بازنشانی</button>
+  </section>;
+} function Assembly() {
   const [joined,setJoined] = useState(false);
   return <figure>
     <svg viewBox="0 0 560 435" role="img" aria-label="طرح شماتیک قرارگیری یک آجر روی بند بین دو آجر رج زیرین">

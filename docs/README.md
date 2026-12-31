@@ -27,6 +27,8 @@ Historical reports, dated checkpoints, source snapshots and engineering evidence
 
 Current verification and operator references:
 
+- [Managed retry policy verification](RETRY_POLICY_VERIFICATION.md) — current offline repair and installed CMD checkpoint; website remains unaccepted
+
 - [Initial route review](ROUTE_REVIEW.md) · [inputs](route-input.json) · [snapshot](route-snapshot.json)
 
 - [Explicit Skill release verification](SKILL_CLI_VERIFICATION.md) — current evidence and corrected scope
