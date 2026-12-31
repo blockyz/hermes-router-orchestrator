@@ -1,0 +1,2023 @@
+{
+  "date": "2026-12-31",
+  "sources": {
+    "export": "LOCALLY_CONFIGURED D:/cliproxy/models_clean.json (historical)",
+    "registry": "LOCALLY_CONFIGURED model-routing-policy/registry.json",
+    "live": "OBSERVED GET http://127.0.0.1:8317/v1/models",
+    "references": "PROVIDER_DOCUMENTED indexed excerpts; no facts means no accepted claims",
+    "attempts": "OBSERVED router.db task_history through 2026-12-31 00:13:18 UTC; not independent trials"
+  },
+  "export": [
+    {
+      "name": "tokenrouter",
+      "base-url": "https://api.tokenrouter.com/v1",
+      "disabled": true,
+      "models": [
+        "tr-nemotron-free -> nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free"
+      ]
+    },
+    {
+      "name": "oxygen",
+      "base-url": "https://oxy-gen.ir/v1",
+      "disabled": false,
+      "models": [
+        "oxy/coder-parsa-free"
+      ]
+    },
+    {
+      "name": "runcomputer",
+      "base-url": "https://api.runcomputer.id/v1",
+      "disabled": true,
+      "models": []
+    },
+    {
+      "name": "agent router",
+      "base-url": "https://agentrouter.org/v1",
+      "disabled": true,
+      "models": [
+        "deepseek agent router -> deepseek-v4.1-flash"
+      ]
+    },
+    {
+      "name": "llmtr 1m-c but rate limit offen cause by provider servers",
+      "base-url": "https://llmtr.com/v1",
+      "disabled": true,
+      "models": [
+        "nemo ultra coding llmtr -> nvidia/nemotron-3-ultra-550b-a55b",
+        "nemo super coding llmtr -> nvidia/nemotron-3.5-super-vl-free"
+      ]
+    },
+    {
+      "name": "kudo 128k-c",
+      "base-url": "https://api.kado.so/v1",
+      "disabled": true,
+      "models": [
+        "deepsick web -> kado",
+        "deepsick coding light -> kado-overflow"
+      ]
+    },
+    {
+      "name": "aether",
+      "base-url": "https://api.aethercomputee.com/v1",
+      "disabled": false,
+      "models": [
+        "mimo aether -> mimo-2.6-flash"
+      ]
+    },
+    {
+      "name": "pirouter",
+      "base-url": "https://api.pirouter.ai/v1",
+      "disabled": true,
+      "models": [
+        "openai/gpt-6.2-sol-free",
+        "openai/gpt-6.3-astra-free"
+      ]
+    },
+    {
+      "name": "apinex",
+      "base-url": "https://api.apinex.bond/v1",
+      "disabled": true,
+      "models": [
+        "glm apinex -> free/glm-5.3-flash",
+        "g flash apinex -> free/gemini-3.8-flash",
+        "luna apinex -> free/gpt-6-luna",
+        "kimi apinex -> free/kimi-k3",
+        "mini apinex -> free/minimax-m3",
+        "muse apinex -> free/muse-spark-1.3",
+        "qwen apinex -> free/qwen-3.8-max"
+      ]
+    },
+    {
+      "name": "uno",
+      "base-url": "https://api.unorouter.com/v1",
+      "disabled": false,
+      "models": [
+        "kimi uno -> kimi-k3.1-pro:free",
+        "luna uno -> gpt-6-luna:free",
+        "6 gpt uno -> gpt-6:free",
+        "glm uno -> glm-5.3-flash:free",
+        "3 gemini uno -> gemini-3-flash:free",
+        "gemini 3.6 uno -> gemini-3.6-flash:free"
+      ]
+    },
+    {
+      "name": "see lion ✅ 10rpm",
+      "base-url": "https://api.sea-lion.ai/v1/",
+      "disabled": false,
+      "models": [
+        "sealion coding -> aisingapore/Qwen-SEA-LION-v5-397B-A17B-Plus-NVFP4",
+        "sealion documenting chat -> aisingapore/Qwen-SEA-LION-v5-27B"
+      ]
+    },
+    {
+      "name": "anyapi",
+      "base-url": "https://api.anyapi.ai/v1",
+      "disabled": true,
+      "models": [
+        "google/gemma-4-26b-a4b-it:free",
+        "nvidia/nemotron-3-ultra-550b-a55b:free"
+      ]
+    },
+    {
+      "name": "agens ✅ c-512K",
+      "base-url": "https://apihub.agnes-ai.com/v1",
+      "disabled": false,
+      "models": [
+        "agnes middle code -> agnes-3.0-flash"
+      ]
+    },
+    {
+      "name": "vaaya ✅ 200,000tpd deepsick-1m gpt-oss-128k 30rpm",
+      "base-url": "https://vaaya.ai/api/llm/v1/",
+      "disabled": false,
+      "models": [
+        "vaaya -> vaaya/free",
+        "deep vaaya -> deepseek/deepseek-v4.1-flash:free",
+        "oss vaaya -> openai/gpt-oss-120b:free",
+        "google/gemma-4-26b-a4b-it:free",
+        "whisper vaaya -> openai/whisper-large-v3-turbo:free",
+        "qwen vaaya -> qwen/qwen3-embedding-8b:free"
+      ]
+    },
+    {
+      "name": "orc  ✅  50 rpm 1m-context",
+      "base-url": "https://api.orcarouter.ai/v1",
+      "disabled": false,
+      "models": [
+        "glm orc -> z-ai/glm-5.3-flash-free",
+        "auto deepsick orc -> orcarouter/free"
+      ]
+    },
+    {
+      "name": "koskon 12rpm",
+      "base-url": "https://api.koskon.online/v1",
+      "disabled": false,
+      "models": [
+        "gemma 4 koskon -> gemma-4-31b-it:free",
+        "coder flash koskon -> koskon-coder-flash",
+        "nemo 3 ulrta koskon -> nemotron-3-ultra-550b-a55b:free",
+        "semo super koskon -> nemotron-3.5-super-vl:free",
+        "nemo light koskon -> nemotron-3.5-lightning:free"
+      ]
+    },
+    {
+      "name": "merkium ✅ 30rpm 1m contex",
+      "base-url": "https://chat.merkium.nl/api/v1",
+      "disabled": false,
+      "models": [
+        "chat merkium -> charon-1.2",
+        "code merkium -> neptune-1.1"
+      ]
+    },
+    {
+      "name": "wowrouter 1000rmp",
+      "base-url": "https://api.wowrouter.org/v1",
+      "disabled": true,
+      "models": [
+        "moonshotai/kimi-k3.1-pro:free",
+        "openrouter/free",
+        "meta/muse-ember-1.1:free",
+        "nvidia/nemotron-3-ultra-550b-a55b:free",
+        "z-ai/glm-latest:free"
+      ]
+    },
+    {
+      "name": "cohere ✅ 256-c 1000-monthly 20-rpm-per-model",
+      "base-url": "https://api.cohere.ai/compatibility/v1",
+      "disabled": false,
+      "models": [
+        "code cohere -> north-mini-code-1.0"
+      ]
+    },
+    {
+      "name": "negaia ✅ 10-rpm 100-rpd",
+      "base-url": "https://api.naga.ac/v1",
+      "disabled": false,
+      "models": [
+        "toolcall 1m-c negaia -> scaledown/toolcall:free",
+        "glm 5.3 negaia -> z-ai/glm-5.3:free",
+        "nemo ultra negaia -> nvidia/nemotron-3-ultra-550b-a55b:free"
+      ]
+    },
+    {
+      "name": "aihubmix ✅ per model 5 rpm, 100 rpd, 1M tokens/day. 1m-contex",
+      "base-url": "https://aihubmix.com/v1",
+      "disabled": false,
+      "models": [
+        "mimo aihubmix -> xiaomi-mimo-v2.6-pro-free",
+        "minimax aihubmix  500-rpd -> coding-minimax-m3-free",
+        "nemotron aihubmix -> nemotron-3-ultra-550b-a55b-free",
+        "glm aihubmix -> glm-latest-free"
+      ]
+    },
+    {
+      "name": "requesty ✅ 20 rpm, 200 rpd across all free models",
+      "base-url": "https://router.requesty.ai/v1",
+      "disabled": false,
+      "models": [
+        "nemortron requesty 1m-contex -> nvidia/nemotron-3-ultra-550b-a55b",
+        "google/gemma-4-31b-it",
+        "Sub-agent nemo requesty 1m-c -> nvidia/nemotron-3.5-lightning-30b-a3b"
+      ]
+    },
+    {
+      "name": "credit finished fmodelin ✅ 2M-tokens-per-month  30rpm",
+      "base-url": "https://freemodel.in/v1",
+      "disabled": true,
+      "models": [
+        "claude haiku 5.5 fmodelin 1m-c -> claude-haiku-5.5",
+        "astra 6.2 fmodelin -> gpt-6.2-astra",
+        "glm fmodelin 1m-c -> glm-5.3-flash",
+        "grok 4.7 fmodelin -> grok-4.7"
+      ]
+    },
+    {
+      "name": "inferway",
+      "base-url": "https://api.inferway.ai/v1",
+      "disabled": false,
+      "models": [
+        "qwen/qwen4-35b-a3b-uncensored"
+      ]
+    },
+    {
+      "name": "electronhub ✅ 5rpm",
+      "base-url": "https://api.electronhub.ai/v1",
+      "disabled": false,
+      "models": [
+        "gpt-5.6-luna:free",
+        "gpt-6-luna:free",
+        "gpt-oss-120b:free",
+        "gemini-3.5-flash-lite:free",
+        "minimax-m3.1-flash:free",
+        "qwen3-coder-30-a3b-instruct:free",
+        "qwen3.8-27b:free",
+        "hermes-4-70b:free",
+        "glm-5.3-flash:free",
+        "mimo-v2.6-flash:free"
+      ]
+    },
+    {
+      "name": "megaseek 10rpm",
+      "base-url": "https://api.megaseek.dev/v1",
+      "disabled": false,
+      "models": [
+        "deepseek-v4.1-flash"
+      ]
+    },
+    {
+      "name": "bazaarlink 20rpm",
+      "base-url": "https://api.bazaarlink.ai/v1",
+      "disabled": false,
+      "models": [
+        "stealth/glyph-cluster:free"
+      ]
+    },
+    {
+      "name": "nararouter 30rpm 3mpd",
+      "base-url": "https://router.bynara.id/v1",
+      "disabled": false,
+      "models": [
+        "glm nararouter -> glm-5.3-flash-free",
+        "mistral nararouter -> mistral-medium-free"
+      ]
+    },
+    {
+      "name": "opentyphoon",
+      "base-url": "https://api.opentyphoon.ai/v1",
+      "disabled": false,
+      "models": [
+        "docs&chat opentyphoon -> typhoon-v2.5-30b-a3b-instruct"
+      ]
+    },
+    {
+      "name": "malibu",
+      "base-url": "https://api.malibu.tech/v1/",
+      "disabled": false,
+      "models": [
+        "glm-5.3-flash-uncensored"
+      ]
+    },
+    {
+      "name": "beatapi 1rpm",
+      "base-url": "https://api.beatapi.io/v1",
+      "disabled": false,
+      "models": [
+        "glm-5.3-flash-free",
+        "hy4-flash-free"
+      ]
+    },
+    {
+      "name": "xkiro 1m-daily",
+      "base-url": "https://api.xkiro.com/v1",
+      "disabled": false,
+      "models": [
+        "qwen/qwen3.8-omni-flash:free",
+        "qwen/qwen3.8-max:free",
+        "qwen/qwen3.8-max-preview:free",
+        "stealth/glyph-cluster:free",
+        "stealth/iceman:free",
+        "recursive/flint-v1.1:free"
+      ]
+    },
+    {
+      "name": "pollinations",
+      "base-url": "https://gen.pollinations.ai/v1",
+      "disabled": false,
+      "models": [
+        "community/YoannDev90/vercel-nemotron-3.5-lightning:free"
+      ]
+    },
+    {
+      "name": "agent-router",
+      "base-url": "https://agentrouter.org/v1",
+      "disabled": null,
+      "models": [
+        "tr-deepseek-free agent-router -> deepseek-v4.1-flash"
+      ]
+    },
+    {
+      "name": "gpt xi",
+      "base-url": "https://api.xingchiapi.com",
+      "disabled": null,
+      "models": [
+        "sol xi -> gpt-6.1-sol",
+        "astra xi -> gpt-6.3-astra"
+      ]
+    },
+    {
+      "name": null,
+      "base-url": "https://api.xingchiapi.com",
+      "disabled": null,
+      "models": [
+        "gpt-6.3-astra",
+        "astra xi -> astra xi"
+      ]
+    },
+    {
+      "name": "gemini ✅",
+      "base-url": "https://api.xingchiapi.com",
+      "disabled": null,
+      "models": [
+        "gpt-6.3-astra",
+        "g flash lite 15 rpm -> gemini-3.1-flash-lite",
+        "g 4 hydrogen 5 rpm -> gemini-4-hydrogen",
+        "g 3.6 flash 5 rpm -> gemini-3.6-flash",
+        "g 3.8 flash 5 rpm -> gemini-3.8-flash"
+      ]
+    },
+    {
+      "name": "xi",
+      "base-url": "https://api.xingchiapi.com",
+      "disabled": null,
+      "models": [
+        "claude-fable-5-2",
+        "claude-mythos-5-2",
+        "claude-fable-5-1",
+        "claude-fable-5",
+        "claude-opus-4-5-20251101",
+        "claude-opus-4-6",
+        "claude-opus-4-7",
+        "claude-opus-4-8",
+        "claude-opus-5-5",
+        "claude-opus-5",
+        "claude-sonnet-5-5",
+        "claude-sonnet-5",
+        "claude-sonnet-4-6",
+        "claude-sonnet-4-5-20250929",
+        "claude-haiku-4-5-20251001",
+        "claude-haiku-5-5"
+      ]
+    }
+  ],
+  "registry": [
+    {
+      "provider": "codex-oauth",
+      "model_id": "gpt-5.6-luna",
+      "upstream_model_id": "gpt-5.6-luna",
+      "usage_mode": "disabled",
+      "rpm": null,
+      "max_concurrency": 1,
+      "shared_quota_group": null,
+      "legacy_checks": {},
+      "restriction": "RESERVED"
+    },
+    {
+      "provider": "codex-oauth",
+      "model_id": "gpt-image-2.5-flare",
+      "upstream_model_id": "gpt-image-2.5-flare",
+      "usage_mode": "disabled",
+      "rpm": null,
+      "max_concurrency": 1,
+      "shared_quota_group": null,
+      "legacy_checks": {},
+      "restriction": "RESERVED"
+    },
+    {
+      "provider": "aether",
+      "model_id": "opus aether",
+      "upstream_model_id": "claude-opus-4.6",
+      "usage_mode": "disabled",
+      "removed": true,
+      "rpm": null,
+      "max_concurrency": 1,
+      "shared_quota_group": null,
+      "legacy_checks": {}
+    },
+    {
+      "provider": "freeai",
+      "model_id": "auto/coding:free",
+      "upstream_model_id": "auto/coding:free",
+      "usage_mode": "disabled",
+      "removed": true,
+      "rpm": null,
+      "max_concurrency": 1,
+      "shared_quota_group": null,
+      "legacy_checks": {},
+      "restriction": "RETIRED"
+    },
+    {
+      "provider": "aether",
+      "model_id": "deep aether",
+      "upstream_model_id": "deepseek-v4.1-flash",
+      "usage_mode": "disabled",
+      "removed": true,
+      "rpm": null,
+      "max_concurrency": 1,
+      "shared_quota_group": null,
+      "legacy_checks": {}
+    },
+    {
+      "provider": "codex-oauth",
+      "model_id": "gpt-image-2.5-sunburst",
+      "upstream_model_id": "gpt-image-2.5-sunburst",
+      "usage_mode": "disabled",
+      "rpm": null,
+      "max_concurrency": 1,
+      "shared_quota_group": null,
+      "legacy_checks": {},
+      "restriction": "RESERVED"
+    },
+    {
+      "provider": "copilot-oauth",
+      "model_id": "copilot/fusion-standard",
+      "upstream_model_id": "copilot/fusion-standard",
+      "usage_mode": "disabled",
+      "rpm": null,
+      "max_concurrency": 1,
+      "shared_quota_group": null,
+      "legacy_checks": {},
+      "restriction": "RESERVED"
+    },
+    {
+      "provider": "xai-oauth",
+      "model_id": "grok-4.3",
+      "upstream_model_id": "grok-4.3",
+      "usage_mode": "disabled",
+      "rpm": null,
+      "max_concurrency": 1,
+      "shared_quota_group": null,
+      "legacy_checks": {},
+      "restriction": "EXCLUDED"
+    },
+    {
+      "provider": "codex-oauth",
+      "model_id": "gpt-image-2",
+      "upstream_model_id": "gpt-image-2",
+      "usage_mode": "disabled",
+      "rpm": null,
+      "max_concurrency": 1,
+      "shared_quota_group": null,
+      "legacy_checks": {},
+      "restriction": "RESERVED"
+    },
+    {
+      "provider": "uno",
+      "model_id": "3 gemini uno",
+      "upstream_model_id": "gemini-3-flash:free",
+      "usage_mode": "oneshot",
+      "rpm": 1,
+      "max_concurrency": 1,
+      "shared_quota_group": "uno-free",
+      "legacy_checks": {}
+    },
+    {
+      "provider": "agens",
+      "model_id": "agnes-3.0-flash",
+      "upstream_model_id": "agnes-3.0-flash",
+      "usage_mode": "disabled",
+      "removed": true,
+      "rpm": null,
+      "max_concurrency": 1,
+      "shared_quota_group": null,
+      "legacy_checks": {}
+    },
+    {
+      "provider": "xai-oauth",
+      "model_id": "grok-4.7",
+      "upstream_model_id": "grok-4.7",
+      "usage_mode": "disabled",
+      "rpm": null,
+      "max_concurrency": 1,
+      "shared_quota_group": null,
+      "legacy_checks": {},
+      "restriction": "EXCLUDED"
+    },
+    {
+      "provider": "xai-oauth",
+      "model_id": "grok-4.20-multi-agent-0309",
+      "upstream_model_id": "grok-4.20-multi-agent-0309",
+      "usage_mode": "disabled",
+      "rpm": null,
+      "max_concurrency": 1,
+      "shared_quota_group": null,
+      "legacy_checks": {},
+      "restriction": "EXCLUDED"
+    },
+    {
+      "provider": "aether",
+      "model_id": "fable aether",
+      "upstream_model_id": "fable-2-flash",
+      "usage_mode": "disabled",
+      "removed": true,
+      "rpm": null,
+      "max_concurrency": 1,
+      "shared_quota_group": null,
+      "legacy_checks": {}
+    },
+    {
+      "provider": "aether",
+      "model_id": "sol aether",
+      "upstream_model_id": "gpt-6.1-sol",
+      "usage_mode": "disabled",
+      "removed": true,
+      "rpm": null,
+      "max_concurrency": 1,
+      "shared_quota_group": null,
+      "legacy_checks": {}
+    },
+    {
+      "provider": "uno",
+      "model_id": "glm uno",
+      "upstream_model_id": "glm-5.3-flash:free",
+      "usage_mode": "oneshot",
+      "rpm": 1,
+      "max_concurrency": 1,
+      "shared_quota_group": "uno-free",
+      "legacy_checks": {}
+    },
+    {
+      "provider": "sealion",
+      "model_id": "sealion documenting chat",
+      "upstream_model_id": "aisingapore/Qwen-SEA-LION-v5-27B",
+      "usage_mode": "disabled",
+      "rpm": 10,
+      "max_concurrency": 1,
+      "shared_quota_group": "sealion",
+      "legacy_checks": {}
+    },
+    {
+      "provider": "xai-oauth",
+      "model_id": "grok-build-0.1",
+      "upstream_model_id": "grok-build-0.1",
+      "usage_mode": "disabled",
+      "rpm": null,
+      "max_concurrency": 1,
+      "shared_quota_group": null,
+      "legacy_checks": {},
+      "restriction": "EXCLUDED"
+    },
+    {
+      "provider": "codex-oauth",
+      "model_id": "gpt-image-2.6",
+      "upstream_model_id": "gpt-image-2.6",
+      "usage_mode": "disabled",
+      "rpm": null,
+      "max_concurrency": 1,
+      "shared_quota_group": null,
+      "legacy_checks": {},
+      "restriction": "RESERVED"
+    },
+    {
+      "provider": "codex-oauth",
+      "model_id": "gpt-6-chat-thinking",
+      "upstream_model_id": "gpt-6-chat-thinking",
+      "usage_mode": "disabled",
+      "rpm": null,
+      "max_concurrency": 1,
+      "shared_quota_group": null,
+      "legacy_checks": {},
+      "restriction": "RESERVED"
+    },
+    {
+      "provider": "codex-oauth",
+      "model_id": "codex-auto-review",
+      "upstream_model_id": "codex-auto-review",
+      "usage_mode": "disabled",
+      "rpm": null,
+      "max_concurrency": 1,
+      "shared_quota_group": null,
+      "legacy_checks": {},
+      "restriction": "RESERVED"
+    },
+    {
+      "provider": "codex-oauth",
+      "model_id": "gpt-image-2.5",
+      "upstream_model_id": "gpt-image-2.5",
+      "usage_mode": "disabled",
+      "rpm": null,
+      "max_concurrency": 1,
+      "shared_quota_group": null,
+      "legacy_checks": {},
+      "restriction": "RESERVED"
+    },
+    {
+      "provider": "xai-oauth",
+      "model_id": "grok-4.20-0309-reasoning",
+      "upstream_model_id": "grok-4.20-0309-reasoning",
+      "usage_mode": "disabled",
+      "rpm": null,
+      "max_concurrency": 1,
+      "shared_quota_group": null,
+      "legacy_checks": {},
+      "restriction": "EXCLUDED"
+    },
+    {
+      "provider": "codex-oauth",
+      "model_id": "gpt-5.6-terra",
+      "upstream_model_id": "gpt-5.6-terra",
+      "usage_mode": "disabled",
+      "rpm": null,
+      "max_concurrency": 1,
+      "shared_quota_group": null,
+      "legacy_checks": {},
+      "restriction": "RESERVED"
+    },
+    {
+      "provider": "codex-oauth",
+      "model_id": "gpt-image-2.6-sunburst",
+      "upstream_model_id": "gpt-image-2.6-sunburst",
+      "usage_mode": "disabled",
+      "rpm": null,
+      "max_concurrency": 1,
+      "shared_quota_group": null,
+      "legacy_checks": {},
+      "restriction": "RESERVED"
+    },
+    {
+      "provider": "codex-xingchi",
+      "model_id": "sol xi",
+      "upstream_model_id": "gpt-6.1-sol",
+      "usage_mode": "disabled",
+      "removed": true,
+      "rpm": null,
+      "max_concurrency": 1,
+      "shared_quota_group": null,
+      "legacy_checks": {}
+    },
+    {
+      "provider": "aether",
+      "model_id": "mimo aether",
+      "upstream_model_id": "mimo-2.6-flash",
+      "usage_mode": "disabled",
+      "rpm": null,
+      "max_concurrency": 1,
+      "shared_quota_group": null,
+      "legacy_checks": {}
+    },
+    {
+      "provider": "xai-oauth",
+      "model_id": "grok-4.7-build-fast",
+      "upstream_model_id": "grok-4.7-build-fast",
+      "usage_mode": "disabled",
+      "rpm": null,
+      "max_concurrency": 1,
+      "shared_quota_group": null,
+      "legacy_checks": {},
+      "restriction": "EXCLUDED"
+    },
+    {
+      "provider": "xai-oauth",
+      "model_id": "grok-composer-2.5-fast",
+      "upstream_model_id": "grok-composer-2.5-fast",
+      "usage_mode": "disabled",
+      "rpm": null,
+      "max_concurrency": 1,
+      "shared_quota_group": null,
+      "legacy_checks": {},
+      "restriction": "EXCLUDED"
+    },
+    {
+      "provider": "codex-oauth",
+      "model_id": "luna 6 oAuth",
+      "upstream_model_id": "gpt-6-luna",
+      "usage_mode": "disabled",
+      "rpm": null,
+      "max_concurrency": 1,
+      "shared_quota_group": null,
+      "legacy_checks": {},
+      "restriction": "RESERVED"
+    },
+    {
+      "provider": "sealion",
+      "model_id": "sealion coding",
+      "upstream_model_id": "aisingapore/Qwen-SEA-LION-v5-397B-A17B-Plus-NVFP4",
+      "usage_mode": "active",
+      "rpm": 10,
+      "max_concurrency": 4,
+      "shared_quota_group": "sealion",
+      "legacy_checks": {
+        "coding": "7/7",
+        "debugging": "1/2",
+        "review": "1/4",
+        "verified_at": "2026-12-17T23:46:25Z"
+      }
+    },
+    {
+      "provider": "codex-oauth",
+      "model_id": "gpt-image-1.5",
+      "upstream_model_id": "gpt-image-1.5",
+      "usage_mode": "disabled",
+      "rpm": null,
+      "max_concurrency": 1,
+      "shared_quota_group": null,
+      "legacy_checks": {},
+      "restriction": "RESERVED"
+    },
+    {
+      "provider": "pirouter",
+      "model_id": "openai/gpt-6.2-sol-free",
+      "upstream_model_id": "openai/gpt-6.2-sol-free",
+      "usage_mode": "disabled",
+      "removed": true,
+      "rpm": null,
+      "max_concurrency": 1,
+      "shared_quota_group": null,
+      "legacy_checks": {},
+      "restriction": "RETIRED"
+    },
+    {
+      "provider": "xai-oauth",
+      "model_id": "grok-3-mini-fast",
+      "upstream_model_id": "grok-3-mini-fast",
+      "usage_mode": "disabled",
+      "rpm": null,
+      "max_concurrency": 1,
+      "shared_quota_group": null,
+      "legacy_checks": {},
+      "restriction": "EXCLUDED"
+    },
+    {
+      "provider": "codex-oauth",
+      "model_id": "gpt-image-2.6-flare",
+      "upstream_model_id": "gpt-image-2.6-flare",
+      "usage_mode": "disabled",
+      "rpm": null,
+      "max_concurrency": 1,
+      "shared_quota_group": null,
+      "legacy_checks": {},
+      "restriction": "RESERVED"
+    },
+    {
+      "provider": "uno",
+      "model_id": "kimi uno",
+      "upstream_model_id": "kimi-k3.1-pro:free",
+      "usage_mode": "oneshot",
+      "rpm": 1,
+      "max_concurrency": 1,
+      "shared_quota_group": "uno-free",
+      "legacy_checks": {}
+    },
+    {
+      "provider": "uno",
+      "model_id": "luna uno",
+      "upstream_model_id": "gpt-6-luna:free",
+      "usage_mode": "oneshot",
+      "rpm": 1,
+      "max_concurrency": 1,
+      "shared_quota_group": "uno-free",
+      "legacy_checks": {}
+    },
+    {
+      "provider": "uno",
+      "model_id": "gemini 3.6 uno",
+      "upstream_model_id": "gemini-3.6-flash:free",
+      "usage_mode": "oneshot",
+      "rpm": 1,
+      "max_concurrency": 1,
+      "shared_quota_group": "uno-free",
+      "legacy_checks": {}
+    },
+    {
+      "provider": "xai-oauth",
+      "model_id": "grok-4.6",
+      "upstream_model_id": "grok-4.6",
+      "usage_mode": "disabled",
+      "rpm": null,
+      "max_concurrency": 1,
+      "shared_quota_group": null,
+      "legacy_checks": {},
+      "restriction": "EXCLUDED"
+    },
+    {
+      "provider": "xai-oauth",
+      "model_id": "grok-4.5",
+      "upstream_model_id": "grok-4.5",
+      "usage_mode": "disabled",
+      "rpm": null,
+      "max_concurrency": 1,
+      "shared_quota_group": null,
+      "legacy_checks": {},
+      "restriction": "EXCLUDED"
+    },
+    {
+      "provider": "uno",
+      "model_id": "6 gpt uno",
+      "upstream_model_id": "gpt-6:free",
+      "usage_mode": "oneshot",
+      "rpm": 1,
+      "max_concurrency": 1,
+      "shared_quota_group": "uno-free",
+      "legacy_checks": {}
+    },
+    {
+      "provider": "pirouter",
+      "model_id": "openai/gpt-6.3-astra-free",
+      "upstream_model_id": "openai/gpt-6.3-astra-free",
+      "usage_mode": "disabled",
+      "removed": true,
+      "rpm": null,
+      "max_concurrency": 1,
+      "shared_quota_group": null,
+      "legacy_checks": {},
+      "restriction": "RETIRED"
+    },
+    {
+      "provider": "aether",
+      "model_id": "luna aether",
+      "upstream_model_id": "gpt-6-luna",
+      "usage_mode": "disabled",
+      "removed": true,
+      "rpm": null,
+      "max_concurrency": 1,
+      "shared_quota_group": null,
+      "legacy_checks": {}
+    },
+    {
+      "provider": "xai-oauth",
+      "model_id": "grok-4.20-0309-non-reasoning",
+      "upstream_model_id": "grok-4.20-0309-non-reasoning",
+      "usage_mode": "disabled",
+      "rpm": null,
+      "max_concurrency": 1,
+      "shared_quota_group": null,
+      "legacy_checks": {},
+      "restriction": "EXCLUDED"
+    },
+    {
+      "provider": "aether",
+      "model_id": "glm aether",
+      "upstream_model_id": "glm-5.3-flash",
+      "usage_mode": "disabled",
+      "removed": true,
+      "rpm": null,
+      "max_concurrency": 1,
+      "shared_quota_group": null,
+      "legacy_checks": {}
+    },
+    {
+      "provider": "xai-oauth",
+      "model_id": "grok-3-mini",
+      "upstream_model_id": "grok-3-mini",
+      "usage_mode": "disabled",
+      "rpm": null,
+      "max_concurrency": 1,
+      "shared_quota_group": null,
+      "legacy_checks": {},
+      "restriction": "EXCLUDED"
+    },
+    {
+      "provider": "orc",
+      "model_id": "auto orc",
+      "upstream_model_id": "orcarouter/free",
+      "usage_mode": "disabled",
+      "removed": true,
+      "rpm": null,
+      "max_concurrency": 1,
+      "shared_quota_group": null,
+      "legacy_checks": {}
+    },
+    {
+      "provider": "orc",
+      "model_id": "glm orc",
+      "upstream_model_id": "z-ai/glm-5.3-flash-free",
+      "usage_mode": "disabled",
+      "removed": false,
+      "rpm": 50,
+      "max_concurrency": 1,
+      "shared_quota_group": null,
+      "legacy_checks": {
+        "coding": "7/7",
+        "debugging": "1/2",
+        "review": "0/4",
+        "verified_at": "2026-12-17T23:46:25Z"
+      }
+    },
+    {
+      "provider": "agens",
+      "model_id": "agnes middle code",
+      "upstream_model_id": "agnes-3.0-flash",
+      "usage_mode": "disabled",
+      "removed": false,
+      "rpm": null,
+      "max_concurrency": 1,
+      "shared_quota_group": null,
+      "legacy_checks": {}
+    },
+    {
+      "provider": "orc",
+      "model_id": "auto deepsick orc",
+      "upstream_model_id": "orcarouter/free",
+      "usage_mode": "disabled",
+      "removed": false,
+      "rpm": 50,
+      "max_concurrency": 1,
+      "shared_quota_group": null,
+      "legacy_checks": {}
+    },
+    {
+      "provider": "gemini-oauth",
+      "model_id": "g 3.6 flash 5 rpm",
+      "upstream_model_id": "gemini-3.6-flash",
+      "usage_mode": "disabled",
+      "removed": false,
+      "rpm": 5,
+      "max_concurrency": 1,
+      "shared_quota_group": null,
+      "legacy_checks": {}
+    },
+    {
+      "provider": "gemini-oauth",
+      "model_id": "g 3.8 flash 5 rpm",
+      "upstream_model_id": "gemini-3.8-flash",
+      "usage_mode": "disabled",
+      "removed": false,
+      "rpm": 5,
+      "max_concurrency": 1,
+      "shared_quota_group": null,
+      "legacy_checks": {}
+    },
+    {
+      "provider": "gemini-oauth",
+      "model_id": "g 4 hydrogen 5 rpm",
+      "upstream_model_id": "gemini-4-hydrogen",
+      "usage_mode": "disabled",
+      "removed": false,
+      "rpm": 5,
+      "max_concurrency": 1,
+      "shared_quota_group": null,
+      "legacy_checks": {}
+    },
+    {
+      "provider": "gemini-oauth",
+      "model_id": "g flash lite 15 rpm",
+      "upstream_model_id": "gemini-3.1-flash-lite",
+      "usage_mode": "disabled",
+      "removed": false,
+      "rpm": 15,
+      "max_concurrency": 1,
+      "shared_quota_group": null,
+      "legacy_checks": {}
+    },
+    {
+      "provider": "koskon",
+      "model_id": "gemma 4 koskon",
+      "upstream_model_id": "gemma-4-31b-it:free",
+      "usage_mode": "active",
+      "removed": false,
+      "rpm": 12,
+      "max_concurrency": 1,
+      "shared_quota_group": "koskon-credential",
+      "legacy_checks": {
+        "verified_at": "2026-12-17T23:46:25Z"
+      }
+    },
+    {
+      "provider": "koskon",
+      "model_id": "coder flash koskon",
+      "upstream_model_id": "koskon-coder-flash",
+      "usage_mode": "active",
+      "removed": false,
+      "rpm": 12,
+      "max_concurrency": 1,
+      "shared_quota_group": "koskon-credential",
+      "legacy_checks": {
+        "coding": "7/7",
+        "debugging": "2/2",
+        "review": "4/4",
+        "verified_at": "2026-12-17T23:46:25Z"
+      }
+    },
+    {
+      "provider": "koskon",
+      "model_id": "nemo 3 ulrta koskon",
+      "upstream_model_id": "nemotron-3-ultra-550b-a55b:free",
+      "usage_mode": "active",
+      "removed": false,
+      "rpm": 12,
+      "max_concurrency": 1,
+      "shared_quota_group": "koskon-credential",
+      "legacy_checks": {
+        "coding": "7/7",
+        "debugging": "2/2",
+        "review": "4/4",
+        "verified_at": "2026-12-17T23:46:25Z"
+      }
+    },
+    {
+      "provider": "koskon",
+      "model_id": "semo super koskon",
+      "upstream_model_id": "nemotron-3.5-super-vl:free",
+      "usage_mode": "active",
+      "removed": false,
+      "rpm": 12,
+      "max_concurrency": 1,
+      "shared_quota_group": "koskon-credential",
+      "legacy_checks": {
+        "coding": "7/7",
+        "debugging": "1/2",
+        "review": "4/4",
+        "verified_at": "2026-12-17T23:46:25Z"
+      }
+    },
+    {
+      "provider": "koskon",
+      "model_id": "nemo light koskon",
+      "upstream_model_id": "nemotron-3.5-lightning:free",
+      "usage_mode": "active",
+      "removed": false,
+      "rpm": 12,
+      "max_concurrency": 1,
+      "shared_quota_group": "koskon-credential",
+      "legacy_checks": {
+        "coding": "7/7",
+        "debugging": "0/2",
+        "review": "4/4",
+        "verified_at": "2026-12-17T23:46:25Z"
+      }
+    },
+    {
+      "provider": "merkium",
+      "model_id": "charon-1.2",
+      "upstream_model_id": "charon-1.2",
+      "usage_mode": "disabled",
+      "removed": false,
+      "rpm": 30,
+      "legacy_checks": {
+        "coding": "7/7"
+      }
+    },
+    {
+      "provider": "merkium",
+      "model_id": "neptune-1.1",
+      "upstream_model_id": "neptune-1.1",
+      "usage_mode": "disabled",
+      "removed": false,
+      "rpm": 30,
+      "legacy_checks": {
+        "coding": "7/7"
+      }
+    },
+    {
+      "provider": "wowrouter",
+      "model_id": "moonshotai/kimi-k3.1-pro:free",
+      "upstream_model_id": "moonshotai/kimi-k3.1-pro:free",
+      "usage_mode": "disabled",
+      "removed": false,
+      "rpm": 1000,
+      "legacy_checks": {}
+    },
+    {
+      "provider": "wowrouter",
+      "model_id": "meta/muse-ember-1.1:free",
+      "upstream_model_id": "meta/muse-ember-1.1:free",
+      "usage_mode": "disabled",
+      "removed": false,
+      "rpm": 1000,
+      "legacy_checks": {
+        "coding": "7/7 (18.9s, 1164 tokens)"
+      }
+    },
+    {
+      "provider": "wowrouter",
+      "model_id": "nvidia/nemotron-3-ultra-550b-a55b:free",
+      "upstream_model_id": "nvidia/nemotron-3-ultra-550b-a55b:free",
+      "usage_mode": "active",
+      "removed": false,
+      "rpm": 1000,
+      "legacy_checks": {
+        "coding": "7/7 (5.7s, 377 tokens)"
+      }
+    },
+    {
+      "provider": "wowrouter",
+      "model_id": "z-ai/glm-latest:free",
+      "upstream_model_id": "z-ai/glm-latest:free",
+      "usage_mode": "disabled",
+      "removed": false,
+      "rpm": 1000,
+      "legacy_checks": {}
+    },
+    {
+      "provider": "wowrouter",
+      "model_id": "openrouter/free",
+      "upstream_model_id": "openrouter/free",
+      "usage_mode": "disabled",
+      "removed": false,
+      "rpm": 1000,
+      "legacy_checks": {}
+    }
+  ],
+  "live": [
+    {
+      "alias": "3 gemini uno",
+      "owner": "uno"
+    },
+    {
+      "alias": "6 gpt uno",
+      "owner": "uno"
+    },
+    {
+      "alias": "@makers/deepseek-flash",
+      "owner": "edgeone"
+    },
+    {
+      "alias": "@makers/deepseek-v4-pro",
+      "owner": "edgeone"
+    },
+    {
+      "alias": "Sub-agent nemo requesty 1m-c",
+      "owner": "requesty ✅ 20 rpm, 200 rpd across all free models"
+    },
+    {
+      "alias": "agnes middle code",
+      "owner": "agens ✅ c-512K"
+    },
+    {
+      "alias": "astra xi",
+      "owner": "openai"
+    },
+    {
+      "alias": "auto deepsick orc",
+      "owner": "orc  ✅  50 rpm 1m-context"
+    },
+    {
+      "alias": "chat merkium",
+      "owner": "merkium ✅ 30rpm 1m contex"
+    },
+    {
+      "alias": "code cohere",
+      "owner": "cohere ✅ 256-c 1000-monthly 20-rpm-per-model"
+    },
+    {
+      "alias": "code merkium",
+      "owner": "merkium ✅ 30rpm 1m contex"
+    },
+    {
+      "alias": "coder flash koskon",
+      "owner": "koskon 12rpm"
+    },
+    {
+      "alias": "codex-auto-review",
+      "owner": "openai"
+    },
+    {
+      "alias": "community/YoannDev90/vercel-nemotron-3.5-lightning:free",
+      "owner": "pollinations"
+    },
+    {
+      "alias": "copilot/fusion-standard",
+      "owner": "copilot"
+    },
+    {
+      "alias": "deep vaaya",
+      "owner": "vaaya ✅ 200,000tpd deepsick-1m gpt-oss-128k 30rpm"
+    },
+    {
+      "alias": "deepseek-v4.1-flash",
+      "owner": "zro"
+    },
+    {
+      "alias": "docs&chat opentyphoon",
+      "owner": "opentyphoon"
+    },
+    {
+      "alias": "exaone agentic coder",
+      "owner": "exaone"
+    },
+    {
+      "alias": "g 3.6 flash 5 rpm",
+      "owner": "google"
+    },
+    {
+      "alias": "g 3.8 flash 5 rpm",
+      "owner": "google"
+    },
+    {
+      "alias": "g 4 hydrogen 5 rpm",
+      "owner": "google"
+    },
+    {
+      "alias": "g flash lite 15 rpm",
+      "owner": "google"
+    },
+    {
+      "alias": "gemini 3.6 uno",
+      "owner": "uno"
+    },
+    {
+      "alias": "gemini-3.5-flash-lite:free",
+      "owner": "electronhub ✅ 5rpm"
+    },
+    {
+      "alias": "gemma 4 koskon",
+      "owner": "koskon 12rpm"
+    },
+    {
+      "alias": "glm 5.3 negaia",
+      "owner": "negaia ✅ 10-rpm 100-rpd"
+    },
+    {
+      "alias": "glm aihubmix",
+      "owner": "aihubmix ✅ per model 5 rpm, 100 rpd, 1M tokens/day. 1m-contex"
+    },
+    {
+      "alias": "glm nararouter",
+      "owner": "nararouter 30rpm 3mpd"
+    },
+    {
+      "alias": "glm orc",
+      "owner": "orc  ✅  50 rpm 1m-context"
+    },
+    {
+      "alias": "glm uno",
+      "owner": "uno"
+    },
+    {
+      "alias": "glm-5.3-flash-free",
+      "owner": "beatapi 1rpm"
+    },
+    {
+      "alias": "glm-5.3-flash-uncensored",
+      "owner": "malibu"
+    },
+    {
+      "alias": "glm-5.3-flash:free",
+      "owner": "electronhub ✅ 5rpm"
+    },
+    {
+      "alias": "google/gemma-4-26b-a4b-it:free",
+      "owner": "vaaya ✅ 200,000tpd deepsick-1m gpt-oss-128k 30rpm"
+    },
+    {
+      "alias": "google/gemma-4-31b-it",
+      "owner": "requesty ✅ 20 rpm, 200 rpd across all free models"
+    },
+    {
+      "alias": "gpt-5.6-luna",
+      "owner": "openai"
+    },
+    {
+      "alias": "gpt-5.6-luna:free",
+      "owner": "electronhub ✅ 5rpm"
+    },
+    {
+      "alias": "gpt-5.6-terra",
+      "owner": "openai"
+    },
+    {
+      "alias": "gpt-6-chat-thinking",
+      "owner": "openai"
+    },
+    {
+      "alias": "gpt-6-luna:free",
+      "owner": "electronhub ✅ 5rpm"
+    },
+    {
+      "alias": "gpt-6.3-astra",
+      "owner": "openai"
+    },
+    {
+      "alias": "gpt-image-1.5",
+      "owner": "openai"
+    },
+    {
+      "alias": "gpt-image-2",
+      "owner": "openai"
+    },
+    {
+      "alias": "gpt-image-2.5",
+      "owner": "openai"
+    },
+    {
+      "alias": "gpt-image-2.5-flare",
+      "owner": "openai"
+    },
+    {
+      "alias": "gpt-image-2.5-sunburst",
+      "owner": "openai"
+    },
+    {
+      "alias": "gpt-image-2.6",
+      "owner": "openai"
+    },
+    {
+      "alias": "gpt-image-2.6-flare",
+      "owner": "openai"
+    },
+    {
+      "alias": "gpt-image-2.6-sunburst",
+      "owner": "openai"
+    },
+    {
+      "alias": "gpt-oss-120b:free",
+      "owner": "electronhub ✅ 5rpm"
+    },
+    {
+      "alias": "grok-3-mini",
+      "owner": "xai"
+    },
+    {
+      "alias": "grok-3-mini-fast",
+      "owner": "xai"
+    },
+    {
+      "alias": "grok-4.20-0309-non-reasoning",
+      "owner": "xai"
+    },
+    {
+      "alias": "grok-4.20-0309-reasoning",
+      "owner": "xai"
+    },
+    {
+      "alias": "grok-4.20-multi-agent-0309",
+      "owner": "xai"
+    },
+    {
+      "alias": "grok-4.3",
+      "owner": "xai"
+    },
+    {
+      "alias": "grok-4.5",
+      "owner": "xai"
+    },
+    {
+      "alias": "grok-4.6",
+      "owner": "xai"
+    },
+    {
+      "alias": "grok-4.7",
+      "owner": "xai"
+    },
+    {
+      "alias": "grok-4.7-build-fast",
+      "owner": "xai"
+    },
+    {
+      "alias": "grok-build-0.1",
+      "owner": "xai"
+    },
+    {
+      "alias": "grok-composer-2.5-fast",
+      "owner": "xai"
+    },
+    {
+      "alias": "hermes-4-70b:free",
+      "owner": "electronhub ✅ 5rpm"
+    },
+    {
+      "alias": "hy4-flash-free",
+      "owner": "beatapi 1rpm"
+    },
+    {
+      "alias": "kimi uno",
+      "owner": "uno"
+    },
+    {
+      "alias": "luna 6 oAuth",
+      "owner": "copilot"
+    },
+    {
+      "alias": "luna uno",
+      "owner": "uno"
+    },
+    {
+      "alias": "mimo aether",
+      "owner": "aether"
+    },
+    {
+      "alias": "mimo aihubmix",
+      "owner": "aihubmix ✅ per model 5 rpm, 100 rpd, 1M tokens/day. 1m-contex"
+    },
+    {
+      "alias": "mimo-v2.5:free",
+      "owner": "tokenharbor"
+    },
+    {
+      "alias": "mimo-v2.6-flash:free",
+      "owner": "tokenharbor"
+    },
+    {
+      "alias": "minimax aihubmix  500-rpd",
+      "owner": "aihubmix ✅ per model 5 rpm, 100 rpd, 1M tokens/day. 1m-contex"
+    },
+    {
+      "alias": "minimax-m3.1-flash:free",
+      "owner": "electronhub ✅ 5rpm"
+    },
+    {
+      "alias": "mistral nararouter",
+      "owner": "nararouter 30rpm 3mpd"
+    },
+    {
+      "alias": "nemo 3 ulrta koskon",
+      "owner": "koskon 12rpm"
+    },
+    {
+      "alias": "nemo light koskon",
+      "owner": "koskon 12rpm"
+    },
+    {
+      "alias": "nemo ultra negaia",
+      "owner": "negaia ✅ 10-rpm 100-rpd"
+    },
+    {
+      "alias": "nemortron requesty 1m-contex",
+      "owner": "requesty ✅ 20 rpm, 200 rpd across all free models"
+    },
+    {
+      "alias": "nemotron aihubmix",
+      "owner": "aihubmix ✅ per model 5 rpm, 100 rpd, 1M tokens/day. 1m-contex"
+    },
+    {
+      "alias": "oss vaaya",
+      "owner": "vaaya ✅ 200,000tpd deepsick-1m gpt-oss-128k 30rpm"
+    },
+    {
+      "alias": "oxy/coder-parsa-free",
+      "owner": "oxygen"
+    },
+    {
+      "alias": "plugsky-lite",
+      "owner": "plugsky"
+    },
+    {
+      "alias": "plugsky-micro",
+      "owner": "plugsky"
+    },
+    {
+      "alias": "qwen vaaya",
+      "owner": "vaaya ✅ 200,000tpd deepsick-1m gpt-oss-128k 30rpm"
+    },
+    {
+      "alias": "qwen/qwen3-14b",
+      "owner": "flopmesh"
+    },
+    {
+      "alias": "qwen/qwen3-32b-fp8",
+      "owner": "flopmesh"
+    },
+    {
+      "alias": "qwen/qwen3-8b",
+      "owner": "flopmesh"
+    },
+    {
+      "alias": "qwen/qwen3.8-max-preview:free",
+      "owner": "xkiro 1m-daily"
+    },
+    {
+      "alias": "qwen/qwen3.8-max:free",
+      "owner": "xkiro 1m-daily"
+    },
+    {
+      "alias": "qwen/qwen3.8-omni-flash:free",
+      "owner": "xkiro 1m-daily"
+    },
+    {
+      "alias": "qwen/qwen4-35b-a3b-uncensored",
+      "owner": "inferway"
+    },
+    {
+      "alias": "qwen3-coder-30-a3b-instruct:free",
+      "owner": "electronhub ✅ 5rpm"
+    },
+    {
+      "alias": "qwen3.8-27b:free",
+      "owner": "electronhub ✅ 5rpm"
+    },
+    {
+      "alias": "recursive/flint-v1.1:free",
+      "owner": "xkiro 1m-daily"
+    },
+    {
+      "alias": "sealion coding",
+      "owner": "see lion ✅ 10rpm"
+    },
+    {
+      "alias": "sealion documenting chat",
+      "owner": "see lion ✅ 10rpm"
+    },
+    {
+      "alias": "semo super koskon",
+      "owner": "koskon 12rpm"
+    },
+    {
+      "alias": "stealth/glyph-cluster:free",
+      "owner": "bazaarlink 20rpm"
+    },
+    {
+      "alias": "stealth/iceman:free",
+      "owner": "xkiro 1m-daily"
+    },
+    {
+      "alias": "toolcall 1m-c negaia",
+      "owner": "negaia ✅ 10-rpm 100-rpd"
+    },
+    {
+      "alias": "vaaya",
+      "owner": "vaaya ✅ 200,000tpd deepsick-1m gpt-oss-128k 30rpm"
+    },
+    {
+      "alias": "whisper vaaya",
+      "owner": "vaaya ✅ 200,000tpd deepsick-1m gpt-oss-128k 30rpm"
+    }
+  ],
+  "references": {
+    "aethercomputee.com": {
+      "url": "https://aethercomputee.com/credits",
+      "facts": {
+        "rpm": 5,
+        "concurrency": 5,
+        "monthly_tokens": 50000000,
+        "scope": "Free; manual daily claim 5M"
+      }
+    },
+    "agentrouter.org": {
+      "url": "https://pro.agentrouter.org/docs/troubleshooting",
+      "facts": {}
+    },
+    "agnes-ai.com": {
+      "url": "https://wiki.agnes-ai.com/en/docs/faqs",
+      "facts": {}
+    },
+    "ai.google.dev": {
+      "url": "https://ai.google.dev/gemini-api/docs/rate-limits",
+      "facts": {}
+    },
+    "aihubmix.com": {
+      "url": "http://aihubmix.com/models/free",
+      "facts": {
+        "rpm": 10,
+        "daily_requests": 100,
+        "daily_tokens": 1000000,
+        "scope": "free; RPM CONFLICTING with local label 5"
+      }
+    },
+    "anyapi.ai": {
+      "url": "https://docs.anyapi.ai/api-reference/model-database.md",
+      "facts": {}
+    },
+    "apinex.bond": {
+      "url": "https://apinex.bond/docs/errors",
+      "facts": {}
+    },
+    "bazaarlink.ai": {
+      "url": "https://bazaarlink.ai/en/free",
+      "facts": {
+        "scope": "shared free; no credit vs credit",
+        "rpm": [
+          10,
+          20
+        ],
+        "daily_weighted_units": [
+          60,
+          120
+        ]
+      }
+    },
+    "beatapi.io": {
+      "url": "https://docs.beatapi.io/free-models.md",
+      "facts": {}
+    },
+    "bynara.id": {
+      "url": "https://router.bynara.id/api/plans",
+      "facts": {}
+    },
+    "cohere.com": {
+      "url": "https://docs.cohere.com/docs/rate-limits",
+      "facts": {
+        "rpm": 20,
+        "scope": "trial North Mini Code per model",
+        "monthly_requests": 1000
+      }
+    },
+    "developers.openai.com": {
+      "url": "https://developers.openai.com/api/docs/models/gpt-5.4",
+      "facts": {}
+    },
+    "docs.github.com": {
+      "url": "https://docs.github.com/ru/enterprise-server@3.12/github-models/prototyping-with-ai-models",
+      "facts": {}
+    },
+    "docs.x.ai": {
+      "url": "https://docs.x.ai/developers/rate-limits.md",
+      "facts": {}
+    },
+    "edgeone.ai": {
+      "url": "https://pages.edgeone.ai/document/limits-and-quotas",
+      "facts": {}
+    },
+    "electronhub.ai": {
+      "url": "https://docs.electronhub.ai/getting-started/rate-limits",
+      "facts": {
+        "rpm": 5,
+        "scope": "free"
+      }
+    },
+    "flopmesh.io": {
+      "url": "UNKNOWN",
+      "facts": {}
+    },
+    "freemodel.in": {
+      "url": "https://freemodel.in/docs/rate-limits",
+      "facts": {
+        "rpm": 30,
+        "scope": "free account"
+      }
+    },
+    "inferway.ai": {
+      "url": "https://inferway.ai/docs",
+      "facts": {}
+    },
+    "kado.so": {
+      "url": "https://kado.so/free-llm-api",
+      "facts": {}
+    },
+    "koskon.online": {
+      "url": "https://koskon.online/",
+      "facts": {}
+    },
+    "llmtr.com": {
+      "url": "https://llmtr.com/docs/en/gateway/chat-completions",
+      "facts": {
+        "streaming": true,
+        "api": "optional max_tokens"
+      }
+    },
+    "malibu.tech": {
+      "url": "https://malibu.tech/api-reference",
+      "facts": {}
+    },
+    "megaseek.dev": {
+      "url": "https://megaseek.dev/docs",
+      "facts": {
+        "rpm": 10,
+        "concurrency": 3,
+        "daily_tokens": 100000000,
+        "reset": "00:00 UTC",
+        "scope": "free deepseek-v4.1-flash"
+      }
+    },
+    "merkium.nl": {
+      "url": "https://www.merkium.nl/docs/rate-limits",
+      "facts": {
+        "rpm": 30,
+        "scope": "free per key, minimum spacing 2s"
+      }
+    },
+    "naga.ac": {
+      "url": "https://docs.naga.ac/api-reference/rate-limits",
+      "facts": {
+        "rpm": 10,
+        "daily_requests": 100,
+        "scope": "all free models and keys",
+        "reset": "minute and 24h from first request"
+      }
+    },
+    "opentyphoon.ai": {
+      "url": "https://docs.opentyphoon.ai/en/rate-limits",
+      "facts": {
+        "rpm": 200,
+        "rps": 5,
+        "scope": "typhoon-v2.5-30b-a3b-instruct"
+      }
+    },
+    "orcarouter.ai": {
+      "url": "https://orcarouter.ai/api/free-package/public",
+      "facts": {}
+    },
+    "oxy-gen.ir": {
+      "url": "https://oxy-gen.ir/ai-api",
+      "facts": {}
+    },
+    "plugsky.ai": {
+      "url": "UNKNOWN",
+      "facts": {}
+    },
+    "pollinations.ai": {
+      "url": "https://enter.pollinations.ai/help",
+      "facts": {
+        "rpm": 20,
+        "daily_requests": 2000,
+        "scope": "shared free except agents, all keys",
+        "reset": "rolling 24h"
+      }
+    },
+    "requesty.ai": {
+      "url": "https://docs.requesty.ai/getting-started/free-models",
+      "facts": {
+        "rpm": 20,
+        "daily_requests": 200,
+        "scope": "new organization all free models",
+        "reset": "daily",
+        "models": {
+          "nvidia/nemotron-3-ultra-550b-a55b": {
+            "context": 1048576,
+            "output": 65536,
+            "tools": true
+          },
+          "google/gemma-4-31b-it": {
+            "context": 262144,
+            "output": 8192,
+            "tools": true
+          },
+          "nvidia/nemotron-3.5-lightning-30b-a3b": {
+            "context": 1048576,
+            "output": 65536,
+            "tools": true
+          }
+        }
+      }
+    },
+    "runcomputer.id": {
+      "url": "https://runcomputer.id/models/qwen-3.8-27b-free",
+      "facts": {}
+    },
+    "sea-lion.ai": {
+      "url": "https://docs.sea-lion.ai/guides/inferencing/api",
+      "facts": {
+        "rpm": 10,
+        "scope": "user",
+        "api": "OpenAI chat; v4.5 function support not transferred to v5"
+      }
+    },
+    "tokenharbor.com": {
+      "url": "https://api.tokenharbor.com/v1",
+      "facts": {}
+    },
+    "tokenrouter.com": {
+      "url": "https://tokenrouter.com/docs/rate-limits-concurrency",
+      "facts": {}
+    },
+    "unorouter.com": {
+      "url": "https://unorouter.com/en/docs/platform/errors-and-rate-limits",
+      "facts": {
+        "rpm": 1,
+        "scope": "free model/user; upstream may be stricter",
+        "reset": "some daily pools midnight UTC"
+      }
+    },
+    "vaaya.ai": {
+      "url": "https://vaaya.ai/free-llm-api",
+      "facts": {
+        "daily_tokens": 200000,
+        "scope": "free OpenAI-compatible"
+      }
+    },
+    "wowrouter.org": {
+      "url": "https://wowrouter.org/docs",
+      "facts": {
+        "rpm": 1000,
+        "scope": "free per key"
+      }
+    },
+    "xingchiapi.com": {
+      "url": "https://api.xingchiapi.com",
+      "facts": {}
+    },
+    "xkiro.com": {
+      "url": "https://docs.xkiro.com/api/rate-limits/",
+      "facts": {
+        "reset": "clock minute RPM; separate daily allowance"
+      }
+    }
+  },
+  "attempts": [
+    {
+      "provider": "sealion",
+      "alias": "sealion coding",
+      "category": "coding",
+      "mode": "AGENTIC",
+      "kind": "initial",
+      "status": null,
+      "duration_s": 100.560305
+    },
+    {
+      "provider": "sealion",
+      "alias": "sealion coding",
+      "category": "coding",
+      "mode": "AGENTIC",
+      "kind": "initial",
+      "status": null,
+      "duration_s": 100.688622
+    },
+    {
+      "provider": "sealion",
+      "alias": "sealion coding",
+      "category": "coding",
+      "mode": "AGENTIC",
+      "kind": "initial",
+      "status": 200,
+      "duration_s": 135.502946
+    },
+    {
+      "provider": "sealion",
+      "alias": "sealion coding",
+      "category": "coding",
+      "mode": "AGENTIC",
+      "kind": "initial",
+      "status": 200,
+      "duration_s": 113.849035
+    },
+    {
+      "provider": "sealion",
+      "alias": "sealion coding",
+      "category": "coding",
+      "mode": "AGENTIC",
+      "kind": "continuation",
+      "status": 200,
+      "duration_s": 3.81113
+    },
+    {
+      "provider": "uno",
+      "alias": "3 gemini uno",
+      "category": "test-strategy",
+      "mode": "ONE_SHOT",
+      "kind": "initial",
+      "status": 503,
+      "duration_s": 2.565424
+    },
+    {
+      "provider": "uno",
+      "alias": "glm uno",
+      "category": "test-strategy",
+      "mode": "ONE_SHOT",
+      "kind": "initial",
+      "status": 429,
+      "duration_s": 20.967219
+    },
+    {
+      "provider": "koskon",
+      "alias": "coder flash koskon",
+      "category": "test-strategy",
+      "mode": "ONE_SHOT",
+      "kind": "initial",
+      "status": 200,
+      "duration_s": 3.97944
+    },
+    {
+      "provider": "sealion",
+      "alias": "sealion coding",
+      "category": "coding",
+      "mode": "AGENTIC",
+      "kind": "initial",
+      "status": 200,
+      "duration_s": 122.868195
+    },
+    {
+      "provider": "sealion",
+      "alias": "sealion coding",
+      "category": "coding",
+      "mode": "AGENTIC",
+      "kind": "continuation",
+      "status": null,
+      "duration_s": 47.661312
+    },
+    {
+      "provider": "sealion",
+      "alias": "sealion coding",
+      "category": "coding",
+      "mode": "AGENTIC",
+      "kind": "initial",
+      "status": 200,
+      "duration_s": 130.244681
+    },
+    {
+      "provider": "sealion",
+      "alias": "sealion coding",
+      "category": "coding",
+      "mode": "AGENTIC",
+      "kind": "continuation",
+      "status": null,
+      "duration_s": 44.560981
+    },
+    {
+      "provider": "sealion",
+      "alias": "sealion coding",
+      "category": "coding",
+      "mode": "AGENTIC",
+      "kind": "initial",
+      "status": 200,
+      "duration_s": 102.568681
+    },
+    {
+      "provider": "sealion",
+      "alias": "sealion coding",
+      "category": "coding",
+      "mode": "AGENTIC",
+      "kind": "continuation",
+      "status": 200,
+      "duration_s": 120.373776
+    },
+    {
+      "provider": "sealion",
+      "alias": "sealion coding",
+      "category": "coding",
+      "mode": "AGENTIC",
+      "kind": "initial",
+      "status": 200,
+      "duration_s": 47.120945
+    },
+    {
+      "provider": "sealion",
+      "alias": "sealion coding",
+      "category": "coding",
+      "mode": "AGENTIC",
+      "kind": "initial",
+      "status": 200,
+      "duration_s": 112.539695
+    },
+    {
+      "provider": "sealion",
+      "alias": "sealion coding",
+      "category": "coding",
+      "mode": "AGENTIC",
+      "kind": "continuation",
+      "status": 200,
+      "duration_s": 4.146773
+    },
+    {
+      "provider": "sealion",
+      "alias": "sealion coding",
+      "category": "coding",
+      "mode": "AGENTIC",
+      "kind": "initial",
+      "status": 200,
+      "duration_s": 125.880999
+    },
+    {
+      "provider": "sealion",
+      "alias": "sealion coding",
+      "category": "coding",
+      "mode": "AGENTIC",
+      "kind": "continuation",
+      "status": 200,
+      "duration_s": 127.568896
+    },
+    {
+      "provider": "sealion",
+      "alias": "sealion coding",
+      "category": "coding",
+      "mode": "AGENTIC",
+      "kind": "initial",
+      "status": 200,
+      "duration_s": 125.275417
+    },
+    {
+      "provider": "sealion",
+      "alias": "sealion coding",
+      "category": "coding",
+      "mode": "AGENTIC",
+      "kind": "initial",
+      "status": 200,
+      "duration_s": 12.624021
+    },
+    {
+      "provider": "sealion",
+      "alias": "sealion coding",
+      "category": "coding",
+      "mode": "AGENTIC",
+      "kind": "initial",
+      "status": 200,
+      "duration_s": 133.548117
+    },
+    {
+      "provider": "sealion",
+      "alias": "sealion coding",
+      "category": "coding",
+      "mode": "AGENTIC",
+      "kind": "continuation",
+      "status": 200,
+      "duration_s": 89.040285
+    }
+  ]
+}

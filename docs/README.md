@@ -27,6 +27,8 @@ Historical reports, dated checkpoints, source snapshots and engineering evidence
 
 Current verification and operator references:
 
+- [Initial route review](ROUTE_REVIEW.md) · [inputs](route-input.json) · [snapshot](route-snapshot.json)
+
 - [Explicit Skill release verification](SKILL_CLI_VERIFICATION.md) — current evidence and corrected scope
 
 - [Requirement-to-code/test/CLI traceability](REQUIREMENT_TRACEABILITY.md)
