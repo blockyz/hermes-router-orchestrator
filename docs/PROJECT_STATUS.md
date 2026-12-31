@@ -1,5 +1,7 @@
 # Current project status — 2026-12-31
 
+**Lifecycle ownership audit (2027-01-01):** [nine-question source audit and controlled tests](EXECUTION_OWNERSHIP_TIMEOUT_AUDIT.md) distinguish legacy Router deadline/retry defects from the deadline-free native lane. Public bounded wait is observation-only; native heartbeat can still publish FAILED before deferred worker closure. Internal completion boundaries exist but are not exposed as independent public receipts. 26 focused regressions and two synthetic installed-AST probes passed; no runtime repair or fresh CLI acceptance.
+
 **2027-01-01 receipt seam:** [upstream #181146](https://github.com/NousResearch/hermes-agent/issues/181146) submitted; [installed source findings](NATIVE_RECEIPT_INSTALLED_FINDINGS.md) identify deferred child timeout mapped to FAILED/ready and no supported same-route-only bounded service. No safe Router-only activation; UNKNOWN retained. This is source/external-request evidence, not runtime repair.
 
 **Latest continuation from b70d2f1:** retained native Attempt lookup now precedes route selection; route-drift restart and concurrent reservation conflicts return non-ready UNKNOWN without replay or ledger mutation. Affected **501 passed/126.52 s**; Ruff and canonical links clean. Fresh contained public CMD `native-cli-368e839d1685`: default 10/10, review 12/12, separate API controls 9/9, parity 49/49. No live/production/site changes or new authoritative receipts. T2–T4/PC2–PC7 open, Product Complete NO. [Traceability and commands](NATIVE_INTEGRATION_CHECKPOINT.md).

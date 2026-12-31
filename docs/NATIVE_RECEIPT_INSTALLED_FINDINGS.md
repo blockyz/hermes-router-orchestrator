@@ -1,5 +1,7 @@
 # Installed native receipt investigation — 2027-01-01
 
+**Refinement:** [subsequent ownership audit](EXECUTION_OWNERSHIP_TIMEOUT_AUDIT.md) proves bounded public wait is observation-only and identifies native internal deferred-cleanup completion. The early FAILED reproduction persists without a Router execution deadline, through native heartbeat staleness. Do not interpret this earlier source report as claiming Router wait expires execution or Hermes has no internal completion distinction.
+
 Baseline: `57c098b0fc7d2bb6c2646d03dcad1f68aa120e82`. Read-only delegated source inspection, not execution or live qualification. [Request #181146](https://github.com/NousResearch/hermes-agent/issues/181146) · [submitted request](NATIVE_RECEIPT_UPSTREAM_REQUEST.md).
 
 ## Inspected build

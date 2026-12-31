@@ -27,6 +27,8 @@ Historical reports, dated checkpoints, source snapshots and engineering evidence
 
 Current verification and operator references:
 
+- [Execution ownership and timeout audit](EXECUTION_OWNERSHIP_TIMEOUT_AUDIT.md) — nine-question inventory, observation-only wait and native deferred-worker component reproduction
+
 - [Repository quickstart and architecture](../README.md) — offline checks, contained native CLI fixture, live limitations and license status
 - [Offline Windows smoke CI](../.github/workflows/offline-checks.yml) — limited provider-free checks, not full CLI/live acceptance
 - [Compact resume checkpoint](../note.md) — current decisions and unresolved effects; complete previous chronology remains in Git at the revision named there

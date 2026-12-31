@@ -2,6 +2,14 @@
 
 This document defines runtime enforcement obligations for the product described in [PRODUCT_DEFINITION.md](PRODUCT_DEFINITION.md). It is normative for the managed execution boundary. It does not replace Hermes' native planner or Agent lifecycle.
 
+## Execution lifecycle ownership — 2027-01-01 (latest owner correction)
+
+Hermes alone owns execution timeouts, native retries and limits, Retry-After, backoff, connection/stream recovery, worker lifecycle and native termination. Router owns scheduling, model selection, reservation, dispatch, observation, durable history and qualified fallback decisions; it must impose no independent Hermes execution deadline or retry engine.
+
+Router wait/poll/observation timeout, transport disconnect, monitoring interruption and elapsed execution time do not independently imply task failure, termination, retry exhaustion, worker exit, capacity release, replay or fallback eligibility. Observation intervals may not modify, interrupt, cancel, restart or duplicate execution. Preserve unresolved reservations until authoritative settlement. Reported terminal state, retry exhaustion, settlement and replay safety are independently validated facts. No forced worker termination, shadow execution, extra observability model calls or time-based fallback. Pre-dispatch authorization/freshness clocks remain separate from execution ownership.
+
+[Source audit and controlled tests](EXECUTION_OWNERSHIP_TIMEOUT_AUDIT.md) distinguish the deadline-free registered native lane, legacy ownership defects and native public completion visibility. Audit first; do not assume the earlier upstream blocker is unchanged.
+
 ## Current owner clarification — 2026-12-31
 
 Hermes owns native retries as well as its agent lifecycle, tools, workspace and permission decisions. Router records attributable attempts and applies Scheduler-selected qualified fallback after definitive native failure/exhaustion; it must not implement a competing retry loop. Native retry behavior must not depend on Router fallback consent. UNKNOWN sends/effects remain fenced against unsafe replay.
