@@ -1,6 +1,6 @@
 # Documentation index
 
-[Persian landing page: run, build and browser checks](../examples/puzzle-brick/README.md) — managed redesign verified via [CLI evidence](../note.md).
+[Persian landing page: run, build and browser checks](../examples/puzzle-brick/README.md) — Skill-only fixture; current redesign not accepted. See [CLI evidence](../note.md).
 
 Start with the current normative documents:
 

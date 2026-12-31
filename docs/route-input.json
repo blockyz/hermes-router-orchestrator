@@ -1,10 +1,10 @@
 {
   "date": "2026-12-31",
   "sources": {
-    "export": "LOCALLY_CONFIGURED D:/cliproxy/models_clean.json (historical)",
+    "export": "OWNER_SUPPLIED 2026-12-31; final comma replaced by closing bracket only; group positions scoped to this revision",
     "registry": "LOCALLY_CONFIGURED model-routing-policy/registry.json",
-    "live": "OBSERVED GET http://127.0.0.1:8317/v1/models",
-    "references": "PROVIDER_DOCUMENTED indexed excerpts; no facts means no accepted claims",
+    "live": "HISTORICAL OBSERVED GET http://127.0.0.1:8317/v1/models",
+    "references": "Public documentation and prior indexed excerpts; no inference. No headroom inferred.",
     "attempts": "OBSERVED router.db task_history through 2026-12-31 00:13:18 UTC; not independent trials"
   },
   "export": [
@@ -328,6 +328,52 @@
       ]
     },
     {
+      "name": "exaone",
+      "base-url": "https://api.exaone.ai/v1",
+      "disabled": false,
+      "models": [
+        "exaone agentic coder -> k-exaone"
+      ]
+    },
+    {
+      "name": "zro",
+      "base-url": "https://zro.moonmath.ai/v1",
+      "disabled": false,
+      "models": [
+        "deepseek-v4.1-flash"
+      ]
+    },
+    {
+      "name": "tokenharbor",
+      "base-url": "https://tokenharbor.ai/v1",
+      "disabled": false,
+      "models": [
+        "mimo-v2.5:free",
+        "mimo-v2.6-flash:free"
+      ]
+    },
+    {
+      "name": "plugsky",
+      "base-url": "https://api.plugsky.com/v1",
+      "disabled": false,
+      "models": [
+        "plugsky-micro",
+        "plugsky-lite"
+      ]
+    },
+    {
+      "name": "edgeone",
+      "base-url": "https://api.flopmesh.com/v1",
+      "disabled": false,
+      "models": [
+        "qwen/qwen3-14b",
+        "qwen/qwen3-32b-fp8",
+        "qwen/qwen3-8b",
+        "@makers/deepseek-flash",
+        "@makers/deepseek-v4-pro"
+      ]
+    },
+    {
       "name": "agent-router",
       "base-url": "https://agentrouter.org/v1",
       "disabled": null,
@@ -363,29 +409,6 @@
         "g 4 hydrogen 5 rpm -> gemini-4-hydrogen",
         "g 3.6 flash 5 rpm -> gemini-3.6-flash",
         "g 3.8 flash 5 rpm -> gemini-3.8-flash"
-      ]
-    },
-    {
-      "name": "xi",
-      "base-url": "https://api.xingchiapi.com",
-      "disabled": null,
-      "models": [
-        "claude-fable-5-2",
-        "claude-mythos-5-2",
-        "claude-fable-5-1",
-        "claude-fable-5",
-        "claude-opus-4-5-20251101",
-        "claude-opus-4-6",
-        "claude-opus-4-7",
-        "claude-opus-4-8",
-        "claude-opus-5-5",
-        "claude-opus-5",
-        "claude-sonnet-5-5",
-        "claude-sonnet-5",
-        "claude-sonnet-4-6",
-        "claude-sonnet-4-5-20250929",
-        "claude-haiku-4-5-20251001",
-        "claude-haiku-5-5"
       ]
     }
   ],
@@ -1559,36 +1582,48 @@
         "concurrency": 5,
         "monthly_tokens": 50000000,
         "scope": "Free; manual daily claim 5M"
-      }
+      },
+      "status": "PRIOR_EXCERPT"
     },
     "agentrouter.org": {
       "url": "https://pro.agentrouter.org/docs/troubleshooting",
-      "facts": {}
+      "facts": {
+        "api": "Rate-limit errors documented; no account limit inferred"
+      },
+      "status": "DOCUMENTED"
     },
     "agnes-ai.com": {
       "url": "https://wiki.agnes-ai.com/en/docs/faqs",
-      "facts": {}
+      "facts": {
+        "scope": "Free and Token Plan pools separate; same type keys do not stack"
+      },
+      "status": "DOCUMENTED"
     },
     "ai.google.dev": {
       "url": "https://ai.google.dev/gemini-api/docs/rate-limits",
       "facts": {}
     },
     "aihubmix.com": {
-      "url": "http://aihubmix.com/models/free",
+      "url": "https://aihubmix.com/models/free",
       "facts": {
+        "scope": "After $1 top-up, shared across free catalog; CONFLICTING with owner per-model 5 RPM. Trial 10 calls before top-up.",
         "rpm": 10,
         "daily_requests": 100,
-        "daily_tokens": 1000000,
-        "scope": "free; RPM CONFLICTING with local label 5"
-      }
+        "daily_tokens": 1000000
+      },
+      "status": "DOCUMENTED"
     },
     "anyapi.ai": {
       "url": "https://docs.anyapi.ai/api-reference/model-database.md",
-      "facts": {}
+      "facts": {
+        "scope": "Model-dependent limits"
+      },
+      "status": "DOCUMENTED"
     },
     "apinex.bond": {
       "url": "https://apinex.bond/docs/errors",
-      "facts": {}
+      "facts": {},
+      "status": "UNKNOWN"
     },
     "bazaarlink.ai": {
       "url": "https://bazaarlink.ai/en/free",
@@ -1602,15 +1637,30 @@
           60,
           120
         ]
-      }
+      },
+      "status": "PRIOR_EXCERPT"
     },
     "beatapi.io": {
       "url": "https://docs.beatapi.io/free-models.md",
-      "facts": {}
+      "facts": {},
+      "status": "UNKNOWN"
     },
     "bynara.id": {
       "url": "https://router.bynara.id/api/plans",
-      "facts": {}
+      "facts": {
+        "scope": "Free plan; CONFLICTING with owner label 30rpm 3mpd",
+        "daily_tokens": 7000000,
+        "rpm": 15,
+        "models": {
+          "glm-5.3-flash-free": {
+            "listed_free": true
+          },
+          "mistral-medium-free": {
+            "listed_free": true
+          }
+        }
+      },
+      "status": "DOCUMENTED"
     },
     "cohere.com": {
       "url": "https://docs.cohere.com/docs/rate-limits",
@@ -1641,7 +1691,8 @@
       "facts": {
         "rpm": 5,
         "scope": "free"
-      }
+      },
+      "status": "PRIOR_EXCERPT"
     },
     "flopmesh.io": {
       "url": "UNKNOWN",
@@ -1652,30 +1703,50 @@
       "facts": {
         "rpm": 30,
         "scope": "free account"
-      }
+      },
+      "status": "PRIOR_EXCERPT"
     },
     "inferway.ai": {
       "url": "https://inferway.ai/docs",
-      "facts": {}
+      "facts": {
+        "api": "OpenAI compatible"
+      },
+      "status": "DOCUMENTED"
     },
     "kado.so": {
       "url": "https://kado.so/free-llm-api",
-      "facts": {}
+      "facts": {
+        "scope": "per user, ad-funded free; not evidence for overflow",
+        "rpm": 60,
+        "daily_requests": 1000,
+        "reset": "UTC day",
+        "models": {
+          "kado": {
+            "context_label": "128K"
+          }
+        }
+      },
+      "status": "DOCUMENTED"
     },
     "koskon.online": {
       "url": "https://koskon.online/",
-      "facts": {}
+      "facts": {},
+      "status": "UNKNOWN"
     },
     "llmtr.com": {
       "url": "https://llmtr.com/docs/en/gateway/chat-completions",
       "facts": {
         "streaming": true,
         "api": "optional max_tokens"
-      }
+      },
+      "status": "PRIOR_EXCERPT"
     },
     "malibu.tech": {
       "url": "https://malibu.tech/api-reference",
-      "facts": {}
+      "facts": {
+        "api": "OpenAI and Anthropic; tools documented at API level only"
+      },
+      "status": "DOCUMENTED"
     },
     "megaseek.dev": {
       "url": "https://megaseek.dev/docs",
@@ -1685,14 +1756,16 @@
         "daily_tokens": 100000000,
         "reset": "00:00 UTC",
         "scope": "free deepseek-v4.1-flash"
-      }
+      },
+      "status": "PRIOR_EXCERPT"
     },
     "merkium.nl": {
       "url": "https://www.merkium.nl/docs/rate-limits",
       "facts": {
         "rpm": 30,
         "scope": "free per key, minimum spacing 2s"
-      }
+      },
+      "status": "PRIOR_EXCERPT"
     },
     "naga.ac": {
       "url": "https://docs.naga.ac/api-reference/rate-limits",
@@ -1701,7 +1774,8 @@
         "daily_requests": 100,
         "scope": "all free models and keys",
         "reset": "minute and 24h from first request"
-      }
+      },
+      "status": "PRIOR_EXCERPT"
     },
     "opentyphoon.ai": {
       "url": "https://docs.opentyphoon.ai/en/rate-limits",
@@ -1709,15 +1783,20 @@
         "rpm": 200,
         "rps": 5,
         "scope": "typhoon-v2.5-30b-a3b-instruct"
-      }
+      },
+      "status": "PRIOR_EXCERPT"
     },
     "orcarouter.ai": {
       "url": "https://orcarouter.ai/api/free-package/public",
-      "facts": {}
+      "facts": {},
+      "status": "UNKNOWN"
     },
     "oxy-gen.ir": {
       "url": "https://oxy-gen.ir/ai-api",
-      "facts": {}
+      "facts": {
+        "api": "OpenAI and Anthropic compatibility advertised"
+      },
+      "status": "DOCUMENTED"
     },
     "plugsky.ai": {
       "url": "UNKNOWN",
@@ -1730,7 +1809,8 @@
         "daily_requests": 2000,
         "scope": "shared free except agents, all keys",
         "reset": "rolling 24h"
-      }
+      },
+      "status": "PRIOR_EXCERPT"
     },
     "requesty.ai": {
       "url": "https://docs.requesty.ai/getting-started/free-models",
@@ -1756,11 +1836,13 @@
             "tools": true
           }
         }
-      }
+      },
+      "status": "PRIOR_EXCERPT"
     },
     "runcomputer.id": {
       "url": "https://runcomputer.id/models/qwen-3.8-27b-free",
-      "facts": {}
+      "facts": {},
+      "status": "UNKNOWN"
     },
     "sea-lion.ai": {
       "url": "https://docs.sea-lion.ai/guides/inferencing/api",
@@ -1768,7 +1850,8 @@
         "rpm": 10,
         "scope": "user",
         "api": "OpenAI chat; v4.5 function support not transferred to v5"
-      }
+      },
+      "status": "PRIOR_EXCERPT"
     },
     "tokenharbor.com": {
       "url": "https://api.tokenharbor.com/v1",
@@ -1776,7 +1859,8 @@
     },
     "tokenrouter.com": {
       "url": "https://tokenrouter.com/docs/rate-limits-concurrency",
-      "facts": {}
+      "facts": {},
+      "status": "UNKNOWN"
     },
     "unorouter.com": {
       "url": "https://unorouter.com/en/docs/platform/errors-and-rate-limits",
@@ -1784,31 +1868,81 @@
         "rpm": 1,
         "scope": "free model/user; upstream may be stricter",
         "reset": "some daily pools midnight UTC"
-      }
+      },
+      "status": "PRIOR_EXCERPT"
     },
     "vaaya.ai": {
       "url": "https://vaaya.ai/free-llm-api",
       "facts": {
         "daily_tokens": 200000,
         "scope": "free OpenAI-compatible"
-      }
+      },
+      "status": "PRIOR_EXCERPT"
     },
     "wowrouter.org": {
       "url": "https://wowrouter.org/docs",
       "facts": {
         "rpm": 1000,
         "scope": "free per key"
-      }
+      },
+      "status": "PRIOR_EXCERPT"
     },
     "xingchiapi.com": {
       "url": "https://api.xingchiapi.com",
-      "facts": {}
+      "facts": {},
+      "status": "UNKNOWN"
     },
     "xkiro.com": {
       "url": "https://docs.xkiro.com/api/rate-limits/",
       "facts": {
         "reset": "clock minute RPM; separate daily allowance"
-      }
+      },
+      "status": "PRIOR_EXCERPT"
+    },
+    "cohere.ai": {
+      "facts": {
+        "rpm": 20,
+        "scope": "trial North Mini Code per model",
+        "monthly_requests": 1000
+      },
+      "url": "https://docs.cohere.com/docs/rate-limits",
+      "status": "DOCUMENTED"
+    },
+    "exaone.ai": {
+      "facts": {},
+      "url": "https://exaone.ai/docs",
+      "status": "UNKNOWN"
+    },
+    "moonmath.ai": {
+      "facts": {},
+      "url": "https://moonmath.ai/docs",
+      "status": "UNKNOWN"
+    },
+    "tokenharbor.ai": {
+      "facts": {
+        "api": "OpenAI chat and Anthropic messages"
+      },
+      "url": "https://tokenharbor.ai/docs",
+      "status": "DOCUMENTED"
+    },
+    "plugsky.com": {
+      "facts": {
+        "api": "OpenAI compatible",
+        "scope": "free; 512 suggested for testing, not a hard limit",
+        "output": 2000
+      },
+      "url": "https://plugsky.com/docs",
+      "status": "DOCUMENTED"
+    },
+    "flopmesh.com": {
+      "facts": {},
+      "url": "https://flopmesh.com/docs",
+      "status": "UNKNOWN"
+    },
+    "pirouter.ai": {
+      "url": "UNKNOWN",
+      "status": "RETIRED",
+      "facts": {}
     }
   },
   "attempts": [

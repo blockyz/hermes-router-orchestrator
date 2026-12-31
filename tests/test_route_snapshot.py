@@ -24,10 +24,23 @@ def test_snapshot():
     data = json.loads(Path("docs/route-input.json").read_text(encoding="utf8"))
     result = build(data)
     assert len(data["live"]) == 103 and len(data["registry"]) == 66
-    assert len(result["routes"]) == 115
+    assert len(data["export"]) == 42
+    assert len(result["routes"]) == 110
+    assert len(result["unresolved_bindings"]) == 35
+    assert sum(r["listed"] for r in result["routes"]) == 68
+    assert sum(r["disabled"] is False for r in result["routes"]) == 74
+    assert sum(r["disabled"] == "UNKNOWN" for r in result["routes"]) == 10
+    assert not result["dispatch_enabled"]
+    assert len(result["provider_review"]) == 39
+    assert result["provider_review"]["pirouter.ai"]["status"] == "RETIRED"
+    assert result["provider_review"]["bynara.id"]["facts"]["rpm"] == 15
+    assert result["provider_review"]["cohere.ai"]["facts"]["monthly_requests"] == 1000
+    assert any(r["provider"] == "zro" and r["listed"] for r in result["routes"])
+    assert all(r["model_facts"] == "UNKNOWN" for r in result["routes"]
+               if r["alias"] == "google/gemma-4-31b-it")
     assert result["profile_count"] == 8 * 2 * 3 * 4 * 3
-    assert len({r["id"] for r in result["routes"]}) == 115
-    assert "deepseek-v4.1-flash" in result["unresolved_live"]
+    assert len({r["id"] for r in result["routes"]}) == 110
+    assert "deepseek-v4.1-flash" not in result["unresolved_live"]
     assert all(
         r["listed"] is False
         for r in result["routes"]

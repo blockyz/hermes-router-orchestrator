@@ -2,6 +2,338 @@
   "contract": "Hermes-Initial-Model-Intelligence-Scoring-Contract-v1.0.md",
   "sha256_lf": "f9c36988a187566177e4303934550d3327f493da8e215f35c3e4f13bc18b847c",
   "date": "2026-12-31",
+  "provider_review": {
+    "tokenrouter.com": {
+      "status": "UNKNOWN",
+      "url": "https://tokenrouter.com/docs/rate-limits-concurrency",
+      "facts": {}
+    },
+    "oxy-gen.ir": {
+      "status": "DOCUMENTED",
+      "url": "https://oxy-gen.ir/ai-api",
+      "facts": {
+        "api": "OpenAI and Anthropic compatibility advertised"
+      }
+    },
+    "runcomputer.id": {
+      "status": "UNKNOWN",
+      "url": "https://runcomputer.id/models/qwen-3.8-27b-free",
+      "facts": {}
+    },
+    "agentrouter.org": {
+      "status": "DOCUMENTED",
+      "url": "https://pro.agentrouter.org/docs/troubleshooting",
+      "facts": {
+        "api": "Rate-limit errors documented; no account limit inferred"
+      }
+    },
+    "llmtr.com": {
+      "status": "PRIOR_EXCERPT",
+      "url": "https://llmtr.com/docs/en/gateway/chat-completions",
+      "facts": {
+        "streaming": true,
+        "api": "optional max_tokens"
+      }
+    },
+    "kado.so": {
+      "status": "DOCUMENTED",
+      "url": "https://kado.so/free-llm-api",
+      "facts": {
+        "scope": "per user, ad-funded free; not evidence for overflow",
+        "rpm": 60,
+        "daily_requests": 1000,
+        "reset": "UTC day",
+        "models": {
+          "kado": {
+            "context_label": "128K"
+          }
+        }
+      }
+    },
+    "aethercomputee.com": {
+      "status": "PRIOR_EXCERPT",
+      "url": "https://aethercomputee.com/credits",
+      "facts": {
+        "rpm": 5,
+        "concurrency": 5,
+        "monthly_tokens": 50000000,
+        "scope": "Free; manual daily claim 5M"
+      }
+    },
+    "pirouter.ai": {
+      "status": "RETIRED",
+      "url": "UNKNOWN",
+      "facts": {}
+    },
+    "apinex.bond": {
+      "status": "UNKNOWN",
+      "url": "https://apinex.bond/docs/errors",
+      "facts": {}
+    },
+    "unorouter.com": {
+      "status": "PRIOR_EXCERPT",
+      "url": "https://unorouter.com/en/docs/platform/errors-and-rate-limits",
+      "facts": {
+        "rpm": 1,
+        "scope": "free model/user; upstream may be stricter",
+        "reset": "some daily pools midnight UTC"
+      }
+    },
+    "sea-lion.ai": {
+      "status": "PRIOR_EXCERPT",
+      "url": "https://docs.sea-lion.ai/guides/inferencing/api",
+      "facts": {
+        "rpm": 10,
+        "scope": "user",
+        "api": "OpenAI chat; v4.5 function support not transferred to v5"
+      }
+    },
+    "anyapi.ai": {
+      "status": "DOCUMENTED",
+      "url": "https://docs.anyapi.ai/api-reference/model-database.md",
+      "facts": {
+        "scope": "Model-dependent limits"
+      }
+    },
+    "agnes-ai.com": {
+      "status": "DOCUMENTED",
+      "url": "https://wiki.agnes-ai.com/en/docs/faqs",
+      "facts": {
+        "scope": "Free and Token Plan pools separate; same type keys do not stack"
+      }
+    },
+    "vaaya.ai": {
+      "status": "PRIOR_EXCERPT",
+      "url": "https://vaaya.ai/free-llm-api",
+      "facts": {
+        "daily_tokens": 200000,
+        "scope": "free OpenAI-compatible"
+      }
+    },
+    "orcarouter.ai": {
+      "status": "UNKNOWN",
+      "url": "https://orcarouter.ai/api/free-package/public",
+      "facts": {}
+    },
+    "koskon.online": {
+      "status": "UNKNOWN",
+      "url": "https://koskon.online/",
+      "facts": {}
+    },
+    "merkium.nl": {
+      "status": "PRIOR_EXCERPT",
+      "url": "https://www.merkium.nl/docs/rate-limits",
+      "facts": {
+        "rpm": 30,
+        "scope": "free per key, minimum spacing 2s"
+      }
+    },
+    "wowrouter.org": {
+      "status": "PRIOR_EXCERPT",
+      "url": "https://wowrouter.org/docs",
+      "facts": {
+        "rpm": 1000,
+        "scope": "free per key"
+      }
+    },
+    "cohere.ai": {
+      "status": "DOCUMENTED",
+      "url": "https://docs.cohere.com/docs/rate-limits",
+      "facts": {
+        "rpm": 20,
+        "scope": "trial North Mini Code per model",
+        "monthly_requests": 1000
+      }
+    },
+    "naga.ac": {
+      "status": "PRIOR_EXCERPT",
+      "url": "https://docs.naga.ac/api-reference/rate-limits",
+      "facts": {
+        "rpm": 10,
+        "daily_requests": 100,
+        "scope": "all free models and keys",
+        "reset": "minute and 24h from first request"
+      }
+    },
+    "aihubmix.com": {
+      "status": "DOCUMENTED",
+      "url": "https://aihubmix.com/models/free",
+      "facts": {
+        "scope": "After $1 top-up, shared across free catalog; CONFLICTING with owner per-model 5 RPM. Trial 10 calls before top-up.",
+        "rpm": 10,
+        "daily_requests": 100,
+        "daily_tokens": 1000000
+      }
+    },
+    "requesty.ai": {
+      "status": "PRIOR_EXCERPT",
+      "url": "https://docs.requesty.ai/getting-started/free-models",
+      "facts": {
+        "rpm": 20,
+        "daily_requests": 200,
+        "scope": "new organization all free models",
+        "reset": "daily",
+        "models": {
+          "nvidia/nemotron-3-ultra-550b-a55b": {
+            "context": 1048576,
+            "output": 65536,
+            "tools": true
+          },
+          "google/gemma-4-31b-it": {
+            "context": 262144,
+            "output": 8192,
+            "tools": true
+          },
+          "nvidia/nemotron-3.5-lightning-30b-a3b": {
+            "context": 1048576,
+            "output": 65536,
+            "tools": true
+          }
+        }
+      }
+    },
+    "freemodel.in": {
+      "status": "PRIOR_EXCERPT",
+      "url": "https://freemodel.in/docs/rate-limits",
+      "facts": {
+        "rpm": 30,
+        "scope": "free account"
+      }
+    },
+    "inferway.ai": {
+      "status": "DOCUMENTED",
+      "url": "https://inferway.ai/docs",
+      "facts": {
+        "api": "OpenAI compatible"
+      }
+    },
+    "electronhub.ai": {
+      "status": "PRIOR_EXCERPT",
+      "url": "https://docs.electronhub.ai/getting-started/rate-limits",
+      "facts": {
+        "rpm": 5,
+        "scope": "free"
+      }
+    },
+    "megaseek.dev": {
+      "status": "PRIOR_EXCERPT",
+      "url": "https://megaseek.dev/docs",
+      "facts": {
+        "rpm": 10,
+        "concurrency": 3,
+        "daily_tokens": 100000000,
+        "reset": "00:00 UTC",
+        "scope": "free deepseek-v4.1-flash"
+      }
+    },
+    "bazaarlink.ai": {
+      "status": "PRIOR_EXCERPT",
+      "url": "https://bazaarlink.ai/en/free",
+      "facts": {
+        "scope": "shared free; no credit vs credit",
+        "rpm": [
+          10,
+          20
+        ],
+        "daily_weighted_units": [
+          60,
+          120
+        ]
+      }
+    },
+    "bynara.id": {
+      "status": "DOCUMENTED",
+      "url": "https://router.bynara.id/api/plans",
+      "facts": {
+        "scope": "Free plan; CONFLICTING with owner label 30rpm 3mpd",
+        "daily_tokens": 7000000,
+        "rpm": 15,
+        "models": {
+          "glm-5.3-flash-free": {
+            "listed_free": true
+          },
+          "mistral-medium-free": {
+            "listed_free": true
+          }
+        }
+      }
+    },
+    "opentyphoon.ai": {
+      "status": "PRIOR_EXCERPT",
+      "url": "https://docs.opentyphoon.ai/en/rate-limits",
+      "facts": {
+        "rpm": 200,
+        "rps": 5,
+        "scope": "typhoon-v2.5-30b-a3b-instruct"
+      }
+    },
+    "malibu.tech": {
+      "status": "DOCUMENTED",
+      "url": "https://malibu.tech/api-reference",
+      "facts": {
+        "api": "OpenAI and Anthropic; tools documented at API level only"
+      }
+    },
+    "beatapi.io": {
+      "status": "UNKNOWN",
+      "url": "https://docs.beatapi.io/free-models.md",
+      "facts": {}
+    },
+    "xkiro.com": {
+      "status": "PRIOR_EXCERPT",
+      "url": "https://docs.xkiro.com/api/rate-limits/",
+      "facts": {
+        "reset": "clock minute RPM; separate daily allowance"
+      }
+    },
+    "pollinations.ai": {
+      "status": "PRIOR_EXCERPT",
+      "url": "https://enter.pollinations.ai/help",
+      "facts": {
+        "rpm": 20,
+        "daily_requests": 2000,
+        "scope": "shared free except agents, all keys",
+        "reset": "rolling 24h"
+      }
+    },
+    "exaone.ai": {
+      "status": "UNKNOWN",
+      "url": "https://exaone.ai/docs",
+      "facts": {}
+    },
+    "moonmath.ai": {
+      "status": "UNKNOWN",
+      "url": "https://moonmath.ai/docs",
+      "facts": {}
+    },
+    "tokenharbor.ai": {
+      "status": "DOCUMENTED",
+      "url": "https://tokenharbor.ai/docs",
+      "facts": {
+        "api": "OpenAI chat and Anthropic messages"
+      }
+    },
+    "plugsky.com": {
+      "status": "DOCUMENTED",
+      "url": "https://plugsky.com/docs",
+      "facts": {
+        "api": "OpenAI compatible",
+        "scope": "free; 512 suggested for testing, not a hard limit",
+        "output": 2000
+      }
+    },
+    "flopmesh.com": {
+      "status": "UNKNOWN",
+      "url": "https://flopmesh.com/docs",
+      "facts": {}
+    },
+    "xingchiapi.com": {
+      "status": "UNKNOWN",
+      "url": "https://api.xingchiapi.com",
+      "facts": {}
+    }
+  },
+  "export_sha256": "050c97c78b3397a738249949c4cf4e6ba48b4ee347a6393daef614c7536339a3",
   "routes": [
     {
       "id": "export:0:0",
@@ -72,7 +404,9 @@
       "disabled": true,
       "listed": false,
       "reference": "kado.so",
-      "model_facts": "UNKNOWN",
+      "model_facts": {
+        "context_label": "128K"
+      },
       "agentic_screen": "UNKNOWN"
     },
     {
@@ -107,7 +441,7 @@
       "upstream": "UNKNOWN",
       "disabled": true,
       "listed": false,
-      "reference": "UNKNOWN",
+      "reference": "pirouter.ai",
       "model_facts": "UNKNOWN",
       "agentic_screen": "UNKNOWN"
     },
@@ -119,7 +453,7 @@
       "upstream": "UNKNOWN",
       "disabled": true,
       "listed": false,
-      "reference": "UNKNOWN",
+      "reference": "pirouter.ai",
       "model_facts": "UNKNOWN",
       "agentic_screen": "UNKNOWN"
     },
@@ -587,7 +921,7 @@
       "upstream": "north-mini-code-1.0",
       "disabled": false,
       "listed": true,
-      "reference": "UNKNOWN",
+      "reference": "cohere.ai",
       "model_facts": "UNKNOWN",
       "agentic_screen": "UNKNOWN"
     },
@@ -700,11 +1034,7 @@
       "disabled": false,
       "listed": true,
       "reference": "requesty.ai",
-      "model_facts": {
-        "context": 262144,
-        "output": 8192,
-        "tools": true
-      },
+      "model_facts": "UNKNOWN",
       "agentic_screen": "UNKNOWN"
     },
     {
@@ -936,7 +1266,9 @@
       "disabled": false,
       "listed": true,
       "reference": "bynara.id",
-      "model_facts": "UNKNOWN",
+      "model_facts": {
+        "listed_free": true
+      },
       "agentic_screen": "UNKNOWN"
     },
     {
@@ -948,7 +1280,9 @@
       "disabled": false,
       "listed": true,
       "reference": "bynara.id",
-      "model_facts": "UNKNOWN",
+      "model_facts": {
+        "listed_free": true
+      },
       "agentic_screen": "UNKNOWN"
     },
     {
@@ -1085,6 +1419,138 @@
     },
     {
       "id": "export:33:0",
+      "provider": "exaone",
+      "base_url": "https://api.exaone.ai/v1",
+      "alias": "exaone agentic coder",
+      "upstream": "k-exaone",
+      "disabled": false,
+      "listed": true,
+      "reference": "exaone.ai",
+      "model_facts": "UNKNOWN",
+      "agentic_screen": "UNKNOWN"
+    },
+    {
+      "id": "export:34:0",
+      "provider": "zro",
+      "base_url": "https://zro.moonmath.ai/v1",
+      "alias": "deepseek-v4.1-flash",
+      "upstream": "UNKNOWN",
+      "disabled": false,
+      "listed": true,
+      "reference": "moonmath.ai",
+      "model_facts": "UNKNOWN",
+      "agentic_screen": "UNKNOWN"
+    },
+    {
+      "id": "export:35:0",
+      "provider": "tokenharbor",
+      "base_url": "https://tokenharbor.ai/v1",
+      "alias": "mimo-v2.5:free",
+      "upstream": "UNKNOWN",
+      "disabled": false,
+      "listed": true,
+      "reference": "tokenharbor.ai",
+      "model_facts": "UNKNOWN",
+      "agentic_screen": "UNKNOWN"
+    },
+    {
+      "id": "export:35:1",
+      "provider": "tokenharbor",
+      "base_url": "https://tokenharbor.ai/v1",
+      "alias": "mimo-v2.6-flash:free",
+      "upstream": "UNKNOWN",
+      "disabled": false,
+      "listed": true,
+      "reference": "tokenharbor.ai",
+      "model_facts": "UNKNOWN",
+      "agentic_screen": "UNKNOWN"
+    },
+    {
+      "id": "export:36:0",
+      "provider": "plugsky",
+      "base_url": "https://api.plugsky.com/v1",
+      "alias": "plugsky-micro",
+      "upstream": "UNKNOWN",
+      "disabled": false,
+      "listed": true,
+      "reference": "plugsky.com",
+      "model_facts": "UNKNOWN",
+      "agentic_screen": "UNKNOWN"
+    },
+    {
+      "id": "export:36:1",
+      "provider": "plugsky",
+      "base_url": "https://api.plugsky.com/v1",
+      "alias": "plugsky-lite",
+      "upstream": "UNKNOWN",
+      "disabled": false,
+      "listed": true,
+      "reference": "plugsky.com",
+      "model_facts": "UNKNOWN",
+      "agentic_screen": "UNKNOWN"
+    },
+    {
+      "id": "export:37:0",
+      "provider": "edgeone",
+      "base_url": "https://api.flopmesh.com/v1",
+      "alias": "qwen/qwen3-14b",
+      "upstream": "UNKNOWN",
+      "disabled": false,
+      "listed": false,
+      "reference": "flopmesh.com",
+      "model_facts": "UNKNOWN",
+      "agentic_screen": "UNKNOWN"
+    },
+    {
+      "id": "export:37:1",
+      "provider": "edgeone",
+      "base_url": "https://api.flopmesh.com/v1",
+      "alias": "qwen/qwen3-32b-fp8",
+      "upstream": "UNKNOWN",
+      "disabled": false,
+      "listed": false,
+      "reference": "flopmesh.com",
+      "model_facts": "UNKNOWN",
+      "agentic_screen": "UNKNOWN"
+    },
+    {
+      "id": "export:37:2",
+      "provider": "edgeone",
+      "base_url": "https://api.flopmesh.com/v1",
+      "alias": "qwen/qwen3-8b",
+      "upstream": "UNKNOWN",
+      "disabled": false,
+      "listed": false,
+      "reference": "flopmesh.com",
+      "model_facts": "UNKNOWN",
+      "agentic_screen": "UNKNOWN"
+    },
+    {
+      "id": "export:37:3",
+      "provider": "edgeone",
+      "base_url": "https://api.flopmesh.com/v1",
+      "alias": "@makers/deepseek-flash",
+      "upstream": "UNKNOWN",
+      "disabled": false,
+      "listed": true,
+      "reference": "flopmesh.com",
+      "model_facts": "UNKNOWN",
+      "agentic_screen": "UNKNOWN"
+    },
+    {
+      "id": "export:37:4",
+      "provider": "edgeone",
+      "base_url": "https://api.flopmesh.com/v1",
+      "alias": "@makers/deepseek-v4-pro",
+      "upstream": "UNKNOWN",
+      "disabled": false,
+      "listed": true,
+      "reference": "flopmesh.com",
+      "model_facts": "UNKNOWN",
+      "agentic_screen": "UNKNOWN"
+    },
+    {
+      "id": "export:38:0",
       "provider": "agent-router",
       "base_url": "https://agentrouter.org/v1",
       "alias": "tr-deepseek-free agent-router",
@@ -1096,7 +1562,7 @@
       "agentic_screen": "UNKNOWN"
     },
     {
-      "id": "export:34:0",
+      "id": "export:39:0",
       "provider": "gpt xi",
       "base_url": "https://api.xingchiapi.com",
       "alias": "sol xi",
@@ -1108,7 +1574,7 @@
       "agentic_screen": "UNKNOWN"
     },
     {
-      "id": "export:34:1",
+      "id": "export:39:1",
       "provider": "gpt xi",
       "base_url": "https://api.xingchiapi.com",
       "alias": "astra xi",
@@ -1120,7 +1586,7 @@
       "agentic_screen": "UNKNOWN"
     },
     {
-      "id": "export:35:0",
+      "id": "export:40:0",
       "provider": "UNKNOWN",
       "base_url": "https://api.xingchiapi.com",
       "alias": "gpt-6.3-astra",
@@ -1132,7 +1598,7 @@
       "agentic_screen": "UNKNOWN"
     },
     {
-      "id": "export:35:1",
+      "id": "export:40:1",
       "provider": "UNKNOWN",
       "base_url": "https://api.xingchiapi.com",
       "alias": "astra xi",
@@ -1144,7 +1610,7 @@
       "agentic_screen": "UNKNOWN"
     },
     {
-      "id": "export:36:0",
+      "id": "export:41:0",
       "provider": "gemini ✅",
       "base_url": "https://api.xingchiapi.com",
       "alias": "gpt-6.3-astra",
@@ -1156,7 +1622,7 @@
       "agentic_screen": "UNKNOWN"
     },
     {
-      "id": "export:36:1",
+      "id": "export:41:1",
       "provider": "gemini ✅",
       "base_url": "https://api.xingchiapi.com",
       "alias": "g flash lite 15 rpm",
@@ -1168,7 +1634,7 @@
       "agentic_screen": "UNKNOWN"
     },
     {
-      "id": "export:36:2",
+      "id": "export:41:2",
       "provider": "gemini ✅",
       "base_url": "https://api.xingchiapi.com",
       "alias": "g 4 hydrogen 5 rpm",
@@ -1180,7 +1646,7 @@
       "agentic_screen": "UNKNOWN"
     },
     {
-      "id": "export:36:3",
+      "id": "export:41:3",
       "provider": "gemini ✅",
       "base_url": "https://api.xingchiapi.com",
       "alias": "g 3.6 flash 5 rpm",
@@ -1192,203 +1658,11 @@
       "agentic_screen": "UNKNOWN"
     },
     {
-      "id": "export:36:4",
+      "id": "export:41:4",
       "provider": "gemini ✅",
       "base_url": "https://api.xingchiapi.com",
       "alias": "g 3.8 flash 5 rpm",
       "upstream": "gemini-3.8-flash",
-      "disabled": "UNKNOWN",
-      "listed": false,
-      "reference": "xingchiapi.com",
-      "model_facts": "UNKNOWN",
-      "agentic_screen": "UNKNOWN"
-    },
-    {
-      "id": "export:37:0",
-      "provider": "xi",
-      "base_url": "https://api.xingchiapi.com",
-      "alias": "claude-fable-5-2",
-      "upstream": "UNKNOWN",
-      "disabled": "UNKNOWN",
-      "listed": false,
-      "reference": "xingchiapi.com",
-      "model_facts": "UNKNOWN",
-      "agentic_screen": "UNKNOWN"
-    },
-    {
-      "id": "export:37:1",
-      "provider": "xi",
-      "base_url": "https://api.xingchiapi.com",
-      "alias": "claude-mythos-5-2",
-      "upstream": "UNKNOWN",
-      "disabled": "UNKNOWN",
-      "listed": false,
-      "reference": "xingchiapi.com",
-      "model_facts": "UNKNOWN",
-      "agentic_screen": "UNKNOWN"
-    },
-    {
-      "id": "export:37:2",
-      "provider": "xi",
-      "base_url": "https://api.xingchiapi.com",
-      "alias": "claude-fable-5-1",
-      "upstream": "UNKNOWN",
-      "disabled": "UNKNOWN",
-      "listed": false,
-      "reference": "xingchiapi.com",
-      "model_facts": "UNKNOWN",
-      "agentic_screen": "UNKNOWN"
-    },
-    {
-      "id": "export:37:3",
-      "provider": "xi",
-      "base_url": "https://api.xingchiapi.com",
-      "alias": "claude-fable-5",
-      "upstream": "UNKNOWN",
-      "disabled": "UNKNOWN",
-      "listed": false,
-      "reference": "xingchiapi.com",
-      "model_facts": "UNKNOWN",
-      "agentic_screen": "UNKNOWN"
-    },
-    {
-      "id": "export:37:4",
-      "provider": "xi",
-      "base_url": "https://api.xingchiapi.com",
-      "alias": "claude-opus-4-5-20251101",
-      "upstream": "UNKNOWN",
-      "disabled": "UNKNOWN",
-      "listed": false,
-      "reference": "xingchiapi.com",
-      "model_facts": "UNKNOWN",
-      "agentic_screen": "UNKNOWN"
-    },
-    {
-      "id": "export:37:5",
-      "provider": "xi",
-      "base_url": "https://api.xingchiapi.com",
-      "alias": "claude-opus-4-6",
-      "upstream": "UNKNOWN",
-      "disabled": "UNKNOWN",
-      "listed": false,
-      "reference": "xingchiapi.com",
-      "model_facts": "UNKNOWN",
-      "agentic_screen": "UNKNOWN"
-    },
-    {
-      "id": "export:37:6",
-      "provider": "xi",
-      "base_url": "https://api.xingchiapi.com",
-      "alias": "claude-opus-4-7",
-      "upstream": "UNKNOWN",
-      "disabled": "UNKNOWN",
-      "listed": false,
-      "reference": "xingchiapi.com",
-      "model_facts": "UNKNOWN",
-      "agentic_screen": "UNKNOWN"
-    },
-    {
-      "id": "export:37:7",
-      "provider": "xi",
-      "base_url": "https://api.xingchiapi.com",
-      "alias": "claude-opus-4-8",
-      "upstream": "UNKNOWN",
-      "disabled": "UNKNOWN",
-      "listed": false,
-      "reference": "xingchiapi.com",
-      "model_facts": "UNKNOWN",
-      "agentic_screen": "UNKNOWN"
-    },
-    {
-      "id": "export:37:8",
-      "provider": "xi",
-      "base_url": "https://api.xingchiapi.com",
-      "alias": "claude-opus-5-5",
-      "upstream": "UNKNOWN",
-      "disabled": "UNKNOWN",
-      "listed": false,
-      "reference": "xingchiapi.com",
-      "model_facts": "UNKNOWN",
-      "agentic_screen": "UNKNOWN"
-    },
-    {
-      "id": "export:37:9",
-      "provider": "xi",
-      "base_url": "https://api.xingchiapi.com",
-      "alias": "claude-opus-5",
-      "upstream": "UNKNOWN",
-      "disabled": "UNKNOWN",
-      "listed": false,
-      "reference": "xingchiapi.com",
-      "model_facts": "UNKNOWN",
-      "agentic_screen": "UNKNOWN"
-    },
-    {
-      "id": "export:37:10",
-      "provider": "xi",
-      "base_url": "https://api.xingchiapi.com",
-      "alias": "claude-sonnet-5-5",
-      "upstream": "UNKNOWN",
-      "disabled": "UNKNOWN",
-      "listed": false,
-      "reference": "xingchiapi.com",
-      "model_facts": "UNKNOWN",
-      "agentic_screen": "UNKNOWN"
-    },
-    {
-      "id": "export:37:11",
-      "provider": "xi",
-      "base_url": "https://api.xingchiapi.com",
-      "alias": "claude-sonnet-5",
-      "upstream": "UNKNOWN",
-      "disabled": "UNKNOWN",
-      "listed": false,
-      "reference": "xingchiapi.com",
-      "model_facts": "UNKNOWN",
-      "agentic_screen": "UNKNOWN"
-    },
-    {
-      "id": "export:37:12",
-      "provider": "xi",
-      "base_url": "https://api.xingchiapi.com",
-      "alias": "claude-sonnet-4-6",
-      "upstream": "UNKNOWN",
-      "disabled": "UNKNOWN",
-      "listed": false,
-      "reference": "xingchiapi.com",
-      "model_facts": "UNKNOWN",
-      "agentic_screen": "UNKNOWN"
-    },
-    {
-      "id": "export:37:13",
-      "provider": "xi",
-      "base_url": "https://api.xingchiapi.com",
-      "alias": "claude-sonnet-4-5-20250929",
-      "upstream": "UNKNOWN",
-      "disabled": "UNKNOWN",
-      "listed": false,
-      "reference": "xingchiapi.com",
-      "model_facts": "UNKNOWN",
-      "agentic_screen": "UNKNOWN"
-    },
-    {
-      "id": "export:37:14",
-      "provider": "xi",
-      "base_url": "https://api.xingchiapi.com",
-      "alias": "claude-haiku-4-5-20251001",
-      "upstream": "UNKNOWN",
-      "disabled": "UNKNOWN",
-      "listed": false,
-      "reference": "xingchiapi.com",
-      "model_facts": "UNKNOWN",
-      "agentic_screen": "UNKNOWN"
-    },
-    {
-      "id": "export:37:15",
-      "provider": "xi",
-      "base_url": "https://api.xingchiapi.com",
-      "alias": "claude-haiku-5-5",
-      "upstream": "UNKNOWN",
       "disabled": "UNKNOWN",
       "listed": false,
       "reference": "xingchiapi.com",
@@ -1433,7 +1707,7 @@
       "alias": "tr-deepseek-free agent-router",
       "live_rows": [],
       "export_ids": [
-        "export:33:0"
+        "export:38:0"
       ],
       "status": "EXPORT_ONLY"
     },
@@ -1666,8 +1940,10 @@
       "live_rows": [
         2
       ],
-      "export_ids": [],
-      "status": "LIVE_ONLY"
+      "export_ids": [
+        "export:37:3"
+      ],
+      "status": "UNIQUE_LABEL"
     },
     {
       "provider_label": "edgeone",
@@ -1675,8 +1951,37 @@
       "live_rows": [
         3
       ],
-      "export_ids": [],
-      "status": "LIVE_ONLY"
+      "export_ids": [
+        "export:37:4"
+      ],
+      "status": "UNIQUE_LABEL"
+    },
+    {
+      "provider_label": "edgeone",
+      "alias": "qwen/qwen3-14b",
+      "live_rows": [],
+      "export_ids": [
+        "export:37:0"
+      ],
+      "status": "EXPORT_ONLY"
+    },
+    {
+      "provider_label": "edgeone",
+      "alias": "qwen/qwen3-32b-fp8",
+      "live_rows": [],
+      "export_ids": [
+        "export:37:1"
+      ],
+      "status": "EXPORT_ONLY"
+    },
+    {
+      "provider_label": "edgeone",
+      "alias": "qwen/qwen3-8b",
+      "live_rows": [],
+      "export_ids": [
+        "export:37:2"
+      ],
+      "status": "EXPORT_ONLY"
     },
     {
       "provider_label": "electronhub ✅ 5rpm",
@@ -1792,8 +2097,10 @@
       "live_rows": [
         18
       ],
-      "export_ids": [],
-      "status": "LIVE_ONLY"
+      "export_ids": [
+        "export:33:0"
+      ],
+      "status": "UNIQUE_LABEL"
     },
     {
       "provider_label": "flopmesh",
@@ -1827,7 +2134,7 @@
       "alias": "g 3.6 flash 5 rpm",
       "live_rows": [],
       "export_ids": [
-        "export:36:3"
+        "export:41:3"
       ],
       "status": "EXPORT_ONLY"
     },
@@ -1836,7 +2143,7 @@
       "alias": "g 3.8 flash 5 rpm",
       "live_rows": [],
       "export_ids": [
-        "export:36:4"
+        "export:41:4"
       ],
       "status": "EXPORT_ONLY"
     },
@@ -1845,7 +2152,7 @@
       "alias": "g 4 hydrogen 5 rpm",
       "live_rows": [],
       "export_ids": [
-        "export:36:2"
+        "export:41:2"
       ],
       "status": "EXPORT_ONLY"
     },
@@ -1854,7 +2161,7 @@
       "alias": "g flash lite 15 rpm",
       "live_rows": [],
       "export_ids": [
-        "export:36:1"
+        "export:41:1"
       ],
       "status": "EXPORT_ONLY"
     },
@@ -1863,7 +2170,7 @@
       "alias": "gpt-6.3-astra",
       "live_rows": [],
       "export_ids": [
-        "export:36:0"
+        "export:41:0"
       ],
       "status": "EXPORT_ONLY"
     },
@@ -1908,7 +2215,7 @@
       "alias": "astra xi",
       "live_rows": [],
       "export_ids": [
-        "export:34:1"
+        "export:39:1"
       ],
       "status": "EXPORT_ONLY"
     },
@@ -1917,7 +2224,7 @@
       "alias": "sol xi",
       "live_rows": [],
       "export_ids": [
-        "export:34:0"
+        "export:39:0"
       ],
       "status": "EXPORT_ONLY"
     },
@@ -2314,8 +2621,10 @@
       "live_rows": [
         82
       ],
-      "export_ids": [],
-      "status": "LIVE_ONLY"
+      "export_ids": [
+        "export:36:1"
+      ],
+      "status": "UNIQUE_LABEL"
     },
     {
       "provider_label": "plugsky",
@@ -2323,8 +2632,10 @@
       "live_rows": [
         83
       ],
-      "export_ids": [],
-      "status": "LIVE_ONLY"
+      "export_ids": [
+        "export:36:0"
+      ],
+      "status": "UNIQUE_LABEL"
     },
     {
       "provider_label": "pollinations",
@@ -2398,8 +2709,10 @@
       "live_rows": [
         70
       ],
-      "export_ids": [],
-      "status": "LIVE_ONLY"
+      "export_ids": [
+        "export:35:0"
+      ],
+      "status": "UNIQUE_LABEL"
     },
     {
       "provider_label": "tokenharbor",
@@ -2407,8 +2720,10 @@
       "live_rows": [
         71
       ],
-      "export_ids": [],
-      "status": "LIVE_ONLY"
+      "export_ids": [
+        "export:35:1"
+      ],
+      "status": "UNIQUE_LABEL"
     },
     {
       "provider_label": "tokenrouter",
@@ -2705,150 +3020,6 @@
       "status": "LIVE_ONLY"
     },
     {
-      "provider_label": "xi",
-      "alias": "claude-fable-5",
-      "live_rows": [],
-      "export_ids": [
-        "export:37:3"
-      ],
-      "status": "EXPORT_ONLY"
-    },
-    {
-      "provider_label": "xi",
-      "alias": "claude-fable-5-1",
-      "live_rows": [],
-      "export_ids": [
-        "export:37:2"
-      ],
-      "status": "EXPORT_ONLY"
-    },
-    {
-      "provider_label": "xi",
-      "alias": "claude-fable-5-2",
-      "live_rows": [],
-      "export_ids": [
-        "export:37:0"
-      ],
-      "status": "EXPORT_ONLY"
-    },
-    {
-      "provider_label": "xi",
-      "alias": "claude-haiku-4-5-20251001",
-      "live_rows": [],
-      "export_ids": [
-        "export:37:14"
-      ],
-      "status": "EXPORT_ONLY"
-    },
-    {
-      "provider_label": "xi",
-      "alias": "claude-haiku-5-5",
-      "live_rows": [],
-      "export_ids": [
-        "export:37:15"
-      ],
-      "status": "EXPORT_ONLY"
-    },
-    {
-      "provider_label": "xi",
-      "alias": "claude-mythos-5-2",
-      "live_rows": [],
-      "export_ids": [
-        "export:37:1"
-      ],
-      "status": "EXPORT_ONLY"
-    },
-    {
-      "provider_label": "xi",
-      "alias": "claude-opus-4-5-20251101",
-      "live_rows": [],
-      "export_ids": [
-        "export:37:4"
-      ],
-      "status": "EXPORT_ONLY"
-    },
-    {
-      "provider_label": "xi",
-      "alias": "claude-opus-4-6",
-      "live_rows": [],
-      "export_ids": [
-        "export:37:5"
-      ],
-      "status": "EXPORT_ONLY"
-    },
-    {
-      "provider_label": "xi",
-      "alias": "claude-opus-4-7",
-      "live_rows": [],
-      "export_ids": [
-        "export:37:6"
-      ],
-      "status": "EXPORT_ONLY"
-    },
-    {
-      "provider_label": "xi",
-      "alias": "claude-opus-4-8",
-      "live_rows": [],
-      "export_ids": [
-        "export:37:7"
-      ],
-      "status": "EXPORT_ONLY"
-    },
-    {
-      "provider_label": "xi",
-      "alias": "claude-opus-5",
-      "live_rows": [],
-      "export_ids": [
-        "export:37:9"
-      ],
-      "status": "EXPORT_ONLY"
-    },
-    {
-      "provider_label": "xi",
-      "alias": "claude-opus-5-5",
-      "live_rows": [],
-      "export_ids": [
-        "export:37:8"
-      ],
-      "status": "EXPORT_ONLY"
-    },
-    {
-      "provider_label": "xi",
-      "alias": "claude-sonnet-4-5-20250929",
-      "live_rows": [],
-      "export_ids": [
-        "export:37:13"
-      ],
-      "status": "EXPORT_ONLY"
-    },
-    {
-      "provider_label": "xi",
-      "alias": "claude-sonnet-4-6",
-      "live_rows": [],
-      "export_ids": [
-        "export:37:12"
-      ],
-      "status": "EXPORT_ONLY"
-    },
-    {
-      "provider_label": "xi",
-      "alias": "claude-sonnet-5",
-      "live_rows": [],
-      "export_ids": [
-        "export:37:11"
-      ],
-      "status": "EXPORT_ONLY"
-    },
-    {
-      "provider_label": "xi",
-      "alias": "claude-sonnet-5-5",
-      "live_rows": [],
-      "export_ids": [
-        "export:37:10"
-      ],
-      "status": "EXPORT_ONLY"
-    },
-    {
       "provider_label": "xkiro 1m-daily",
       "alias": "qwen/qwen3.8-max-preview:free",
       "live_rows": [
@@ -2918,15 +3089,17 @@
       "live_rows": [
         16
       ],
-      "export_ids": [],
-      "status": "LIVE_ONLY"
+      "export_ids": [
+        "export:34:0"
+      ],
+      "status": "UNIQUE_LABEL"
     },
     {
       "provider_label": "UNKNOWN",
       "alias": "astra xi",
       "live_rows": [],
       "export_ids": [
-        "export:35:1"
+        "export:40:1"
       ],
       "status": "EXPORT_ONLY"
     },
@@ -2935,20 +3108,16 @@
       "alias": "gpt-6.3-astra",
       "live_rows": [],
       "export_ids": [
-        "export:35:0"
+        "export:40:0"
       ],
       "status": "EXPORT_ONLY"
     }
   ],
   "dispatch_enabled": false,
   "unresolved_live": [
-    "@makers/deepseek-flash",
-    "@makers/deepseek-v4-pro",
     "astra xi",
     "codex-auto-review",
     "copilot/fusion-standard",
-    "deepseek-v4.1-flash",
-    "exaone agentic coder",
     "g 3.6 flash 5 rpm",
     "g 3.8 flash 5 rpm",
     "g 4 hydrogen 5 rpm",
@@ -2978,10 +3147,6 @@
     "grok-build-0.1",
     "grok-composer-2.5-fast",
     "luna 6 oAuth",
-    "mimo-v2.5:free",
-    "mimo-v2.6-flash:free",
-    "plugsky-lite",
-    "plugsky-micro",
     "qwen/qwen3-14b",
     "qwen/qwen3-32b-fp8",
     "qwen/qwen3-8b"
@@ -2996,24 +3161,6 @@
     {
       "provider_label": "copilot",
       "alias": "luna 6 oAuth",
-      "base_url": "UNKNOWN",
-      "upstream": "UNKNOWN"
-    },
-    {
-      "provider_label": "edgeone",
-      "alias": "@makers/deepseek-flash",
-      "base_url": "UNKNOWN",
-      "upstream": "UNKNOWN"
-    },
-    {
-      "provider_label": "edgeone",
-      "alias": "@makers/deepseek-v4-pro",
-      "base_url": "UNKNOWN",
-      "upstream": "UNKNOWN"
-    },
-    {
-      "provider_label": "exaone",
-      "alias": "exaone agentic coder",
       "base_url": "UNKNOWN",
       "upstream": "UNKNOWN"
     },
@@ -3144,30 +3291,6 @@
       "upstream": "UNKNOWN"
     },
     {
-      "provider_label": "plugsky",
-      "alias": "plugsky-lite",
-      "base_url": "UNKNOWN",
-      "upstream": "UNKNOWN"
-    },
-    {
-      "provider_label": "plugsky",
-      "alias": "plugsky-micro",
-      "base_url": "UNKNOWN",
-      "upstream": "UNKNOWN"
-    },
-    {
-      "provider_label": "tokenharbor",
-      "alias": "mimo-v2.5:free",
-      "base_url": "UNKNOWN",
-      "upstream": "UNKNOWN"
-    },
-    {
-      "provider_label": "tokenharbor",
-      "alias": "mimo-v2.6-flash:free",
-      "base_url": "UNKNOWN",
-      "upstream": "UNKNOWN"
-    },
-    {
       "provider_label": "xai",
       "alias": "grok-3-mini",
       "base_url": "UNKNOWN",
@@ -3236,12 +3359,6 @@
     {
       "provider_label": "xai",
       "alias": "grok-composer-2.5-fast",
-      "base_url": "UNKNOWN",
-      "upstream": "UNKNOWN"
-    },
-    {
-      "provider_label": "zro",
-      "alias": "deepseek-v4.1-flash",
       "base_url": "UNKNOWN",
       "upstream": "UNKNOWN"
     }

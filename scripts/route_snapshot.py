@@ -22,13 +22,20 @@ def build(data):
     live = set(indices)
     matched = set()
     routes = []
+    provider_review = {}
     for group, item in enumerate(data["export"]):
         host = urlsplit(item["base-url"]).hostname
         ref = next(
             (d for d in data["references"] if host == d or host.endswith("." + d)),
             "UNKNOWN",
         )
-        doc = data["references"].get(ref, {}).get("facts", {})
+        reference = data["references"].get(ref, {})
+        doc = reference.get("facts", {})
+        provider_review[ref if ref != "UNKNOWN" else host] = {
+            "status": reference.get("status", "UNKNOWN"),
+            "url": reference.get("url", "UNKNOWN"),
+            "facts": doc,
+        }
         for index, pair in enumerate(item["models"]):
             alias, _, upstream = pair.partition(" -> ")
             key = (item["name"], alias)
@@ -47,8 +54,8 @@ def build(data):
                     else "UNKNOWN",
                     "listed": key in live,
                     "reference": ref,
-                    "model_facts": doc.get("models", {}).get(
-                        upstream or alias, "UNKNOWN"
+                    "model_facts": (
+                        doc.get("models", {}).get(upstream, "UNKNOWN") if upstream else "UNKNOWN"
                     ),
                     "agentic_screen": (
                         "BELOW_MINIMUM"
@@ -109,6 +116,10 @@ def build(data):
             (DOCS / CONTRACT).read_text(encoding="utf8").encode()
         ).hexdigest(),
         "date": data["date"],
+        "provider_review": provider_review,
+        "export_sha256": hashlib.sha256(
+            json.dumps(data["export"], sort_keys=True, ensure_ascii=False).encode()
+        ).hexdigest(),
         "routes": routes,
         "reconciliation": reconciliation,
         "dispatch_enabled": False,
