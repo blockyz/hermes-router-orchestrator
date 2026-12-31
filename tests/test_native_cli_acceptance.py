@@ -121,3 +121,29 @@ def test_child_must_see_committed_launch_intent():
     events[0]['dispatch_snapshot'] = {}
     assert not cli.checks({'exit_code': 0}, cli.EXPECTED, events,
                           ledger, [{'equal': True}])['committed_launch_before_child_send']
+
+def test_gateway_readiness_waits_for_matching_home_and_running_state(tmp_path, monkeypatch):
+    states = iter([{'gateway_state': 'starting'},
+                   {'gateway_state': 'running', 'hermes_home': str(tmp_path / 'other')},
+                   {'gateway_state': 'running', 'hermes_home': str(tmp_path)}])
+    sleeps = []
+    monkeypatch.setattr(cli, 'gateway_state', lambda home: next(states))
+    monkeypatch.setattr(cli.time, 'sleep', sleeps.append)
+    record = cli.wait_gateway(tmp_path, type('Process', (), {'poll': lambda self: None})(), timeout=5)
+    assert record['gateway_state'] == 'running'
+    assert len(sleeps) == 2
+
+
+def test_gateway_readiness_refuses_dead_process(tmp_path):
+    import pytest
+    with pytest.raises(RuntimeError, match='exited'):
+        cli.wait_gateway(tmp_path, type('Process', (), {'poll': lambda self: 1})(), timeout=5)
+
+
+def test_gateway_readiness_timeout_never_starts_chat(tmp_path, monkeypatch):
+    import pytest
+    ticks = iter([0, 0, 2])
+    monkeypatch.setattr(cli.time, 'monotonic', lambda: next(ticks))
+    monkeypatch.setattr(cli.time, 'sleep', lambda _: None)
+    with pytest.raises(RuntimeError, match='readiness'):
+        cli.wait_gateway(tmp_path, type('Process', (), {'poll': lambda self: None})(), timeout=1)

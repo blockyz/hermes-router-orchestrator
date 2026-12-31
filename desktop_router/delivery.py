@@ -3,6 +3,8 @@
 import hashlib
 import json
 import logging
+import math
+import re
 import sqlite3
 from contextlib import closing
 from contextvars import ContextVar
@@ -197,7 +199,11 @@ class Turn:
         self.bare = False
 
     def record_api(self, outcome, event):
-        """Observe native Main attempts, never infer Worker admission from a hook."""
+        """Observe API-level native Main events, not stream retries or exhaustion.
+
+        Native error hooks precede recovery/backoff; timing describes the API
+        attempt only. Missing wait/Retry-After evidence is not inferred from gaps.
+        """
         request = event.get('api_request_id')
         if self.bare or not isinstance(request, str) or not request:
             return
@@ -206,6 +212,8 @@ class Turn:
             usage = {}
         self.db.parent.mkdir(parents=True, exist_ok=True)
         with closing(sqlite3.connect(self.db)) as db, db:
+            # Serialize additive inspection/migration with other observer writers.
+            db.execute('BEGIN IMMEDIATE')
             db.execute('CREATE TABLE IF NOT EXISTS native_api('
                        'run TEXT,request TEXT,model TEXT,provider TEXT,retry_count INTEGER,'
                        'outcome TEXT,status INTEGER,input_tokens INTEGER,output_tokens INTEGER,'
@@ -216,12 +224,46 @@ class Turn:
                        'id INTEGER PRIMARY KEY,run TEXT,request TEXT,model TEXT,provider TEXT,'
                        'retry_count INTEGER,outcome TEXT,status INTEGER,input_tokens INTEGER,'
                        'output_tokens INTEGER,duration REAL,observed TEXT DEFAULT CURRENT_TIMESTAMP)')
+            columns = {row[1] for row in db.execute('PRAGMA table_info(native_api_events)')}
+            metadata_types = {'error_type': 'TEXT', 'reason': 'TEXT', 'retryable': 'INTEGER',
+                              'max_retries': 'INTEGER', 'started_at': 'REAL', 'ended_at': 'REAL'}
+            for name, declaration in metadata_types.items():
+                if name not in columns:
+                    db.execute(f'ALTER TABLE native_api_events ADD COLUMN {name} {declaration}')
+            error = event.get('error')
+            error_type = error.get('type') if isinstance(error, dict) else None
+            # Class identifiers only; never stringify exceptions or retain messages.
+            if not isinstance(error_type, str) or not re.fullmatch(r'[A-Za-z_][A-Za-z0-9_]{0,95}', error_type):
+                error_type = None
+            reason = event.get('reason')
+            # Native classifier codes, not arbitrary provider/plugin error prose.
+            reasons = {'auth', 'auth_permanent', 'billing', 'rate_limit', 'upstream_rate_limit',
+                       'upstream_blocked', 'region_blocked', 'overloaded', 'server_error', 'timeout',
+                       'ssl_cert_verification', 'context_overflow', 'payload_too_large', 'image_too_large',
+                       'image_corrupt', 'model_not_found', 'provider_policy_blocked', 'data_policy_denied',
+                       'content_policy_blocked', 'guardrail_blocked', 'model_entitlement',
+                       'incomplete_response', 'format_error', 'role_alternation', 'invalid_encrypted_content',
+                       'multimodal_tool_content_unsupported', 'reasoning_mandatory', 'reasoning_configuration',
+                       'thinking_signature', 'long_context_tier', 'oauth_long_context_beta_forbidden',
+                       'llama_cpp_grammar_pattern', 'unknown'}
+            reason = reason if isinstance(reason, str) and reason in reasons else None
+            retryable = event.get('retryable')
+            retryable = int(retryable) if type(retryable) is bool else None
+            maximum = event.get('max_retries')
+            maximum = maximum if type(maximum) is int and 0 <= maximum <= 2**63 - 1 else None
+            times = []
+            for key in ('started_at', 'ended_at'):
+                value = event.get(key)
+                times.append(value if type(value) in (int, float) and 0 <= value < 1e308
+                             and math.isfinite(value) else None)
             db.execute('INSERT INTO native_api_events(run,request,model,provider,retry_count,outcome,status,'
-                       'input_tokens,output_tokens,duration) VALUES(?,?,?,?,?,?,?,?,?,?)',
+                       'input_tokens,output_tokens,duration,error_type,reason,retryable,max_retries,started_at,ended_at) '
+                       'VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
                        (self.run, digest(request), event.get('model'), event.get('provider'),
                         event.get('retry_count'), outcome, event.get('status_code'),
                         usage.get('input_tokens', usage.get('prompt_tokens')),
-                        usage.get('output_tokens', usage.get('completion_tokens')), event.get('api_duration')))
+                        usage.get('output_tokens', usage.get('completion_tokens')), event.get('api_duration'),
+                        error_type, reason, retryable, maximum, *times))
             db.execute('INSERT INTO native_api(run,request,model,provider,retry_count,outcome,status,'
                        'input_tokens,output_tokens,duration) VALUES(?,?,?,?,?,?,?,?,?,?) '
                        'ON CONFLICT(run,request) DO UPDATE SET outcome=excluded.outcome,'

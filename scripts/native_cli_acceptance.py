@@ -32,6 +32,30 @@ def load_script(name):
     return module
 
 
+def gateway_state(home):
+    """Read this disposable home's non-secret native startup status only."""
+    try:
+        value = json.loads((home / 'gateway_state.json').read_text(encoding='utf-8'))
+        return value if isinstance(value, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def wait_gateway(home, process, timeout=120):
+    """Bounded readiness wait, never a model invocation/retry or acceptance."""
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        if process.poll() is not None:
+            raise RuntimeError('Fixture Gateway exited before readiness')
+        state = gateway_state(home)
+        recorded_home = state.get('hermes_home')
+        if (state.get('gateway_state') == 'running' and isinstance(recorded_home, str)
+                and Path(recorded_home).resolve() == home.resolve()):
+            return {'gateway_state': 'running', 'home_matches': True}
+        time.sleep(0.5)
+    raise RuntimeError('Fixture Gateway readiness timeout; no chat sent')
+
+
 def inventory(review=False):
     """Explicit synthetic suitability/capacity; never claims Provider evidence."""
     result = {'models': [{
@@ -381,7 +405,7 @@ def main():
         gateway = subprocess.Popen(gateway_command, env=env, cwd=home, stdin=subprocess.DEVNULL,
                                    stdout=gateway_files[0], stderr=gateway_files[1])
         records.append({'label': 'gateway-start', 'command': gateway_command, 'pid': gateway.pid})
-        time.sleep(25)
+        save('gateway-readiness.json', wait_gateway(home, gateway))
         proc, record = run('native', [exe, 'chat', '--provider', 'custom', '--base-url',
                                      env['OPENAI_BASE_URL'], '-m', 'planner',
                                      '-s', 'advanced-router-orc', '-t', 'advanced_router',

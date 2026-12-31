@@ -2,6 +2,34 @@
 
 Baseline: `01b09277c721809caab32a5f7525099af0ed9734`, `master`, `X:/hermes-router-orchestrator`. Candidate remains unpublished until the contained public CLI result is reconciled. No production installation, route activation, core changes or provider inference is credited.
 
+## Continuation from 0c5bcfd — API error metadata, not exhaustion
+
+`Turn.record_api` now retains native `error.type`, classifier `reason`, exact boolean `retryable`, `max_retries` and API `started_at`/`ended_at` in the append-only `native_api_events` table. Additive migration holds one SQLite write lock; old rows retain NULL metadata and repeated request IDs remain separate events. Exception messages/payloads are omitted; class identifiers are bounded, classifier reasons are recognized codes, and invalid metadata remains NULL. The compatibility `native_api` projection is unchanged. These are **Main events associated with a retained Turn**, not universal native child telemetry. Native-lane/stream/auxiliary completeness is not established.
+
+Installed Hermes 1.1.2 source inspection confirms `agent/api_request_hooks.py:163–197` emits the available error metadata and `agent/turn_api_error.py:167–180` fires it **before** recovery. Neither the error hook nor elapsed gaps establish actual backoff, Retry-After, exhaustion or settlement. No wait duration was fabricated. Native retry policy is unchanged.
+
+Independent read-only investigation `deleg_11023339` / `sa-0-07e4b2ef` found no supported authoritative public producer for the existing evidence callbacks in the inspected build:
+
+- `agent/subagent_lifecycle.py:115–127,416–448`: public result lacks settlement/exhaustion receipt; arbitrary exceptions also become FAILED.
+- `agent/turn_api_error.py:438–477`: retry-budget handling can rebuild clients, activate native fallback or auto-recover before the final exit. `turn_recovery.py:1344–1372` does not export a distinct exhaustion certificate.
+- Internal `turn_retry_receipt.py:127–143` resolves open episodes from turn outcome, so these summaries cannot certify independent exhaustion or all sends/effects.
+- `chat_completion_helpers.py:3444–3467,3571–3594,3654–3701` performs internal reconnects; `stream_diag.py:374–435` reports logs/activity rather than public structured reconnect receipts. `turn_response_intake.py:116–163` observes the outer response.
+- Private stream metering trailers (`chat_completion_stream_monitor.py:90–112,137–162`) and operation-specific `subagents/effect_fence.py:1–12,41–44` do not prove whole-attempt settlement; cleanup may be deferred (`subagents/child_run.py:569–599`).
+
+Paths above are relative to the installed bundled `agent-payload/hermes-agent`; inspection was read-only, not source development or core modification. Production callbacks remain absent/UNKNOWN. The missing supported seam is an immutable exact-binding Host receipt after native recovery terminates, separately certifying exhaustion and reconciled send/effect coverage. No upstream issue was submitted and no private API/log parser was substituted.
+
+Verification:
+
+- New metadata test first failed `no such column: error_type`; then `python3 -m pytest -q desktop_router/test_native_telemetry.py desktop_router/test_discovery.py desktop_router/test_native_activation.py desktop_router/test_native_bridge.py desktop_router/test_native_runtime.py --tb=short --junitxml=data/verification/native-telemetry-regression.xml`: **126 passed in 19.04 s**, exit 0. Covers redaction, invalid/missing/false/zero metadata, legacy rows, repeated IDs and concurrent migration; no inferred receipt table. Ruff passed.
+- `python3 scripts/native_cli_acceptance.py --review --controls`: **exit 1**, evidence `data/verification/native-cli-83e6c708b5a1`. Default **1/10** (only parity), connection failure/TIMEOUT **98.544 s**, no default child/ledger; review **12/12**, **26.180 s**; supplemental API **9/9**, **0.885 s**; parity **49/49**. Gateway logs show warm-up over 20 s and startup-status flush timeout; root cause of default failure is **UNRESOLVED**, not attributed to telemetry or dismissed as intermittent. Cleanup recorded exit 0.
+- A fresh diagnostic rerun using the same command was interrupted by the parent tool's **300 s timeout / exit 124**, evidence `native-cli-fda5448d2c80`. Provisioning was slow; no completed native/review result is credited. Subsequent process listing showed no retained acceptance/Gateway child from that run (production processes were left untouched). This incomplete run is not PASS and the prior successful historical CLI cannot replace the current failed gate.
+
+- Pre-harness-repair affected gate `python3 -m pytest -q desktop_router tests/test_native_cli_acceptance.py tests/test_installed_operator.py --tb=short --junitxml=data/verification/native-telemetry-final.xml`: **433 passed in 118.06 s**, exit 0; Ruff clean, canonical links **16 documents / 181 links / 0 errors**, diff whitespace check exit 0. Full suite/formal/scoring suite not rerun; frozen scoring/Bible untouched. This does not close the failed public CLI gate.
+
+Harness repair after those failures: replaced the fixed 25-second sleep with bounded native gateway_state=running readiness for the exact disposable home, refusing exited processes and timeout before chat. Three new tests failed for missing readiness helpers, then 13 harness tests passed in 1.11 s. Fresh `python3 scripts/native_cli_acceptance.py --review --controls` with parent timeout 600 s exited 0, evidence `data/verification/native-cli-f0888f633d3e`: default 10/10 in 13.587 s, review 12/12 in 9.323 s, separate API controls 9/9 in 0.777 s, parity 49/49. Final same-source regression (same pytest command above, overwriting its XML with the final run): **436 passed in 108.10 s**, exit 0. Ruff, 16-document/181-link check and diff check passed. Earlier failures remain retained; this passing run does not establish their sole cause. No native retry/fallback or product deadline policy changed.
+
+No production sync, provider calls, fixture edit, scoring change, deletion or archive. Product Complete remains NO; PC2–PC7 open and 98% NOT_ESTABLISHED. The fixture must continue through the explicit Skill only after the remaining native/CLI prerequisites are satisfied.
+
 ## Continuation from 5ea20d3 — parallel implementation, final gates pending
 
 The current candidate adds independent trusted application settlement/exhaustion callbacks with exact binding and retained evidence hashes; missing or invalid evidence stays UNKNOWN. This is an integration input, **not an implemented public native receipt producer**. No native terminal state, error class or model metadata certifies settlement/exhaustion. Additive migration and legacy read-only history are covered by component tests.
