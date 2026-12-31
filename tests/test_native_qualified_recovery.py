@@ -112,7 +112,8 @@ def test_no_fallback_permission_leaves_native_lifecycle_untouched(runtime):
     assert not {'retry', 'max_retries', 'timeout', 'max_iterations'} & calls[0].keys()
 
 
-def test_recovery_restart_does_not_replay_any_prior_attempt(runtime):
+@pytest.mark.parametrize('route_drift', [False, True])
+def test_recovery_restart_does_not_replay_any_prior_attempt(runtime, route_drift):
     from desktop_router.native_runtime import execute_native_recovery
     from router.scheduler import TaskContract
 
@@ -126,8 +127,17 @@ def test_recovery_restart_does_not_replay_any_prior_attempt(runtime):
     kwargs = {'db_path': db, 'job': 'job', 'parent': 'parent', 'objective': 'work',
               'contract': contract, 'settlement_verifier': evidence, 'exhaustion_verifier': evidence}
     execute_native_recovery(service, scheduler, bindings, **kwargs)
-    execute_native_recovery(service, scheduler, bindings, **kwargs)
+    with sqlite3.connect(db) as conn:
+        retained = conn.execute('SELECT * FROM quota_reservations ORDER BY id').fetchall()
+        history = conn.execute('SELECT * FROM native_bridge_attempts ORDER BY correlation').fetchall()
+    if route_drift:
+        runtime[5]['models'].pop('worker')
+    repeated = execute_native_recovery(service, scheduler, bindings, **kwargs)
+    assert repeated['managed_ready'] is False
     assert len(calls) == 2
+    with sqlite3.connect(db) as conn:
+        assert conn.execute('SELECT * FROM quota_reservations ORDER BY id').fetchall() == retained
+        assert conn.execute('SELECT * FROM native_bridge_attempts ORDER BY correlation').fetchall() == history
 
 
 @pytest.mark.parametrize('inventory', [(), ('worker',)])

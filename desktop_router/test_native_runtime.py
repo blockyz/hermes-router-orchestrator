@@ -54,8 +54,35 @@ def test_native_scheduler_reservation_execution_and_no_replay(runtime):
     with sqlite3.connect(db) as conn:
         assert conn.execute('SELECT status FROM quota_reservations').fetchone() == ('UNKNOWN_OUTCOME',)
     repeated = execute_native(service, scheduler, bindings, db_path=db, job='job', parent='parent', objective='work')
-    assert repeated['status'] == 'BLOCKED'
+    assert repeated['status'] == 'UNKNOWN'
+    assert repeated['managed_ready'] is False
     assert len(calls) == 1
+
+
+@pytest.mark.parametrize('concurrent', [False, True])
+def test_retained_attempt_fenced_before_route_drift_launch(runtime, concurrent):
+    from desktop_router.native import NativeBinding
+
+    db, scheduler, service, calls, bindings, _ = runtime
+    correlation = NativeBinding('job', 'task', 'native-1', 'r', 'p', 'm', 'parent').correlation
+    reserve = scheduler.create_reservation
+    if concurrent:
+        def racing_reservation(*args, **kwargs):
+            reserve('pool', 'job', 'other-model', idempotency_key=correlation)
+            return reserve(*args, **kwargs)
+        scheduler.create_reservation = racing_reservation
+    else:
+        reserve('pool', 'job', 'other-model', idempotency_key=correlation)
+        scheduler.schedule = lambda *_: pytest.fail('Retained Attempt must precede scheduling')
+    out = execute_native(service, scheduler, bindings, db_path=db, job='job',
+                         parent='parent', objective='work')
+    assert out['status'] == 'UNKNOWN'
+    assert out['managed_ready'] is False
+    assert calls == []
+    with sqlite3.connect(db) as conn:
+        assert conn.execute('SELECT model_id,dispatched_at FROM quota_reservations').fetchall() == [
+            ('other-model', None)]
+        assert conn.execute('SELECT count(*) FROM pool_calls').fetchone() == (0,)
 
 
 def test_low_rate_route_rejected_before_launch(runtime):

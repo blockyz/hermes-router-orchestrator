@@ -58,7 +58,7 @@ def execute_native(service, scheduler, bindings, *, db_path, job, parent, object
     contract = deepcopy(contract)
     task_id = contract.task_id
     # Validate all stable identities before scheduling or any reservation effect.
-    NativeBinding(job, task_id, attempt_id, 'pending', 'pending', 'pending', parent)
+    pending = NativeBinding(job, task_id, attempt_id, 'pending', 'pending', 'pending', parent)
     for callback in (verifier, settlement_verifier, exhaustion_verifier):
         if callback is not None and not callable(callback):
             raise TypeError('Verifier must be trusted callable, never JSON')
@@ -67,6 +67,12 @@ def execute_native(service, scheduler, bindings, *, db_path, job, parent, object
     native_context = json.dumps({'authority': 'DESCRIPTIVE_ONLY_NOT_PERMISSION',
                                  'caller_context': context, 'task_contract': asdict(contract)},
                                 ensure_ascii=False, sort_keys=True)
+    # Attempt identity precedes route selection: inventory drift must not bind
+    # a retained logical attempt to today's candidate or resume its fallback.
+    retained = {'job': job, 'task': task_id, 'status': 'UNKNOWN', 'managed_ready': False,
+                'acceptance': 'NOT_EVALUATED', 'reason': 'Attempt retained; do not replay'}
+    if scheduler.get_reservation_by_idempotency_key(pending.correlation) is not None:
+        return retained
     decision = scheduler.schedule(deepcopy(contract), job, task_id)
     if decision.selected_model is None:
         return {'job': job, 'task': task_id, 'status': 'BLOCKED', 'managed_ready': False,
@@ -81,9 +87,18 @@ def execute_native(service, scheduler, bindings, *, db_path, job, parent, object
     # Unique immutable native Attempt identity doubles as the reservation key.
     binding = NativeBinding(job, task_id, attempt_id, route['route'], route['provider'],
                             route['model'], parent)
-    reservation = scheduler.create_reservation(decision.quota_identity, job,
-                                               decision.selected_model,
-                                               idempotency_key=binding.correlation)
+    from router.scheduler import IdempotencyConflictError
+
+    try:
+        reservation = scheduler.create_reservation(decision.quota_identity, job,
+                                                   decision.selected_model,
+                                                   idempotency_key=binding.correlation)
+    except IdempotencyConflictError:
+        # Another executor may reserve the same Attempt after the preflight
+        # lookup. Preserve its identity; never select or launch a substitute.
+        if scheduler.get_reservation_by_idempotency_key(pending.correlation) is None:
+            raise
+        return retained
     rid = reservation['reservation_id']
     if reservation['status'] != 'RESERVED':
         return {'job': job, 'task': task_id, 'status': 'UNKNOWN', 'managed_ready': False,
