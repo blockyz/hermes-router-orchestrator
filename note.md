@@ -17,7 +17,11 @@
 
 یک مانع مستقل رفع شد: سقف خودساخته ۸۰۰۰ کاراکتر objective/expected/csv در هر دو مسیر graph و legacy حذف شد؛ متن کامل حفظ می‌شود و محدودیت واقعی context در انتخاب Route باقی است. سه تست ابتدا Invalid child، سپس GREEN؛ مجموعه `desktop_router/test_request_text.py desktop_router/test_managed.py desktop_router/test_methods.py desktop_router/test_routing.py tests/test_owner_contract.py`: **60 passed در 55.26s** و Ruff سالم. چک اسناد اکنون خود Skill و راهنمای CLI/گزارش شکاف‌ها را نیز می‌خواند: ۱۶ سند، ۱۶۵ لینک، صفر خطا.
 
-دو کار مستقل در جریان: adapter API عمومی native lifecycle با guard قابلیت trusted برای عدم اجرای ناامن و تست‌ها؛ بررسی extensionهای transport/provider پشتیبانی‌شده برای پوشش واقعی هر ارسال و probe بدون استنتاج. هیچ پروژه آجر، core نصب، Provider یا تخصیص دستکاری نشده؛ تغییرها هنوز منتشر نشده‌اند. گیت admission/no-replay هنوز باز است و نباید با adapter تنها PASS شود.
+adapter و probe پیاده‌سازی و بررسی شدند: `desktop_router/native.py` lifecycle عمومی launch/wait/result/cancel را بدون HTTP/retry/tool loop یا سقف توکن/مهلت Router فراخوانی می‌کند؛ بدون integration اجرایی trusted پوشش هر ارسال و مالکیت fallback، پیش از launch رد می‌کند. هنوز ثبت/نصب/فعال نشده و جای Worker عملیاتی را نگرفته. probe روی نصب واقعی ۱۵/۱۵ symbol یافت ولی **exit 2/BLOCKED** و پنج تضمین UNVERIFIED؛ custom provider/client seam نیز universal fail-closed نیست. بدون دستکاری core/private API یا غیرفعال کردن retry بومی، پشتیبانی کامل مرز ارسال در API بررسی‌شده اثبات نشد. قرارداد فنی لازم در خروجی probe و گزارش ثبت است؛ این محدودیت اتصال است نه Provider.
+
+تست اصلی test_native.py به‌اشتباه توسط نویسنده تست تازه جایگزین شده بود؛ پیش از انتشار کامل از HEAD بازگردانده شد و تست‌های تازه به test_native_lifecycle.py انتقال یافتند؛ هیچ تست قبلی حذف نشد. تأیید نهایی `python3 -m pytest -q desktop_router tests/test_native_boundary_probe.py tests/test_owner_contract.py tests/test_registry_assessment.py --tb=short`: **245 passed در 105.97s**؛ Ruff سالم؛ ۱۶ سند/۱۶۵ لینک بدون خطا؛ diff check سالم. هیچ پروژه آجر، core نصب، Provider یا تخصیص دستکاری نشده؛ امتیاز و فرمول‌ها تغییر نکردند. گیت admission/no-replay و اتصال runtime/پذیرش واقعی هنوز باز است و adapter تنها PASS محصول نیست.
+
+مرحله حذف سقف متن و قرارداد CLI با commit `d8e75246cc4ea9cbb129a95e31f0cc14a5796983` روی origin/master push و SHA برابر تأیید شد؛ انتشار adapter/probe و این checkpoint مرحله بعد است.
 
 ## وضعیت ادامه پیشین (تاریخی)
 
