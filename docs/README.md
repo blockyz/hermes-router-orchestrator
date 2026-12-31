@@ -33,6 +33,9 @@ Current verification and operator references:
 
 - [Native integration checkpoint](NATIVE_INTEGRATION_CHECKPOINT.md) — connected native AGENTIC lane, current regression and unresolved settlement/mode/CLI gates
 
+- [Native receipt upstream request](NATIVE_RECEIPT_UPSTREAM_REQUEST.md) — exact submitted request, [upstream #181146](https://github.com/NousResearch/hermes-agent/issues/181146); not an implemented seam
+- [Installed receipt findings](NATIVE_RECEIPT_INSTALLED_FINDINGS.md) — concrete deferred-child timeout counterexample; source inspection, not runtime acceptance
+
 - [Native send SDK requirements](NATIVE_SEND_SDK_REQUIREMENTS.md) — fresh pinning/Relay findings, missing mandatory seam and offline acceptance contract
 
 - [Product completion backlog](PRODUCT_COMPLETION_BACKLOG.md) — current dependencies, concrete closure evidence and unestablished 98% target

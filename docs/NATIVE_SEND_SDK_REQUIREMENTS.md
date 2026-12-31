@@ -1,6 +1,6 @@
 # Native managed-send SDK seam — upstream integration requirements
 
-Status: required external integration capability, **not implemented or requested upstream yet**. Based on fresh official documentation/installed-source review on 2026-12-31 at Router baseline `d507684650124314089da8c40c04a8eda63431da`. [Backlog PC2](PRODUCT_COMPLETION_BACKLOG.md) · [gap report](NATIVE_OWNERSHIP_GAPS.md).
+Status: required external integration capability, **not implemented**. Minimal current receipt request submitted as [upstream #181146](https://github.com/NousResearch/hermes-agent/issues/181146); [exact request](NATIVE_RECEIPT_UPSTREAM_REQUEST.md). Submission is not implementation or acceptance. Historical broader proposal below remains non-normative. Based on fresh official documentation/installed-source review on 2026-12-31 at Router baseline `d507684650124314089da8c40c04a8eda63431da`. [Backlog PC2](PRODUCT_COMPLETION_BACKLOG.md) · [gap report](NATIVE_OWNERSHIP_GAPS.md).
 
 ## Latest owner decision
 
@@ -48,4 +48,4 @@ Use actual Windows `hermes.exe` through CMD/PowerShell with contained counting t
 - terminal child with unsettled auxiliary/effect: no accepted result or dependent dispatch;
 - ordinary unmanaged control: unchanged.
 
-[Official SDK guidance for missing seams](https://hermesagent.com/docs/developer-guide/plugins/sdk-guide#outside-the-current-sdk) directs an [upstream feature request](https://github.com/NousResearch/hermes-agent/issues/new?template=feature_request.yml). This file is a ready-to-review issue body/acceptance specification; **no public issue was posted**, and no external success is claimed. Until the seam is available, continue independent adapter/ledger/packaging work but do not activate the unsupported managed path or claim Product Complete/98% readiness.
+[Official SDK guidance for missing seams](https://hermesagent.com/docs/developer-guide/plugins/sdk-guide#outside-the-current-sdk) directs an upstream feature request. The minimal current receipt request has now been submitted and independently verified OPEN as [#181146](https://github.com/NousResearch/hermes-agent/issues/181146); [submitted body](NATIVE_RECEIPT_UPSTREAM_REQUEST.md). This is not an implemented API or external acceptance. Until a supported seam is verified, continue independent work without inferring settlement/exhaustion or claiming Product Complete.
