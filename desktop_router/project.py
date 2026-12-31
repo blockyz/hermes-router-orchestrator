@@ -23,6 +23,10 @@ check_path = _workspace.check_path
 require = _workspace.require
 
 
+class AnchorMismatch(ValueError):
+    """An approved file was addressed, but no unique edit was possible."""
+
+
 class Project:
     iterative = True
     checked = None
@@ -134,7 +138,9 @@ class Project:
                     require(isinstance(pair, list) and len(pair) == 2
                             and all(isinstance(part, str) for part in pair))
                     old, new = pair
-                    require(bool(old) and text.find(old) >= 0 and text.find(old) == text.rfind(old))
+                    require(bool(old))
+                    if text.find(old) < 0 or text.find(old) != text.rfind(old):
+                        raise AnchorMismatch
                     text = text.replace(old, new, 1)
                     require(len(text.encode('utf-8')) <= 65536)
                 value[name] = text
@@ -145,6 +151,13 @@ class Project:
     def checked_digest(self):
         require(self.checked is not None)
         return hashlib.sha256(json.dumps(self.checked, sort_keys=True).encode()).hexdigest()
+
+    def tool_check(self, source):
+        try:
+            return self.check_candidate(source)
+        except AnchorMismatch:
+            # No staging or commands yet. Do not soften policy or snapshot failures.
+            return {'passed': False, 'error': 'exact_edit_anchor_not_unique_or_missing'}
 
     def check_candidate(self, source):
         self.checked = None

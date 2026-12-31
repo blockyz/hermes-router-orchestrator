@@ -242,6 +242,38 @@ def test_project_mixed_unknown_tool_batch_has_no_effects(project, job):  # noqa:
     assert (root / 'calc.py').read_bytes() == original
 
 
+def test_project_repair_anchor_with_fresh_continuations(job, project):  # noqa: F811
+    from desktop_router.test_managed import reply, route
+    _, root, _ = project
+    run, rows, wire = job
+    rows[:] = [route('z', 'koskon', 'AGENTIC')]
+
+    def edit(old, call_id):
+        source = json.dumps({'calc.py': [[old, 'a + b']]})
+        return reply(None, calls=[{'id': call_id, 'type': 'function', 'function': {
+            'name': 'check_fix', 'arguments': json.dumps({'source': source})}}])
+
+    def respond(url, headers, body, timeout):
+        observations = [json.loads(m['content']) for m in json.loads(body)['messages']
+                        if m['role'] == 'tool']
+        assert 'a - b' in (root / 'calc.py').read_text()
+        if not observations:
+            return edit('missing', 'first')
+        if len(observations) == 1:
+            assert observations[0]['error'] == 'exact_edit_anchor_not_unique_or_missing'
+            return edit('a - b', 'second')
+        return reply(json.dumps({'checked_sha256': observations[-1]['checked_sha256']}))
+
+    wire.post.side_effect = respond
+    result = run({'id': 'fix', 'objective': 'repair', 'workspace': {'project': 'demo'}})
+    assert result['parent_accepted'] and result['model_calls'] == 3
+    attempts = result['task_outputs']['fix']['attempts']
+    assert len({a['reservation_id'] for a in attempts}) == 3
+    assert [a['kind'] for a in attempts] == ['initial', 'continuation', 'continuation']
+    assert all(a['settlement'] == 'CONSUMED' for a in attempts)
+    assert 'a + b' in (root / 'calc.py').read_text()
+
+
 def test_project_mixed_chain_preserves_approved_check_log_input(project, job):  # noqa: F811
     """Host check capture must not overwrite a legitimately approved input."""
     import os

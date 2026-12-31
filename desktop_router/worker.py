@@ -677,7 +677,9 @@ def _execute(args, work, catalog, cfg, inventory, wire, run):
                     "Test a replacement without writing",
                     {"source": "string"},
                     # Runtime deep-copies tool definitions. Keep the verifier's exact scope.
-                    lambda source, bound=scope.by_task[task.task_id]: bound.check_candidate(source),
+                    lambda source, bound=scope.by_task[task.task_id]: (
+                        getattr(bound, "tool_check", bound.check_candidate)(source)
+                    ),
                 )
 
     def record_task(task, response):
