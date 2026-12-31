@@ -156,6 +156,18 @@ def test_project_operator_output_budget_reaches_dispatch(project, job, monkeypat
                for call in wire.post.call_args_list)
 
 
+def test_unspecified_project_budget_uses_strictest_route_limit(job, project):  # noqa: F811
+    from desktop_router.test_managed import reply, route
+    run, rows, wire = job
+    row = route('z', 'koskon', 'AGENTIC')
+    row['max_output_tokens'] = 24000
+    row['capacity']['max_output_tokens'] = 12000
+    rows[:] = [row]
+    wire.post.return_value = reply('invalid')
+    run({'id': 'fix', 'objective': 'repair', 'workspace': {'project': 'demo'}})
+    assert json.loads(wire.post.call_args.args[2])['max_tokens'] == 12000
+
+
 @pytest.mark.parametrize('budget,cap', [(16384, 12000), (16384, 24000)])
 def test_project_route_ceiling(job, project, budget, cap):  # noqa: F811
     from desktop_router.test_managed import reply, route

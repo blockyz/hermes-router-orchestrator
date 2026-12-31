@@ -34,6 +34,7 @@ class Project:
         self.policy_bytes = self.manifest.read_bytes()
         policy = json.loads(self.policy_bytes, object_pairs_hook=unique)[spec['project']]
         require(policy.get('execute_generated_code') is True)
+        self.explicit_output_limit = 'max_output_tokens' in policy
         self.max_output_tokens = policy.get('max_output_tokens', 1024)
         require(type(self.max_output_tokens) is int and 0 < self.max_output_tokens < 2**63)
         self.root = Path(policy['root'])

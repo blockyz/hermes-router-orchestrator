@@ -476,6 +476,10 @@ def _execute(args, work, catalog, cfg, inventory, wire, run):
     bindings = {}
     evidence = []
     requested = max(t.constraints["max_output_tokens"] for t in tasks)
+    # Keep a conservative grant when the route has no trusted limit. For
+    # implicit project budgets only, defer sizing to each physical route.
+    implicit = [task for task in tasks if managed and scope and
+                getattr(scope.by_task.get(task.task_id), "explicit_output_limit", True) is False]
     output_caps = {}
     limits_by_pool = allocations(rows)
     for row in rows:
@@ -497,9 +501,9 @@ def _execute(args, work, catalog, cfg, inventory, wire, run):
             continue
         caps = [source["max_output_tokens"] for source in (row, row.get("capacity") or {})
                 if "max_output_tokens" in source]
-        if any(type(cap) is not int or cap <= 0 for cap in caps):
+        if any(type(cap) is not int or not 0 < cap < 2**63 for cap in caps):
             continue
-        output_caps[model] = min([requested, *caps])
+        output_caps[model] = min(caps) if implicit and caps else min([requested, *caps])
         bindings[model] = row["shared_quota_group"]
         if managed and provider not in contract.get("providers", [provider]):
             if model == main:
@@ -601,6 +605,11 @@ def _execute(args, work, catalog, cfg, inventory, wire, run):
     )
     projection.write_text(json.dumps(state))
     registry.populate_router_db(evidence)
+    # The adapter clamps this envelope again to the selected grant on every send.
+    for task in implicit:
+        task.constraints["max_output_tokens"] = max(
+            (output_caps[model] for model in models), default=task.constraints["max_output_tokens"]
+        )
     # Only an operator-approved large project gets the longer non-streaming
     # window. Leave time for checks and a fresh continuation before grant expiry.
     large_project = managed and any(
