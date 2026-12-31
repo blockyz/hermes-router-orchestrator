@@ -29,4 +29,8 @@ Historical Run `32cfccce314e36d82d7ea1f1dddecefbcd7d053821962aa0e1beaf5bdab625ff
 
 ## Current execution
 
+Continuation from `d06f5f92d3c8caf89d05c918e3e72ad0584f3a54`: fresh independent review leaves PC2 externally blocked for the inspected public API/build. Native adapter remains inactive; no substitute/core edits. Two independent reporting defects repaired using six RED/GREEN regressions: wait/result/handle-decoding exceptions now durably mark UNKNOWN while retaining enforcement; a reader lacking the local handle projects unfinished records as UNKNOWN with recorded_state/visibility retained, without rewriting another live owner's record. 68 focused tests passed in 7.27 s; combined desktop/owner/probe/registry regression: 284 passed in 83.87 s. Ruff and local links clean. Independent diff review found no concrete regression; final combined gate: 287 passed in 85.08 s, including both wait/finalization orderings and teardown failure. Publication is tracked in note.md. No new CLI/live acceptance or scoring change. PC3–PC7 remain open; publication of this repair cannot close them.
+
+Previous checkpoint (historical):
+
 Both read-only reviews completed. Explicit native provider/model pinning supplies narrower fallback control; mandatory per-wire admission remains unsupported by the reviewed interfaces, including documented Relay bypasses. See [precise external contract](NATIVE_SEND_SDK_REQUIREMENTS.md); no upstream issue posted. Adapter defects were repaired with TDD and independent parent verification: 62 native/probe tests passed in 7.00 s, Ruff clean. Minimal durable history is available; runtime integration and installed CLI acceptance remain OPEN. No core/profile/provider/fixture changes or activation occurred.

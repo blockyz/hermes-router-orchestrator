@@ -114,6 +114,8 @@ class NativeSnapshot:
     updated_at: float | None = None
     finished_at: float | None = None
     duration_seconds: float | None = None
+    recorded_state: str | None = None
+    lifecycle_visibility: str = "UNAVAILABLE_TO_THIS_INSTANCE"
 
 
 def _field(value, key):
@@ -158,13 +160,28 @@ class NativeLifecycleAdapter:
         """Read-only minimal snapshots, without handles, payloads or authority.
 
         Legacy rows retain UNKNOWN settlement and no inferred acceptance.
+        Unfinished records without a local handle are descriptively UNKNOWN;
+        the retained state is not rewritten because another owner may be live.
         """
         uri = Path(self.db_path).resolve().as_uri() + "?mode=ro"
-        with closing(sqlite3.connect(uri, uri=True)) as db:
-            rows = db.execute("SELECT binding,state,snapshot FROM native_lifecycle_attempts "
-                              "ORDER BY correlation").fetchall()
-        return tuple(NativeSnapshot(NativeBinding(**json.loads(binding)), state,
-                                    **json.loads(snapshot)) for binding, state, snapshot in rows)
+        with self._lock:
+            with closing(sqlite3.connect(uri, uri=True)) as db:
+                rows = db.execute("SELECT binding,state,snapshot FROM native_lifecycle_attempts "
+                                  "ORDER BY correlation").fetchall()
+            snapshots = []
+            for raw_binding, state, raw_snapshot in rows:
+                binding = NativeBinding(**json.loads(raw_binding))
+                evidence = json.loads(raw_snapshot)
+                local = binding.correlation in self._active
+                unavailable = not local and state in {"LAUNCH_INTENT", "RUNNING", "FINALIZING"}
+                if unavailable:
+                    evidence.update(settlement_status="UNKNOWN", acceptance_ready=False,
+                                    fallback_review_eligible=False)
+                snapshots.append(NativeSnapshot(
+                    binding, "UNKNOWN" if unavailable else state, **evidence,
+                    recorded_state=state,
+                    lifecycle_visibility="LOCAL_HANDLE" if local else "UNAVAILABLE_TO_THIS_INSTANCE"))
+            return tuple(snapshots)
 
     def _update(self, correlation, state, handle=None, **evidence):
         with closing(sqlite3.connect(self.db_path)) as db, db:
@@ -258,14 +275,25 @@ class NativeLifecycleAdapter:
         """No outer deadline; native lifecycle/user settings own timing."""
         with self._lock:
             _, handle, _, _ = self._entry(binding)
-        return self.service.wait(handle)
+        try:
+            return self.service.wait(handle)
+        except BaseException as exc:
+            with self._lock:
+                # A concurrent result() may already have finalized safely.
+                if binding.correlation in self._active:
+                    self._update(binding.correlation, "UNKNOWN")
+            raise NativeUnknown("Native wait visibility unavailable; reconcile without replay") from exc
 
     def result(self, binding):
         with self._lock:
             _, handle, scope, guard = self._entry(binding)
-            result = self.service.result(handle)
-            result_handle = _field(result, "handle")
-            wire = result_handle.to_dict() if hasattr(result_handle, "to_dict") else dict(result_handle or {})
+            try:
+                result = self.service.result(handle)
+                result_handle = _field(result, "handle")
+                wire = result_handle.to_dict() if hasattr(result_handle, "to_dict") else dict(result_handle or {})
+            except BaseException as exc:
+                self._update(binding.correlation, "UNKNOWN")
+                raise NativeUnknown("Native result visibility unavailable; reconcile without replay") from exc
             if wire != self._identities[binding.correlation]:
                 self._update(binding.correlation, "UNKNOWN")
                 raise NativeUnknown("Native result handle identity mismatch")

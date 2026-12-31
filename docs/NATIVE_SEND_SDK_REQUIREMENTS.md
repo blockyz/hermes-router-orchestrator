@@ -17,6 +17,10 @@ Sources: [lifecycle](https://hermesagent.com/docs/developer-guide/subagent-lifec
 
 All installed-source paths above are relative to `C:/Program Files/WindowsApps/NousResearch.HermesBundled_2026.8665.2170.0_x64__e60prshbsznhj/app/resources/agent-payload/hermes-agent`. They are source evidence, not live transport qualification. No provider was called in this review.
 
+## Fresh continuation review — baseline d06f5f9
+
+Independent read-only review again found the internal stream reconnect and Codex replay counterexamples, and documented Relay bypasses. PC2 remains blocked for this reviewed installation, not permanently unsupported. Primary OpenAI construction already sets `max_retries=0` (`agent/agent_runtime_helpers.py:1552–1554`); do not claim generic primary SDK retries are occurring. Native internal reconnect/replay still requires separate admission. The static probe's BLOCKED verdict is deliberately hard-coded: its 15 present symbols and five UNVERIFIED guarantees are inventory evidence, not independent proof of API absence. The concrete source counterexamples supply that evidence. No upstream issue posted, no core edit or replacement plugin authorized by this review.
+
 ## Minimal additive public contract
 
 1. Attach an inherited managed Task/Attempt scope before child construction or any possible send. Missing enforcement fails managed work closed, leaving ordinary unmanaged requests unchanged.

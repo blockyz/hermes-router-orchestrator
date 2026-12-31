@@ -487,6 +487,116 @@ def test_result_identity_uses_immutable_full_launch_snapshot(native, change):
     assert b"private-capability" not in Path(n.adapter.db_path).read_bytes()
 
 
+@pytest.mark.parametrize("operation", ["wait", "result", "decode"])
+def test_visibility_failure_durably_fences_attempt(native, operation):
+    n = native
+    n.adapter.launch(n.binding, "goal")
+
+    def fail(*args):
+        raise RuntimeError("private diagnostic payload")
+
+    if operation == "decode":
+        n.service.result = lambda handle: SimpleNamespace(handle=42, ready=True)
+    else:
+        setattr(n.service, operation, fail)
+    with pytest.raises(NativeUnknown):
+        getattr(n.adapter, "wait" if operation == "wait" else "result")(n.binding)
+    row, = n.adapter.history()
+    assert row.state == "UNKNOWN"
+    assert not row.acceptance_ready and not row.fallback_review_eligible
+    assert "disarm" not in n.events
+    with pytest.raises(NativeUnknown):
+        n.adapter.launch(n.binding, "goal")
+
+
+@pytest.mark.parametrize("state", ["LAUNCH_INTENT", "RUNNING", "FINALIZING"])
+def test_history_without_local_handle_reports_uncertainty_without_mutation(native, state):
+    from pathlib import Path
+
+    n = native
+    n.adapter.launch(n.binding, "goal")
+    n.adapter._update(n.binding.correlation, state)
+    other = NativeLifecycleAdapter(n.service, n.adapter.db_path, n.integration)
+    before = Path(n.adapter.db_path).read_bytes()
+    row, = other.history()
+    assert row.state == "UNKNOWN"
+    assert row.recorded_state == state
+    assert row.lifecycle_visibility == "UNAVAILABLE_TO_THIS_INSTANCE"
+    assert not row.acceptance_ready and not row.fallback_review_eligible
+    assert Path(n.adapter.db_path).read_bytes() == before
+    # Another reader is not proof the original owner died.
+    owner_row, = n.adapter.history()
+    assert owner_row.state == state
+    assert owner_row.lifecycle_visibility == "LOCAL_HANDLE"
+    n.adapter.result(n.binding)
+
+
+@pytest.mark.parametrize("teardown_failure", [False, True])
+def test_late_wait_failure_does_not_overwrite_settled_completion(native, teardown_failure):
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Event
+
+    n = native
+    entered, release = Event(), Event()
+
+    def wait(handle):
+        entered.set()
+        assert release.wait(timeout=5)
+        raise RuntimeError("lost wait observation")
+
+    n.service.wait = wait
+    if teardown_failure:
+        class Scope:
+            def __enter__(self):
+                return n.guard
+
+            def __exit__(self, *args):
+                n.events.append("disarm")
+                raise RuntimeError("uncertain teardown")
+
+        n.adapter.integration = NativeIntegration(n.integration.verify, lambda *_: Scope())
+    n.adapter.launch(n.binding, "goal")
+    with ThreadPoolExecutor(1) as pool:
+        waiting = pool.submit(n.adapter.wait, n.binding)
+        try:
+            assert entered.wait(timeout=5)
+            if teardown_failure:
+                with pytest.raises(NativeUnknown):
+                    n.adapter.result(n.binding)
+            else:
+                assert n.adapter.result(n.binding).acceptance_ready
+        finally:
+            release.set()
+        with pytest.raises(NativeUnknown):
+            waiting.result(timeout=5)
+    row, = n.adapter.history()
+    assert row.state == ("UNKNOWN" if teardown_failure else "SUCCEEDED")
+    assert row.acceptance_ready is not teardown_failure
+    assert n.events.count("disarm") == 1
+    with pytest.raises(NativeUnknown):
+        n.adapter.result(n.binding)
+    assert n.events.count("disarm") == 1
+
+
+def test_wait_failure_can_be_reconciled_by_settled_native_result(native):
+    n = native
+    n.adapter.launch(n.binding, "goal")
+
+    def fail(handle):
+        raise RuntimeError("observation failed")
+
+    n.service.wait = fail
+    with pytest.raises(NativeUnknown):
+        n.adapter.wait(n.binding)
+    row, = n.adapter.history()
+    assert row.state == "UNKNOWN" and not row.acceptance_ready
+    assert "disarm" not in n.events
+    assert n.adapter.result(n.binding).acceptance_ready
+    row, = n.adapter.history()
+    assert row.state == "SUCCEEDED" and row.settlement_status == "COMPLETE"
+    assert n.events.count("launch") == n.events.count("disarm") == 1
+
+
 def test_unsettled_success_history_cannot_imply_acceptance(native):
     n = native
     n.guard.fully_settled = False
