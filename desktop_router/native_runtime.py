@@ -2,7 +2,7 @@
 import json
 import sqlite3
 from contextlib import closing
-from copy import deepcopy
+from copy import copy, deepcopy
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
@@ -114,6 +114,83 @@ def execute_native(service, scheduler, bindings, *, db_path, job, parent, object
     return RuntimeOutcome(**asdict(outcome), managed_ready=(
         status == 'SUCCEEDED' and outcome.acceptance_status == 'VERIFIED'
         and outcome.settlement_status == 'SETTLED'))
+
+
+def execute_native_recovery(service, scheduler, bindings, *, contract, main_model=None,
+                            allow_main=False, attempt_id='native-1', **kwargs):
+    """Scheduler fallback only after independent settled native exhaustion.
+
+    Trusted application entry, not a public JSON permission. Production has no
+    authoritative receipt producer yet; absent callbacks therefore stop after
+    one native lifecycle. This loop never retries a route, infers exhaustion or
+    alters native retry settings. Failed pools are conservatively excluded.
+    A shallow Scheduler copy retains its live state provider without mutating
+    the caller's policy. Historical eligibility never authorizes restart replay.
+    """
+    if not isinstance(contract, TaskContract):
+        raise TypeError('Checked Scheduler TaskContract required, not JSON')
+    if type(allow_main) is not bool:
+        raise TypeError('Main fallback requires trusted boolean permission')
+    checked = deepcopy(contract)
+    if main_model is None:
+        main_model = scheduler.main_model
+    elif scheduler.main_model is not None and main_model != scheduler.main_model:
+        raise ValueError('Session Main identity cannot be reassigned')
+    if allow_main and (not isinstance(main_model, str) or not main_model.strip()
+                       or main_model.strip().upper() in {'UNKNOWN', 'CONFLICTING'}):
+        raise ValueError('Main permission requires resolved session Main identity')
+    routing = copy(scheduler)
+    routing.rejected_pools = set(scheduler.rejected_pools)
+    routing._created = set()
+    routing.main_model = main_model
+    inventory = tuple(scheduler.inventory_order) or tuple(bindings)
+    routing.inventory_order = tuple(m for m in inventory
+                                    if m != main_model or allow_main)
+    # Empty means unrestricted to Scheduler; retain an explicit closed set.
+    if scheduler.excluded:
+        routing.rejected_pools.add(scheduler.excluded[1])
+        routing.inventory_order = tuple(m for m in routing.inventory_order
+                                        if m != scheduler.excluded[0])
+    if not routing.inventory_order:
+        routing.inventory_order = ('__no_authorized_native_candidate__',)
+    number = 0
+    while True:
+        current_attempt = attempt_id if number == 0 else f'{attempt_id}/fallback-{number}'
+        outcome = execute_native(service, routing, bindings, contract=deepcopy(checked),
+                                 attempt_id=current_attempt, **kwargs)
+        if (checked.fallback_policy != 'exhaust' or not isinstance(outcome, RuntimeOutcome)
+                or outcome.execution_status != 'FAILED'
+                or outcome.settlement_status != 'SETTLED'
+                or outcome.exhaustion_status != 'CONFIRMED'
+                or outcome.fallback_eligible is not True):
+            return outcome
+        # Recover the exact admitted identity from durable intent, never model
+        # output or mutable native metadata. The result alone grants nothing.
+        from .native import NativeBinding
+        from .native_bridge import read_native_history
+
+        correlation = NativeBinding(kwargs['job'], checked.task_id, current_attempt,
+                                    'pending', 'pending', 'pending', kwargs['parent']).correlation
+        record = next(row for row in read_native_history(kwargs['db_path'])
+                      if row['correlation'] == correlation)
+        if (record['state'] != 'FAILED' or record['settlement_status'] != 'SETTLED'
+                or record['exhaustion_status'] != 'CONFIRMED'
+                or record['settlement_evidence_hash'] != outcome.settlement_evidence_hash) or (
+                record['exhaustion_evidence_hash'] != outcome.exhaustion_evidence_hash):
+            return outcome
+        with closing(sqlite3.connect(kwargs['db_path'])) as db:
+            failed = db.execute('SELECT model_id,quota_identity,status FROM quota_reservations '
+                                'WHERE idempotency_key=? AND run_id=?',
+                                (correlation, kwargs['job'])).fetchone()
+        if failed is None or failed[2] != 'CONSUMED':
+            return outcome
+        if failed[0] == main_model:
+            return outcome  # Main is final; never recurse.
+        routing.rejected_pools.add(failed[1])
+        remaining = tuple(m for m in routing.inventory_order if m != failed[0])
+        routing.inventory_order = remaining or ('__no_authorized_native_candidate__',)
+        routing.excluded = (failed[0], failed[1])
+        number += 1
 
 
 def unfinished_native_calls(db_path):
