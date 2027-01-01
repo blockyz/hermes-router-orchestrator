@@ -83,11 +83,15 @@ def execute_native(service, scheduler, bindings, *, db_path, job, parent, object
         qualification_reasons = {'insufficient_evidence', 'unavailable_or_incompatible',
                                  'incompatible_execution_mode', 'unverified_tool_route',
                                  'unsupported_task_category'}
-        reasons = {reason for candidate in decision.candidates
+        # Retained rows outside the current checked inventory are history, not
+        # unresolved prerequisites of this request. Keep their ledger untouched.
+        candidates = [candidate for candidate in decision.candidates
+                      if candidate.get('model_id') in bindings]
+        reasons = {reason for candidate in candidates
                    for reason in candidate.get('rejection_reasons', [])}
-        no_candidate = (not decision.candidates or (
+        no_candidate = (not candidates or (
             bool(reasons) and all(candidate.get('rejection_reasons')
-                                  for candidate in decision.candidates)
+                                  for candidate in candidates)
             and reasons <= qualification_reasons))
         code = ('UNSUPPORTED_NATIVE_BINDINGS' if not bindings else
                 'CAPACITY_UNAVAILABLE' if 'internal_capacity_exceeded' in reasons else

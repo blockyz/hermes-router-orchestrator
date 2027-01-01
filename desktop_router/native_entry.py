@@ -179,7 +179,7 @@ def invoke(service, scheduler, bindings, args, *, db_path, session_id, invocatio
         handback_remaining = None
         for index, task in enumerate(contract['tasks']):
             dependencies = task.get('dependencies', [])
-            if any(not completed[d].get('managed_ready') for d in dependencies):
+            if any(completed[d].get('managed_ready') is not True for d in dependencies):
                 report = {'task_id': task['id'], 'execution_status': 'BLOCKED',
                           'acceptance_status': 'NOT_EVALUATED', 'managed_ready': False,
                           'settlement_status': 'UNKNOWN',
@@ -221,7 +221,7 @@ def invoke(service, scheduler, bindings, args, *, db_path, session_id, invocatio
                 break  # Return responsibility, never launch a new child for Main.
         result = {'tasks': reports, 'execution_status': 'SUCCEEDED' if all(
                     r.get('execution_status') == 'SUCCEEDED' for r in reports) else 'INCOMPLETE',
-                'acceptance_status': 'VERIFIED' if all(r.get('managed_ready') for r in reports)
+                'acceptance_status': 'VERIFIED' if all(r.get('managed_ready') is True for r in reports)
                                      else 'UNVERIFIED',
                 'settlement_status': 'SETTLED' if all(r.get('settlement_status') == 'SETTLED'
                                                      for r in reports) else 'UNKNOWN',
