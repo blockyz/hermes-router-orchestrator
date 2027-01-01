@@ -101,6 +101,8 @@ _EVIDENCE_COLUMNS = {
     "settlement_evidence_hash": "TEXT",
     "exhaustion_evidence_hash": "TEXT",
     "task_contract_hash": "TEXT",
+    "predecessor_correlation": "TEXT",
+    "attempt_reason": "TEXT NOT NULL DEFAULT 'UNKNOWN'",
 }
 
 
@@ -157,7 +159,7 @@ def read_native_history(db_path):
         row["duration_source"] = ("RECORDED_WALL_CLOCK_DIFFERENCE" if duration is not None
                                   else "DURATION_UNAVAILABLE")
         for key in _EVIDENCE_COLUMNS:
-            row.setdefault(key, "UNKNOWN" if key.endswith("status") else None)
+            row.setdefault(key, "UNKNOWN" if key.endswith("status") or key == "attempt_reason" else None)
         for key in _USAGE_COLUMNS:
             row.setdefault(key, "UNKNOWN" if key.endswith("status")
                            else "LEGACY_USAGE_PROVENANCE_UNAVAILABLE")
@@ -222,16 +224,36 @@ class NativeExecutionBridge:
                 if name not in columns:
                     db.execute(f"ALTER TABLE native_bridge_attempts ADD COLUMN {name} {declaration}")
 
-    def _claim(self, binding, task_contract_hash=None):
+    def _claim(self, binding, task_contract_hash=None, predecessor_correlation=None,
+               attempt_reason="INITIAL"):
         with closing(sqlite3.connect(self.db_path)) as db, db:
             try:
+                db.execute("BEGIN IMMEDIATE")
+                if predecessor_correlation is not None:
+                    previous = db.execute(
+                        "SELECT binding,task_contract_hash,state,acceptance_status,"
+                        "settlement_status,exhaustion_status FROM native_bridge_attempts "
+                        "WHERE correlation=?", (predecessor_correlation,)).fetchone()
+                    if previous is None:
+                        raise NativeUnknown("Fallback predecessor unavailable")
+                    identity = json.loads(previous[0])
+                    if (any(identity.get(key) != getattr(binding, key)
+                            for key in ("job", "task", "parent", "mode"))
+                            or task_contract_hash is None or previous[1] != task_contract_hash
+                            or previous[4] != "SETTLED"
+                            or not ((attempt_reason == "CONTENT_REJECTED"
+                                     and previous[2:4] == ("SUCCEEDED", "REJECTED"))
+                                    or (attempt_reason == "NATIVE_EXHAUSTED"
+                                        and previous[2] == "FAILED" and previous[5] == "CONFIRMED"))):
+                        raise NativeUnknown("Fallback predecessor evidence mismatch")
                 now = time()
                 db.execute("INSERT INTO native_bridge_attempts "
                            "(correlation,binding,state,created_at,updated_at,task_contract_hash, "
-                           "input_tokens_source,output_tokens_source) VALUES(?,?,?,?,?,?,?,?)",
+                           "input_tokens_source,output_tokens_source,predecessor_correlation,attempt_reason) "
+                           "VALUES(?,?,?,?,?,?,?,?,?,?)",
                            (binding.correlation, json.dumps(asdict(binding)), "LAUNCH_INTENT", now, now,
                             task_contract_hash, "NATIVE_PUBLIC_USAGE_UNAVAILABLE",
-                            "NATIVE_PUBLIC_USAGE_UNAVAILABLE"))
+                            "NATIVE_PUBLIC_USAGE_UNAVAILABLE", predecessor_correlation, attempt_reason))
             except sqlite3.IntegrityError as exc:
                 raise NativeUnknown("Attempt already retained; reconcile without replay") from exc
 
@@ -255,7 +277,8 @@ class NativeExecutionBridge:
         """Read-only evidence, not execution/admission/fallback permission."""
         return read_native_history(self.db_path)
 
-    def run(self, binding: NativeBinding, goal: str, *, context=None, task_contract_hash=None):
+    def run(self, binding: NativeBinding, goal: str, *, context=None, task_contract_hash=None,
+            predecessor_correlation=None, attempt_reason="INITIAL"):
         if not isinstance(binding, NativeBinding):
             raise TypeError("Trusted selected NativeBinding required")
         if task_contract_hash is not None and (
@@ -264,7 +287,12 @@ class NativeExecutionBridge:
             raise ValueError("Task contract fingerprint must be SHA256")
         # Commit and close before the first possible native effect. This unique
         # intent also arbitrates separate bridge instances/processes atomically.
-        self._claim(binding, task_contract_hash)
+        if ((predecessor_correlation is None and attempt_reason != "INITIAL")
+                or (predecessor_correlation is not None and (
+                    not isinstance(predecessor_correlation, str) or not predecessor_correlation
+                    or attempt_reason not in {"CONTENT_REJECTED", "NATIVE_EXHAUSTED"}))):
+            raise ValueError("Explicit fallback predecessor and reason required")
+        self._claim(binding, task_contract_hash, predecessor_correlation, attempt_reason)
         native_state = None
         try:
             request = {"goal": goal, "context": context, "role": "leaf",

@@ -22,7 +22,8 @@ class RuntimeOutcome(BridgeOutcome):
 def execute_native(service, scheduler, bindings, *, db_path, job, parent, objective,
                    task_id=None, capability=None, task_class=None,
                    context=None, verifier=None, settlement_verifier=None,
-                   exhaustion_verifier=None, contract=None, attempt_id='native-1'):
+                   exhaustion_verifier=None, contract=None, attempt_id='native-1',
+                   predecessor_correlation=None, attempt_reason='INITIAL'):
     """One native AGENTIC Task; FAILED alone never authorizes another launch.
 
     ``bindings`` is trusted inventory keyed by Scheduler model identity, never
@@ -127,7 +128,9 @@ def execute_native(service, scheduler, bindings, *, db_path, job, parent, object
         contract_hash = hashlib.sha256(json.dumps(
             asdict(contract), ensure_ascii=False, sort_keys=True).encode()).hexdigest()
         outcome = bridge.run(binding, objective, context=native_context,
-                             task_contract_hash=contract_hash)
+                             task_contract_hash=contract_hash,
+                             predecessor_correlation=predecessor_correlation,
+                             attempt_reason=attempt_reason)
     except BaseException:
         scheduler.mark_unknown_outcome(rid)
         raise
@@ -183,10 +186,13 @@ def execute_native_recovery(service, scheduler, bindings, *, contract, main_mode
     if not routing.inventory_order:
         routing.inventory_order = ('__no_authorized_native_candidate__',)
     number = 0
+    predecessor = None
+    reason = 'INITIAL'
     while True:
         current_attempt = attempt_id if number == 0 else f'{attempt_id}/fallback-{number}'
         outcome = execute_native(service, routing, bindings, contract=deepcopy(checked),
-                                 attempt_id=current_attempt, **kwargs)
+                                 attempt_id=current_attempt, predecessor_correlation=predecessor,
+                                 attempt_reason=reason, **kwargs)
         if (checked.fallback_policy != 'exhaust' or not isinstance(outcome, RuntimeOutcome)
                 or outcome.settlement_status != 'SETTLED'):
             return outcome
@@ -230,6 +236,8 @@ def execute_native_recovery(service, scheduler, bindings, *, contract, main_mode
         remaining = tuple(m for m in routing.inventory_order if m != failed[0])
         routing.inventory_order = remaining or ('__no_authorized_native_candidate__',)
         routing.excluded = None if rejected else (failed[0], failed[1])
+        predecessor = correlation
+        reason = 'CONTENT_REJECTED' if rejected else 'NATIVE_EXHAUSTED'
         number += 1
 
 
