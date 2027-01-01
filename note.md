@@ -13,13 +13,13 @@
 - فقط invocation صریح `/advanced-router-orc` وابستگی `advanced-router-orc`/`advanced_router_run` را بررسی می‌کند؛ نبودش diagnostic روشن است، نه substitute یا Host gate/plugin موازی. ordinary inference تغییر نکند. پذیرش فقط Windows Hermes CLI در CMD/PowerShell؛ نه Desktop. Docker/WSL لازم نیست.
 - PiRouter/FreeAI بازنشسته؛ XAI و OAuthهای محفوظ بدون تغییر/benchmark. credential/profile/session نامرتبط حفظ شود. تخصیص تاریخی مجوز جاری یا سهمیه اثبات‌شده نیست. فعلاً live provider call جدید انجام نشده.
 
-## checkpoint جاری — PC5b usage provenance تأیید؛ آماده انتشار
+## checkpoint جاری — PC5b duration تأیید؛ انتشار جاری
 
-- بسته fit intake و public CMD fit قبلاً در `d1f9ede` و `538096e3c336fad60e8469cba9aa97cfda5ffe0d` منتشر شده‌اند؛ CI هر دو موفق بود. chronology کامل: `git show 538096e:note.md`؛ شواهد `native-cli-5c241d306c37` و گزارش route requirements محفوظ‌اند.
-- ادامه از HEAD `538096e3c336fad60e8469cba9aa97cfda5ffe0d`؛ root/master/upstream/worktrees/remotes و remote SHA بررسی شد. state.md وجود ندارد؛ طبق تصمیم قبلی ایجاد نشد. dirty کار child قطع‌شده در native_bridge.py و تست جدید حفظ و بررسی شد؛ completion child دریافت‌شده فرض نشد.
-- PC5b: status/source مصرف ورودی و خروجی مستقل اضافه شد؛ SDK public فقط api_calls دارد و wrapper bounded صفر پیش‌فرض می‌دهد، پس countهای تازه null/UNKNOWN با NATIVE_PUBLIC_USAGE_UNAVAILABLE هستند. legacy بدون تغییر count/aggregate با source صریح می‌ماند. migration افزایشی، خواندن mode=ro و worker نصب‌شده هر دو layout بررسی شدند؛ token receipt یا settlement جعل نشد.
-- گیت تازه **171 passed/22.39s**، `data/verification/native-usage-final.xml`. CMD تازه `python3 scripts/native_cli_acceptance.py --review --controls --requirements` exit0، `native-cli-ce9d5bdc50f2`: default10/10 17.695s، review12/12 10.828s، requirements13/13 11.460s، missing-proof9/9 10.774s؛ API9/9 0.497s. parent result.json و SQL سه Attempt را خواند؛ همه مصرف جهت‌دار null/UNKNOWN/source درست. فقط synthetic AGENTIC/acceptance UNVERIFIED/settlement UNKNOWN/live NOT_TESTED.
-- گزارش و traceability در docs/NATIVE_INTEGRATION_CHECKPOINT.md و وضعیت یکتا به‌روز شد. قدم جاری: lint/docs/onboarding نهایی، commit/push همین بسته و CI exact SHA؛ سپس PC5b reporting مستقل بعدی طبق backlog. ONE_SHOT/HYBRID، receipts، dependencies/queue/parallel و پذیرش کامل بازند.
+- بسته provenance واقعاً در `7e14febaa1cdaa84e8a7aabec86e75d42641a13e` push شده بود؛ parent در resume remote SHA و tree تمیز را تأیید کرد. CI [53134230625](https://github.com/blockyz/hermes-router-orchestrator/actions/runs/53134230625) موفق است. state.md همچنان وجود ندارد و state موازی ایجاد نشد.
+- ادامه مستقل PC5b: history اکنون duration_seconds با status/source دارد؛ فقط اختلاف ساعت ثبت‌شده ESTIMATED است، نه latency واقعی provider/accepted-result یا settlement. clock ناقص/عقب‌رفته/overflow → UNKNOWN؛ timestamp نامعتبر/nonfinite فقط در projection null می‌شود، DB دست‌نخورده می‌ماند. ۸ RED missing-field و سپس ۲ RED strict-JSON واقعاً دیده و رفع شد.
+- گیت نهایی `data/verification/native-duration-final.xml`: **158 passed/21.63s**، Ruff موفق. worker fresh-process و هر دو installer layout شامل‌اند. CMD تازه `python3 scripts/native_cli_acceptance.py --review --controls --requirements` exit0؛ `native-cli-3fcd59ef1558`: default10/10 14.477s، review12/12 9.197s، fit13/13 10.141s، missing-proof9/9 8.836s، API9/9 0.602s. result.json در parent خوانده شد: همه ۵۳ check true. synthetic only، acceptance UNVERIFIED/settlement UNKNOWN/live NOT_TESTED.
+- تغییرها: native_bridge.py، tests/test_native_history_duration.py، تست worker نصب‌شده، راهنمای canonical MI و PROJECT_STATUS. فرمول scoring/Bible و permission/retry/dispatch تغییر نکرد. قدم جاری: docs/onboarding/diff-check، commit/push این بسته و CI exact SHA؛ بعد frontier مستقل backlog. ONE_SHOT/HYBRID، receipts، dependencies/queue/parallel و پذیرش کامل بازند.
+
 
 - upstream #181146 با gh خوانده شد: OPEN، پاسخ جدید maintainer ندارد؛ seam جدید یا اجازهٔ activation نیست. PC2–PC7 و Product Complete همچنان باز؛ 98% NOT_ESTABLISHED.
 

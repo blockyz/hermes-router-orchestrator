@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 import sqlite3
 from collections.abc import Mapping
 from contextlib import closing
@@ -140,6 +141,21 @@ def read_native_history(db_path):
         if row["state"] == "LAUNCH_INTENT":
             row["state"] = "UNKNOWN"
         row["telemetry_coverage"] = "UNKNOWN"
+        # Observational wall-clock interval, not native execution/settlement proof.
+        start, end = row.get("created_at"), row.get("finished_at")
+        duration = None
+        if all(type(v) in (int, float) and math.isfinite(v) for v in (start, end)):
+            elapsed = end - start
+            if math.isfinite(elapsed) and elapsed >= 0:
+                duration = elapsed
+        row["duration_seconds"] = duration
+        for key in ("created_at", "updated_at", "finished_at"):
+            value = row.get(key)
+            if type(value) not in (int, float) or not math.isfinite(value):
+                row[key] = None
+        row["duration_status"] = "ESTIMATED" if duration is not None else "UNKNOWN"
+        row["duration_source"] = ("RECORDED_WALL_CLOCK_DIFFERENCE" if duration is not None
+                                  else "DURATION_UNAVAILABLE")
         for key in _EVIDENCE_COLUMNS:
             row.setdefault(key, "UNKNOWN" if key.endswith("status") else None)
         for key in _USAGE_COLUMNS:

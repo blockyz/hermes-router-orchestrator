@@ -249,6 +249,9 @@ def test_installed_native_history_imports_without_plugin_initialization(
     assert json.loads(first.stdout) == json.loads(second.stdout)
     assert json.loads(first.stdout)["attempt_count"] == 1
     row, = json.loads(first.stdout)["attempts"]
+    assert row["duration_seconds"] is None
+    assert row["duration_status"] == "UNKNOWN"
+    assert row["duration_source"] == "DURATION_UNAVAILABLE"
     for direction in ("input", "output"):
         assert row[f"{direction}_tokens"] is None
         assert row[f"{direction}_tokens_status"] == "UNKNOWN"
