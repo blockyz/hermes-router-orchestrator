@@ -56,7 +56,7 @@ def wait_gateway(home, process, timeout=120):
     raise RuntimeError('Fixture Gateway readiness timeout; no chat sent')
 
 
-def inventory(review=False):
+def inventory(review=False, requirements=False, proof=True):
     """Explicit synthetic suitability/capacity; never claims Provider evidence."""
     result = {'models': [{
         'model_id': 'worker', 'provider': 'custom', 'enabled': True,
@@ -76,13 +76,29 @@ def inventory(review=False):
         row.update(model_id='review-worker', provider='custom', verified_capability='REVIEW',
                    verified_task_class='review', shared_quota_group='contained-review-pool')
         row['native_binding']['model'] = 'review-worker'
+    if requirements:
+        row = result['models'][0]
+        model = 'requirements-worker' if proof else 'missing-proof-worker'
+        row['model_id'] = model
+        row['shared_quota_group'] = ('contained-requirements-pool' if proof
+                                     else 'contained-missing-proof-pool')
+        row['native_binding']['model'] = model
+        if proof:
+            row['requirement_evidence'] = {
+                'state': 'VERIFIED', 'source': 'contained synthetic exact fit proof, not live qualification',
+                'valid_until': int(time.time()) + 3600,
+                'context_tokens': 65536, 'output_tokens': 8192,
+            }
     return result
 
 
-def tool_arguments(review=False):
+def tool_arguments(review=False, requirements=False):
     contract = {'native': True}
     if review:
         contract['profile'] = {'capability': 'REVIEW', 'task_class': 'review'}
+    if requirements:
+        contract['profile'] = {'capability': 'ROUTINE_CODING', 'task_class': 'coding',
+                               'required_context_tokens': 65536, 'required_output_tokens': 8192}
     return {'task': 'Return ' + EXPECTED + ' only; do not use tools.', 'contract': contract}
 
 
@@ -162,6 +178,68 @@ def review_checks(record, stdout, events, ledger, parity):
     return result
 
 
+def requirements_checks(record, stdout, events, ledger, parity, missing=False):
+    """Check public fit intake and trusted projection without claiming acceptance."""
+    events = [e for e in events if not (e.get('model') is None
+              and e.get('path') == '/api/show' and not e.get('messages') and not e.get('tools'))]
+    arguments, reports = [], []
+    for event in events:
+        if event.get('model') != 'planner':
+            continue
+        for message in event.get('messages', []):
+            for call in message.get('tool_calls', []):
+                function = call.get('function', {})
+                if function.get('name') == 'advanced_router_run':
+                    try:
+                        arguments.append(json.loads(function.get('arguments', '')))
+                    except (ValueError, TypeError):
+                        pass
+            if message.get('role') == 'tool':
+                try:
+                    reports.append(json.loads(message.get('content', '')))
+                except (ValueError, TypeError):
+                    pass
+    if missing:
+        result = {
+            'cli_exit_zero': record['exit_code'] == 0,
+            'installed_source_parity': bool(parity) and all(p['equal'] for p in parity),
+            'blocked_report_not_accepted': any(isinstance(r, dict)
+                and r.get('status') == 'BLOCKED' and r.get('managed_ready') is False
+                and r.get('acceptance') == 'NOT_EVALUATED' for r in reports),
+            'zero_child_sends': not any(e.get('model') != 'planner' for e in events),
+            'zero_new_attempts': not rows(ledger, 'native_bridge_attempts'),
+            'zero_new_reservations': not rows(ledger, 'quota_reservations'),
+            'zero_new_pool_calls': not rows(ledger, 'pool_calls'),
+            'no_success_output': EXPECTED not in stdout,
+        }
+    else:
+        result = checks(record, stdout, events, ledger, parity, child_model='requirements-worker')
+        proofs = rows(ledger, 'route_requirement_evidence')
+        exact = []
+        for row in proofs:
+            try:
+                proof = json.loads(row.get('evidence', ''))
+            except (ValueError, TypeError):
+                continue
+            if (all(row.get(k) == v for k, v in {
+                    'model_id': 'requirements-worker', 'provider': 'custom',
+                    'upstream_model_id': 'requirements-worker', 'route': 'fixture',
+                    'adapter': 'AGENTIC', 'capability_group': 'ROUTINE_CODING',
+                    'task_class': 'coding'}.items()) and isinstance(proof, dict)):
+                exact.append(proof)
+        result['exact_trusted_fit_proof_projected'] = any(
+            p.get('state') == 'VERIFIED' and p.get('context_tokens') == 65536
+            and p.get('output_tokens') == 8192 and type(p.get('valid_until')) is int
+            and p['valid_until'] > time.time()
+            and p.get('source') == 'contained synthetic exact fit proof, not live qualification'
+            for p in exact)
+        result['no_other_child_substitution'] = not any(
+            e.get('model') not in {'planner', 'requirements-worker'} for e in events)
+    result['explicit_fit_profile_reached_handler'] = any(isinstance(arg, dict)
+        and arg.get('contract') == tool_arguments(requirements=True)['contract'] for arg in arguments)
+    return result
+
+
 def control_script(plugin, database):
     """Supplemental installed API controls, not public CLI execution evidence."""
     return f'''import importlib.util, json, sys, types
@@ -234,6 +312,8 @@ def installation_parity(home):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--output', type=Path)
+    parser.add_argument('--requirements', action='store_true',
+                        help='Add explicit context/output proof and missing-proof CLI scenarios')
     parser.add_argument('--review', action='store_true', help='Add explicit review-profile CLI scenario')
     parser.add_argument('--controls', action='store_true', help='Add installed history/no-replay API controls')
     args = parser.parse_args()
@@ -255,7 +335,7 @@ def main():
     provisioner = load_script('cli_acceptance')
     ledger_path = home / 'advanced-router-runtime/router.db'
     events, records = [], []
-    active_scenario = {'review': False}
+    active_scenario = {'review': False, 'requirements': False}
 
     def save(name, value):
         (output / name).write_text(json.dumps(value, indent=2, default=str), encoding='utf-8')
@@ -265,7 +345,8 @@ def main():
             pass
 
         def do_GET(self):
-            self.respond({'data': [{'id': m} for m in ('planner', 'worker', 'review-worker')]})
+            models = ('planner', 'worker', 'review-worker', 'requirements-worker', 'missing-proof-worker')
+            self.respond({'data': [{'id': m} for m in models]})
 
         def do_POST(self):
             body = json.loads(self.rfile.read(int(self.headers['Content-Length'])))
@@ -273,12 +354,12 @@ def main():
             messages = body.get('messages') or []
             tools = [t['function']['name'] for t in body.get('tools', [])]
             event = {'model': model, 'messages': messages, 'tools': tools, 'path': self.path}
-            if model in {'worker', 'review-worker'}:
+            if model in {'worker', 'review-worker', 'requirements-worker', 'missing-proof-worker'}:
                 event['dispatch_snapshot'] = snapshot(ledger_path)
             events.append(event)
             save('http.json', events)
             msg = {'role': 'assistant', 'content': 'NATIVE_FIXTURE_NO_TOOL'}
-            if model in {'worker', 'review-worker'}:
+            if model in {'worker', 'review-worker', 'requirements-worker', 'missing-proof-worker'}:
                 msg['content'] = EXPECTED
             elif model == 'planner':
                 received = [m['content'] for m in messages if m.get('role') == 'tool']
@@ -295,7 +376,7 @@ def main():
                     msg = {'role': 'assistant', 'content': '', 'tool_calls': [{
                         'id': 'native-fixture-call', 'type': 'function', 'function': {
                             'name': 'advanced_router_run', 'arguments': json.dumps({
-                                **tool_arguments(review=active_scenario['review'])})}}]}
+                                **tool_arguments(**active_scenario)})}}]}
             response = {'id': 'contained-' + uuid.uuid4().hex, 'object': 'chat.completion',
                         'created': int(time.time()), 'model': model,
                         'choices': [{'index': 0, 'message': msg,
@@ -434,6 +515,32 @@ def main():
             reviewed = review_checks(review_record, proc.stdout, events[start:], subset, parity)
             save('review-checks.json', reviewed)
             result.update({'review_' + key: value for key, value in reviewed.items()})
+        if args.requirements:
+            active_scenario.update(review=False, requirements=True)
+            for label, proof in (('requirements', True), ('missing-proof', False)):
+                # New identities and a replacement catalog preserve all earlier
+                # UNKNOWN holds. Missing proof is not tested by replaying a child.
+                before = snapshot(ledger_path)
+                catalog.write_text(json.dumps(inventory(requirements=True, proof=proof)),
+                                   encoding='utf-8')
+                save(label + '-inventory.json', json.loads(catalog.read_text(encoding='utf-8')))
+                start = len(events)
+                proc, fit_record = run(label, [exe, 'chat', '--provider', 'custom', '--base-url',
+                    env['OPENAI_BASE_URL'], '-m', 'planner', '-s', 'advanced-router-orc',
+                    '-t', 'advanced_router', '-Q', '-q',
+                    '/advanced-router-orc --native Use contract.profile required_context_tokens '
+                    '65536 and required_output_tokens 8192. Return ' + EXPECTED + ' only.'])
+                fit_ledger = snapshot(ledger_path)
+                save(label + '-ledger.json', fit_ledger)
+                subset = dict(fit_ledger)
+                for table in ('native_bridge_attempts', 'quota_reservations', 'pool_calls'):
+                    subset[table] = {'rows': [r for r in rows(fit_ledger, table)
+                                               if r not in rows(before, table)]}
+                fitted = requirements_checks(fit_record, proc.stdout, events[start:], subset,
+                                              parity, missing=not proof)
+                save(label + '-checks.json', fitted)
+                result.update({label.replace('-', '_') + '_' + key: value
+                               for key, value in fitted.items()})
         if args.controls:
             control_path = output / 'history-controls.py'
             control_path.write_text(bootstrap + control_script(

@@ -50,6 +50,81 @@ def test_fixture_scenarios_preserve_provider_identity_and_pool_policy():
     assert allocations(default + review) == {}
 
 
+def test_requirements_inventory_binds_exact_synthetic_fit_proof():
+    row = cli.inventory(requirements=True)['models'][0]
+    assert row['model_id'] == row['native_binding']['model'] == 'requirements-worker'
+    assert row['provider'] == row['native_binding']['provider'] == 'custom'
+    assert row['shared_quota_group'] == 'contained-requirements-pool'
+    proof = row['requirement_evidence']
+    assert proof['state'] == 'VERIFIED'
+    assert proof['context_tokens'] == 65536
+    assert proof['output_tokens'] == 8192
+    assert proof['valid_until'] > cli.time.time()
+    assert 'contained synthetic' in proof['source']
+    args = cli.tool_arguments(requirements=True)
+    assert args['contract'] == {'native': True, 'profile': {
+        'capability': 'ROUTINE_CODING', 'task_class': 'coding',
+        'required_context_tokens': 65536, 'required_output_tokens': 8192}}
+    from desktop_router.native_entry import native_contract
+    assert native_contract(args['contract'])
+    assert 'requirement_evidence' not in json.dumps(args)
+    assert 'route' not in json.dumps(args)
+    missing = cli.inventory(requirements=True, proof=False)['models'][0]
+    assert missing['model_id'] == missing['native_binding']['model'] == 'missing-proof-worker'
+    assert 'requirement_evidence' not in missing
+    assert 'requirement_evidence' not in cli.inventory()['models'][0]
+    assert 'requirement_evidence' not in cli.inventory(review=True)['models'][0]
+
+
+def test_requirements_evaluator_checks_profile_proof_and_no_substitution():
+    ledger, events = fixture()
+    events[0]['model'] = 'requirements-worker'
+    ledger['route_requirement_evidence'] = {'rows': [{
+        'model_id': 'requirements-worker', 'provider': 'custom',
+        'upstream_model_id': 'requirements-worker', 'route': 'fixture',
+        'adapter': 'AGENTIC', 'capability_group': 'ROUTINE_CODING', 'task_class': 'coding',
+        'evidence': json.dumps(cli.inventory(requirements=True)['models'][0]['requirement_evidence'])}]}
+    events.insert(0, {'model': 'planner', 'messages': [{'tool_calls': [{'function': {
+        'name': 'advanced_router_run', 'arguments': json.dumps(cli.tool_arguments(requirements=True))}}]}]})
+    assert all(cli.requirements_checks({'exit_code': 0}, cli.EXPECTED, events,
+                                       ledger, [{'equal': True}]).values())
+    ledger['route_requirement_evidence']['rows'][0]['route'] = 'wrong'
+    assert not cli.requirements_checks({'exit_code': 0}, cli.EXPECTED, events,
+        ledger, [{'equal': True}])['exact_trusted_fit_proof_projected']
+    events[0]['messages'][0]['tool_calls'][0]['function']['arguments'] = '{}'
+    assert not cli.requirements_checks({'exit_code': 0}, cli.EXPECTED, events,
+        ledger, [{'equal': True}])['explicit_fit_profile_reached_handler']
+
+
+def test_missing_fit_proof_requires_blocked_report_and_zero_effects():
+    report = {'status': 'BLOCKED', 'managed_ready': False, 'acceptance': 'NOT_EVALUATED'}
+    events = [{'model': 'planner', 'messages': [
+        {'tool_calls': [{'function': {'name': 'advanced_router_run',
+                                     'arguments': json.dumps(cli.tool_arguments(requirements=True))}}]},
+        {'role': 'tool', 'content': json.dumps(report)}]}]
+    assert all(cli.requirements_checks({'exit_code': 0}, json.dumps(report), events,
+        {}, [{'equal': True}], missing=True).values())
+    events.append({'model': None, 'path': '/api/show'})  # Native metadata, not inference.
+    assert all(cli.requirements_checks({'exit_code': 0}, json.dumps(report), events,
+        {}, [{'equal': True}], missing=True).values())
+    events.append({'model': 'missing-proof-worker'})
+    ledger = {'quota_reservations': {'rows': [{'status': 'RESERVED'}]}}
+    result = cli.requirements_checks({'exit_code': 0}, cli.EXPECTED, events,
+        ledger, [{'equal': True}], missing=True)
+    assert not result['zero_child_sends']
+    assert not result['zero_new_reservations']
+    assert not result['no_success_output']
+
+
+def test_requirements_is_opt_in_public_harness_option():
+    import subprocess
+    import sys
+    proc = subprocess.run([sys.executable, str(cli.ROOT / 'scripts/native_cli_acceptance.py'), '--help'],
+                          capture_output=True, text=True, check=False)
+    assert proc.returncode == 0
+    assert '--requirements' in proc.stdout
+
+
 def test_success_means_delivery_not_settlement_or_acceptance():
     ledger, events = fixture()
     assert all(cli.checks({'exit_code': 0}, cli.EXPECTED + '\n', events,

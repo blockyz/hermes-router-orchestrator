@@ -18,6 +18,8 @@ Simple requests stay with the current session Main, without a Worker. Complex wo
 
 ## Verified on this candidate
 
+- Public explicit fit intake is published as `d1f9ede`; optional `--requirements` contained CMD scenarios now verify exact synthetic context/output proof and missing-proof refusal (`native-cli-5c241d306c37`). Positive 13/13 and negative 9/9 checks; no new child sends/reservations on refusal. Parent harness/owner/onboarding 22 passed/1.24 s. See [focused traceability](ROUTE_REQUIREMENT_EVIDENCE.md). Not live/mode/settlement acceptance.
+
 - Latest resumed final affected gate: **722 passed in 201.05 s**, exit 0, `data/verification/owner-flow-resume-final.xml`. Includes desktop/native, router unit, install/history/recovery, owner/docs and all six numerical scoring modules; not the entire repository/formal release suite. Ruff, three-file scoring/intelligence Mypy and canonical links pass.
 - Fresh `python3 scripts/native_cli_acceptance.py --review --controls`: exit 0, `data/verification/native-cli-927e80edf814`; Windows CMD default 10/10 (34.420 s), review 12/12 (26.209 s), separate installed API controls 9/9 (1.895 s). Installed read-only history retains contract fingerprints; semantic acceptance UNVERIFIED, settlement UNKNOWN and live qualification NOT_TESTED. Prior checkpoints below are retained evidence, not added to the latest count.
 - `python3 -m pytest -q desktop_router tests/test_native_acceptance_recovery.py tests/test_native_qualified_recovery.py tests/test_native_claim_revocation.py tests/test_native_intelligence_history.py tests/test_installed_operator.py tests/test_native_cli_acceptance.py --tb=short --junitxml=data/verification/owner-flow-runtime.xml`: **526 passed in 276.41 s**, exit 0.
