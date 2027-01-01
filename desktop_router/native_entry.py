@@ -110,6 +110,59 @@ def native_contract(value):
     return True
 
 
+def _main_handback(args, session_id, invocation_id, db_path, reports, remaining):
+    """Return responsibility descriptively, never launch or grant permission.
+
+    The read-only whole-Job check also fences a different retained Attempt, not
+    just the current idempotency key. Missing evidence is diagnostic, not no-send.
+    """
+    import sqlite3
+    from contextlib import closing
+    from pathlib import Path
+
+    codes = [r.get('handback_diagnostic') for r in reports
+             if r.get('managed_ready') is not True]
+    code = (codes[0] if codes else None) or 'PREREQUISITE_UNKNOWN'
+    evidence = None
+    safe = False
+    try:
+        with closing(sqlite3.connect(Path(db_path).resolve().as_uri() + '?mode=ro', uri=True)) as db:
+            retained = db.execute('SELECT count(*) FROM quota_reservations WHERE run_id=?',
+                                  (invocation_id,)).fetchone()[0]
+            if db.execute("SELECT 1 FROM sqlite_master WHERE name='native_bridge_attempts'").fetchone():
+                for (raw,) in db.execute('SELECT binding FROM native_bridge_attempts'):
+                    binding = json.loads(raw)
+                    if not isinstance(binding, dict) or not binding.get('job'):
+                        raise ValueError('Unattributable native history')
+                    if binding['job'] == invocation_id:
+                        retained += 1
+        safe = retained == 0
+        evidence = {'job_reservations_and_attempts': retained, 'native_launch_called': False,
+                    'reservation_created': False} if safe and all(
+                        r.get('no_dispatch_evidence') is not None for r in reports) else None
+        if not safe:
+            code = 'RETAINED_ATTEMPT_REQUIRES_RECONCILIATION'
+    except (OSError, sqlite3.Error, ValueError, TypeError):
+        code = 'NO_DISPATCH_EVIDENCE_UNAVAILABLE'
+    ready = (safe and evidence is not None and bool(codes)
+             and all(c == 'NO_QUALIFIED_SPECIALIST' for c in codes))
+    return {'kind': 'ORIGINAL_SESSION_MAIN_HANDBACK_PROPOSAL',
+            'target_session_id': session_id, 'invocation_id': invocation_id,
+            'objective': args['task'], 'submitted_contract': deepcopy(args['contract']),
+            'remaining_tasks': deepcopy(remaining),
+            'accepted_prior_outputs': {r['task_id']: deepcopy(r) for r in reports
+                                       if r.get('managed_ready') is True},
+            'reason_code': code, 'ready': ready,
+            'execution_state': 'REQUIRES_EXISTING_NATIVE_PERMISSIONS' if ready else 'BLOCKED',
+            'dispatch_authorized': False, 'fresh_admission_granted': False,
+            'replay_authorized': False, 'no_dispatch_evidence': evidence,
+            'instruction': 'Return responsibility to this original Main session only. '
+                           'This proposal grants no permission or admission; do not launch a '
+                           'same-model child, retry, resubmit or replay unresolved work. '
+                           'Continue only if ready and existing native permissions independently '
+                           'allow the unchanged work; otherwise report the diagnostic.'}
+
+
 def invoke(service, scheduler, bindings, args, *, db_path, session_id, invocation_id):
     from router.scheduler import TaskContract
 
@@ -123,7 +176,8 @@ def invoke(service, scheduler, bindings, args, *, db_path, session_id, invocatio
     if 'tasks' in contract:
         reports = []
         completed = {}
-        for task in contract['tasks']:
+        handback_remaining = None
+        for index, task in enumerate(contract['tasks']):
             dependencies = task.get('dependencies', [])
             if any(not completed[d].get('managed_ready') for d in dependencies):
                 report = {'task_id': task['id'], 'execution_status': 'BLOCKED',
@@ -155,13 +209,27 @@ def invoke(service, scheduler, bindings, args, *, db_path, session_id, invocatio
                 report['task_id'] = task['id']
             completed[task['id']] = report
             reports.append(report)
-        return {'tasks': reports, 'execution_status': 'SUCCEEDED' if all(
+            if report.get('handback_diagnostic'):
+                handback_remaining = [
+                    {'id': pending['id'], 'objective': pending['objective'],
+                     'requirements': (asdict(checked) if pending['id'] == task['id']
+                                      else deepcopy(pending)),
+                     'dependency_outputs': {d: completed[d]['summary']
+                                            for d in pending.get('dependencies', [])
+                                            if d in completed and completed[d].get('managed_ready') is True}}
+                    for pending in contract['tasks'][index:]]
+                break  # Return responsibility, never launch a new child for Main.
+        result = {'tasks': reports, 'execution_status': 'SUCCEEDED' if all(
                     r.get('execution_status') == 'SUCCEEDED' for r in reports) else 'INCOMPLETE',
                 'acceptance_status': 'VERIFIED' if all(r.get('managed_ready') for r in reports)
                                      else 'UNVERIFIED',
                 'settlement_status': 'SETTLED' if all(r.get('settlement_status') == 'SETTLED'
                                                      for r in reports) else 'UNKNOWN',
                 'managed_ready': all(r.get('managed_ready') is True for r in reports)}
+        if handback_remaining is not None:
+            result['main_handback'] = _main_handback(
+                args, session_id, invocation_id, db_path, reports, handback_remaining)
+        return result
     profile = {'capability': 'ROUTINE_CODING', 'task_class': 'coding',
                **deepcopy(contract.get('profile', {}))}
     # Only an explicit context request is a fit requirement. The historical
@@ -175,4 +243,8 @@ def invoke(service, scheduler, bindings, args, *, db_path, session_id, invocatio
                             job=invocation_id, parent=session_id, objective=args['task'],
                             contract=checked)
     report = asdict(result) if is_dataclass(result) else result
+    if isinstance(report, dict) and report.get('managed_ready') is not True:
+        report['main_handback'] = _main_handback(
+            args, session_id, invocation_id, db_path, [report],
+            [{'id': 'task', 'objective': args['task'], 'requirements': asdict(checked)}])
     return report

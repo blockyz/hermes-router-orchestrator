@@ -337,6 +337,7 @@ def simple_checks(record, stdout, events, before, after):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--handback', action='store_true', help='Exercise unsent original-session Main handback proposal')
     parser.add_argument('--natural', action='store_true', help='Use plain natural-language Skill intake without adapter flags')
     parser.add_argument('--simple', action='store_true', help='Add direct Main/no-child control on the same Skill ingress')
     parser.add_argument('--output', type=Path)
@@ -600,6 +601,45 @@ def main():
                 save(label + '-checks.json', fitted)
                 result.update({label.replace('-', '_') + '_' + key: value
                                for key, value in fitted.items()})
+        if args.handback:
+            active_scenario.update(review=True, requirements=False, multi=False)
+            before = snapshot(ledger_path)
+            catalog.write_text(json.dumps(inventory()), encoding='utf-8')
+            start = len(events)
+            hand_proc, hand_record = run('handback', [exe, 'chat', '--provider', 'custom',
+                '--base-url', env['OPENAI_BASE_URL'], '-m', 'planner', '-s', 'advanced-router-orc',
+                '-t', 'advanced_router', '-Q', '-q',
+                '/advanced-router-orc Review the supplied API and return any unfinished work to this session.'])
+            after = snapshot(ledger_path)
+            hand_events = events[start:]
+            proposals = []
+            for event in hand_events:
+                for message in event.get('messages', []):
+                    if message.get('role') == 'tool':
+                        try:
+                            report = json.loads(message.get('content', ''))
+                            if 'main_handback' in report:
+                                proposals.append(report['main_handback'])
+                        except (ValueError, TypeError):
+                            pass
+            proposal = proposals[-1] if proposals else {}
+            hand_checks = {
+                'cli_exit_zero': hand_record['exit_code'] == 0,
+                'proposal_delivered': bool(proposal) and hand_proc.stdout.strip() != EXPECTED,
+                'ready_unsent_no_specialist': proposal.get('ready') is True
+                    and proposal.get('reason_code') == 'NO_QUALIFIED_SPECIALIST',
+                'original_session_target': bool(proposal.get('target_session_id')) and
+                    json.loads(proposal['invocation_id'])[0] == proposal['target_session_id'],
+                'contract_preserved': proposal.get('submitted_contract') == tool_arguments(review=True)['contract'],
+                'no_permission_granted': all(proposal.get(k) is False for k in (
+                    'dispatch_authorized', 'fresh_admission_granted', 'replay_authorized')),
+                'zero_child_sends': all(e.get('model') in {None, 'planner'} for e in hand_events),
+                'zero_new_execution_rows': all(rows(before, t) == rows(after, t) for t in (
+                    'native_bridge_attempts', 'quota_reservations', 'pool_calls')),
+            }
+            save('handback-proposal.json', proposal)
+            save('handback-checks.json', hand_checks)
+            result.update({'handback_' + k: v for k, v in hand_checks.items()})
         if args.simple:
             direct_main['active'] = True
             before = snapshot(ledger_path)

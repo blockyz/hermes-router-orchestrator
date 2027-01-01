@@ -77,8 +77,27 @@ def execute_native(service, scheduler, bindings, *, db_path, job, parent, object
         return retained
     decision = scheduler.schedule(deepcopy(contract), job, task_id)
     if decision.selected_model is None:
+        # A proposal is not Specialist retry exhaustion, admission or permission.
+        # Classify only reasons independently exposed by the existing Scheduler;
+        # capacity and unknown diagnostics must never become exhaustion claims.
+        qualification_reasons = {'insufficient_evidence', 'unavailable_or_incompatible',
+                                 'incompatible_execution_mode', 'unverified_tool_route',
+                                 'unsupported_task_category'}
+        reasons = {reason for candidate in decision.candidates
+                   for reason in candidate.get('rejection_reasons', [])}
+        no_candidate = (not decision.candidates or (
+            bool(reasons) and all(candidate.get('rejection_reasons')
+                                  for candidate in decision.candidates)
+            and reasons <= qualification_reasons))
+        code = ('UNSUPPORTED_NATIVE_BINDINGS' if not bindings else
+                'CAPACITY_UNAVAILABLE' if 'internal_capacity_exceeded' in reasons else
+                'NO_QUALIFIED_SPECIALIST' if no_candidate else 'SCHEDULER_PREREQUISITE_UNKNOWN')
         return {'job': job, 'task': task_id, 'status': 'BLOCKED', 'managed_ready': False,
-                'reason': decision.selection_reason, 'acceptance': 'NOT_EVALUATED'}
+                'reason': decision.selection_reason, 'acceptance': 'NOT_EVALUATED',
+                'handback_diagnostic': code,
+                'no_dispatch_evidence': {'native_launch_called': False,
+                                         'reservation_created': False,
+                                         'scheduler_selected_model': None}}
     route = bindings.get(decision.selected_model)
     from .native_inventory import valid_binding
 
@@ -94,6 +113,8 @@ def execute_native(service, scheduler, bindings, *, db_path, job, parent, object
             or (proof is not None and route['route'] != proof[2])):
         return {'job': job, 'task': task_id, 'status': 'BLOCKED', 'managed_ready': False,
                 'reason': 'Selected native route lacks reviewed binding/rate enforcement evidence',
+                'handback_diagnostic': ('UNSUPPORTED_NATIVE_BINDINGS' if not bindings
+                                        else 'UNSUPPORTED_NATIVE_BINDING'),
                 'acceptance': 'NOT_EVALUATED'}
     # Unique immutable native Attempt identity doubles as the reservation key.
     binding = NativeBinding(job, task_id, attempt_id, route['route'], route['provider'],

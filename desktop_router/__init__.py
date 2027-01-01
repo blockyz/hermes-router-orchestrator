@@ -253,9 +253,8 @@ def register(ctx):
 
                 scheduler, bindings = prepare(home / "skills/model-routing-policy/registry.json",
                                               state / "router.db")
-                if not bindings:
-                    return json.dumps({"status": "BLOCKED", "acceptance": "NOT_EVALUATED",
-                                       "reason": "No qualified native route binding with enforced rate evidence"})
+                # Empty bindings remain a blocked diagnostic proposal; do not
+                # mistake unavailable integration for Specialist exhaustion.
                 result = invoke(ctx.subagent_lifecycle, scheduler, bindings, args,
                                 db_path=state / "router.db", session_id=session_id,
                                 invocation_id=json.dumps([session_id, claim[3]]))
