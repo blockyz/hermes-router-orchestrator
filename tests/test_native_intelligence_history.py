@@ -247,6 +247,10 @@ def test_installed_native_history_imports_without_plugin_initialization(
     second = invoke(worker, home, {"native_history": {"model": "model-a"}})
     assert first.returncode == second.returncode == 0, first.stderr + second.stderr
     assert json.loads(first.stdout) == json.loads(second.stdout)
+    filtered = invoke(worker, home, {'native_history': {
+        'model': 'model-a', 'job': 'job', 'task': 'task', 'route': 'route', 'provider': 'provider'}})
+    assert filtered.returncode == 0, filtered.stderr
+    assert json.loads(filtered.stdout) == json.loads(first.stdout)
     assert json.loads(first.stdout)["attempt_count"] == 1
     row, = json.loads(first.stdout)["attempts"]
     assert row["duration_seconds"] is None

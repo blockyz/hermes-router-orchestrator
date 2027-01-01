@@ -273,11 +273,11 @@ def _native_history(home: Path, options: Any) -> dict[str, Any]:
     """Project native evidence without constructing a bridge or loading plugin hooks."""
     if options is True:
         options = {}
-    if not isinstance(options, dict) or options.keys() - {"model"}:
-        raise ValueError("native_history requires true or an optional model filter")
-    model = options.get("model")
-    if "model" in options and (not isinstance(model, str) or not model.strip()):
-        raise ValueError("native_history model must be a nonempty exact model identity")
+    if not isinstance(options, dict) or options.keys() - {"model", "job", "task", "route", "provider"}:
+        raise ValueError("native_history requires true or exact identity filters")
+    for value in options.values():
+        if not isinstance(value, str) or not value.strip():
+            raise ValueError("native_history filters must be nonempty exact identities")
     # Installers place native modules beside the plugin, not inside runtime.
     # A private package path preserves relative imports without executing the
     # plugin __init__ (registration/execution authority is not needed for reads).
@@ -317,7 +317,8 @@ def _native_history(home: Path, options: Any) -> dict[str, Any]:
         result["status"] = "UNAVAILABLE"
         result["reason"] = "Native history binding must be an object"
         return result
-    rows = [row for row in attempts if model is None or row["binding"].get("model") == model]
+    rows = [row for row in attempts
+            if all(row["binding"].get(key) == value for key, value in options.items())]
     result.update(attempt_count=len(rows), attempts=rows)
     return result
 
