@@ -13,7 +13,14 @@
 - فقط invocation صریح `/advanced-router-orc` وابستگی `advanced-router-orc`/`advanced_router_run` را بررسی می‌کند؛ نبودش diagnostic روشن است، نه substitute یا Host gate/plugin موازی. ordinary inference تغییر نکند. پذیرش فقط Windows Hermes CLI در CMD/PowerShell؛ نه Desktop. Docker/WSL لازم نیست.
 - PiRouter/FreeAI بازنشسته؛ XAI و OAuthهای محفوظ بدون تغییر/benchmark. credential/profile/session نامرتبط حفظ شود. تخصیص تاریخی مجوز جاری یا سهمیه اثبات‌شده نیست. فعلاً live provider call جدید انجام نشده.
 
-## checkpoint جاری — qualification نهایی تأیید؛ آماده انتشار
+## checkpoint جاری — qualification منتشر؛ تکمیل fit intake در اجرا
+
+- دستور جدید مالک: ادامه سریع‌تر؛ بعد از هر بسته، نتیجه و باقی‌مانده در همین note ثبت شود، نه state موازی. HEAD شروع بسته `70e65fc2224836560c478d93aa5c96eb4eec0f2c`، master/remote برابر و tree تمیز تأیید شد. CI همین checkpoint هم [53076652980](https://github.com/blockyz/hermes-router-orchestrator/actions/runs/53076652980) موفق است.
+- بسته fit intake پیاده شد: public profile اکنون `required_context_tokens`/`required_output_tokens` مثبت و integer غیرbool می‌پذیرد؛ context_budget سازگار و همزمان سخت‌گیرانه‌ترین مقدار اعمال می‌شود. generation cap اضافه نشد. child `deleg_e8f24159` تمام؛ RED دو مرحلهٔ 2 failure، GREEN ترکیبی 105/75.71s و پس از lint، 71/30.16s گزارش شد. parent diff runtime را بررسی و Skill را هماهنگ کرد.
+- نصب تازه و CMD `python3 scripts/native_cli_acceptance.py --review --controls` واقعاً exit0: `native-cli-428d448eed64`؛ default16.123s/review11.461s/history0.920s. فقط contained synthetic AGENTIC؛ acceptance UNVERIFIED/settlement UNKNOWN/live NOT_TESTED. گیت parent **89 passed/5.20s** در `native-fit-intake-final.xml`، Ruff و docs links و diff-check موفق؛ آمادهٔ commit/push/CI. source runtime بعد از CMD تغییر نکرده.
+- upstream #181146 با gh خوانده شد: OPEN، پاسخ جدید maintainer ندارد؛ seam جدید یا اجازهٔ activation نیست. گام بعد: گیت parent entry/schema/install/owner و docs، commit/push/CI همین بسته؛ سپس backlog مستقل. PC2–PC7 و Product Complete همچنان باز؛ 98% NOT_ESTABLISHED.
+
+### بسته qualification قبلی — تأیید و منتشرشده
 
 - منبع و شاخه دوباره بررسی شد: `X:/hermes-router-orchestrator`، master → origin/master، HEAD پیش از انتشار `3ddf8cfc2ab6269fbba7ef9bc2393220b5971c34`. تغییرات قبلی حفظ شدند؛ childهای interrupted ادعای review موفق ایجاد نمی‌کنند.
 - شواهد دقیق Route-bound context/output/named-tools/repository، بازبینی اتمیک در claim، تطابق launch Provider/Model/Route، حفظ fit requirements در conversion و Scheduler subclass/alias پیاده‌اند. مسیر legacy نیز checked claim دارد. [گزارش و traceability](docs/ROUTE_REQUIREMENT_EVIDENCE.md).

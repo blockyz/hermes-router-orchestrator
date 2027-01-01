@@ -24,7 +24,8 @@ PROFILE_SCHEMA = {
         'expected_artifacts': {'type': 'array', 'items': {'type': ['string', 'object']}},
         'constraints': {'type': 'object'},
         'required_repository_access': {'type': 'boolean'},
-        'context_budget': {'type': 'integer', 'minimum': 1},
+        **{key: {'type': 'integer', 'minimum': 1} for key in (
+            'context_budget', 'required_context_tokens', 'required_output_tokens')},
     },
 }
 
@@ -65,7 +66,8 @@ def native_contract(value):
         elif key == 'required_repository_access':
             if type(item) is not bool:
                 return False
-        elif key == 'context_budget' and (type(item) is not int or item < 1):
+        elif (key in {'context_budget', 'required_context_tokens', 'required_output_tokens'}
+              and (type(item) is not int or item < 1)):
             return False
     try:
         json.dumps(profile, allow_nan=False)
@@ -89,7 +91,8 @@ def invoke(service, scheduler, bindings, args, *, db_path, session_id, invocatio
     # Only an explicit context request is a fit requirement. The historical
     # TaskContract context_budget default is not proof or a generation ceiling.
     if 'context_budget' in profile:
-        profile['required_context_tokens'] = profile['context_budget']
+        profile['required_context_tokens'] = max(
+            profile['context_budget'], profile.get('required_context_tokens', 0))
     checked = TaskContract(**profile, task_id='task', parent_request_id=invocation_id,
                            objective=args['task'], allowed_execution_adapters=['AGENTIC'])
     result = execute_native(service, scheduler, bindings, db_path=db_path,

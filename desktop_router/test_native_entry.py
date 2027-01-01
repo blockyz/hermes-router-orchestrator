@@ -34,6 +34,25 @@ def test_native_profile_cannot_grant_route_or_omit_requirements(contract):
     assert native_contract(contract) is False
 
 
+@pytest.mark.parametrize('field', ['required_context_tokens', 'required_output_tokens'])
+@pytest.mark.parametrize('value', [None, True, False, 0, -1, 1.5, '8192', [], {}])
+def test_native_explicit_fit_requirements_reject_nonpositive_nonintegers(field, value):
+    from desktop_router.native_entry import native_contract
+
+    assert native_contract({'native': True, 'profile': {
+        'capability': 'REVIEW', 'task_class': 'review', field: value}}) is False
+
+
+@pytest.mark.parametrize('field', ['required_context_tokens', 'required_output_tokens'])
+@pytest.mark.parametrize('value', [1, 8192])
+def test_native_explicit_fit_requirement_schema_and_validation(field, value):
+    from desktop_router.native_entry import PROFILE_SCHEMA, native_contract
+
+    assert PROFILE_SCHEMA['properties'][field] == {'type': 'integer', 'minimum': 1}
+    assert native_contract({'native': True, 'profile': {
+        'capability': 'REVIEW', 'task_class': 'review', field: value}}) is True
+
+
 @pytest.mark.parametrize('profile', [None, {'capability': 'REVIEW', 'task_class': 'review'}])
 def test_registered_native_tool_does_not_spawn_http_worker(tmp_path, monkeypatch, profile):
     import desktop_router as plugin

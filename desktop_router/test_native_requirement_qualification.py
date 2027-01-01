@@ -13,6 +13,8 @@ from router.scheduler import TaskContract
 
 @pytest.mark.parametrize('requirement', [
     {'context_budget': 65536},
+    {'required_context_tokens': 65536},
+    {'required_output_tokens': 8192},
     {'required_repository_access': True},
     {'required_tools': ['read']},
     {'tools': ['read']},
@@ -28,6 +30,79 @@ def test_missing_route_requirement_evidence_blocks_child(runtime, requirement): 
     assert calls == []
     with sqlite3.connect(db) as conn:
         assert conn.execute('SELECT count(*) FROM quota_reservations').fetchone() == (0,)
+
+
+@pytest.mark.parametrize(('budget', 'explicit', 'evidence_tokens', 'eligible'), [
+    (32768, 65536, 32768, False),
+    (65536, 32768, 32768, False),
+    (32768, 65536, 65536, True),
+    (65536, 32768, 65536, True),
+])
+def test_public_context_alias_uses_strongest_requirement(
+        runtime, budget, explicit, evidence_tokens, eligible):  # noqa: F811
+    import json
+
+    from router.requirement_evidence import install_requirement_evidence
+
+    db, scheduler, service, calls, bindings, state = runtime
+    state['routes'] = {'worker': 'route'}
+    with sqlite3.connect(db) as conn:
+        assert install_requirement_evidence(
+            conn, model_id='worker', provider='provider', upstream_model_id='worker',
+            route='route', adapter='AGENTIC', capability_group='ROUTINE_CODING',
+            task_class='coding', evidence={**proof(), 'context_tokens': evidence_tokens})
+    report = invoke(service, scheduler, bindings,
+                    {'task': 'work', 'contract': {'native': True, 'profile': {
+                        'capability': 'ROUTINE_CODING', 'task_class': 'coding',
+                        'context_budget': budget, 'required_context_tokens': explicit}}},
+                    db_path=db, session_id='parent', invocation_id='context-job')
+    if eligible:
+        assert report['execution_status'] == 'SUCCEEDED'
+        checked = json.loads(calls[0]['context'])['task_contract']
+        assert checked['context_budget'] == budget
+        assert checked['required_context_tokens'] == max(budget, explicit)
+    else:
+        assert report['status'] == 'BLOCKED'
+        assert calls == []
+    with sqlite3.connect(db) as conn:
+        assert conn.execute('SELECT count(*) FROM quota_reservations').fetchone() == (int(eligible),)
+
+
+@pytest.mark.parametrize(('route', 'output_tokens', 'eligible'), [
+    ('route', 8192, True), ('route', 8191, False), ('other-route', 8192, False),
+])
+def test_public_output_requirement_needs_exact_sufficient_proof(
+        runtime, route, output_tokens, eligible):  # noqa: F811
+    import json
+
+    from router.requirement_evidence import install_requirement_evidence
+
+    db, scheduler, service, calls, bindings, state = runtime
+    state['routes'] = {'worker': 'route'}
+    with sqlite3.connect(db) as conn:
+        assert install_requirement_evidence(
+            conn, model_id='worker', provider='provider', upstream_model_id='worker',
+            route=route, adapter='AGENTIC', capability_group='ROUTINE_CODING',
+            task_class='coding', evidence={**proof(), 'output_tokens': output_tokens})
+    report = invoke(service, scheduler, bindings,
+                    {'task': 'work', 'contract': {'native': True, 'profile': {
+                        'capability': 'ROUTINE_CODING', 'task_class': 'coding',
+                        'required_output_tokens': 8192, 'required_context_tokens': 65536}}},
+                    db_path=db, session_id='parent', invocation_id='output-job')
+    if eligible:
+        assert report['execution_status'] == 'SUCCEEDED'
+        assert len(calls) == 1
+        checked = json.loads(calls[0]['context'])['task_contract']
+        assert checked['required_output_tokens'] == 8192
+        assert checked['required_context_tokens'] == 65536
+        assert 'max_tokens' not in calls[0] and 'max_output_tokens' not in calls[0]
+        assert report['settlement_status'] == 'UNKNOWN'
+        assert report['fallback_eligible'] is False
+    else:
+        assert report['status'] == 'BLOCKED'
+        assert calls == []
+    with sqlite3.connect(db) as conn:
+        assert conn.execute('SELECT count(*) FROM quota_reservations').fetchone() == (int(eligible),)
 
 
 def proof():
