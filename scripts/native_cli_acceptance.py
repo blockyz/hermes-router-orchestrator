@@ -107,6 +107,15 @@ def tool_arguments(review=False, requirements=False, multi=False):
     return {'task': 'Return ' + EXPECTED + ' only; do not use tools.', 'contract': contract}
 
 
+def constraint_tool_arguments():
+    """Exercise nested fit input without weakening the existing direct scenario."""
+    args = tool_arguments(requirements=True)
+    profile = args['contract']['profile']
+    profile['constraints'] = {name: profile.pop(name) for name in (
+        'required_context_tokens', 'required_output_tokens')}
+    return args
+
+
 def snapshot(path):
     if not path.exists():
         return {}
@@ -183,7 +192,7 @@ def review_checks(record, stdout, events, ledger, parity):
     return result
 
 
-def requirements_checks(record, stdout, events, ledger, parity, missing=False):
+def requirements_checks(record, stdout, events, ledger, parity, missing=False, constraints=False):
     """Check public fit intake and trusted projection without claiming acceptance."""
     events = [e for e in events if not (e.get('model') is None
               and e.get('path') == '/api/show' and not e.get('messages') and not e.get('tools'))]
@@ -215,7 +224,10 @@ def requirements_checks(record, stdout, events, ledger, parity, missing=False):
             'zero_new_attempts': not rows(ledger, 'native_bridge_attempts'),
             'zero_new_reservations': not rows(ledger, 'quota_reservations'),
             'zero_new_pool_calls': not rows(ledger, 'pool_calls'),
-            'no_success_output': EXPECTED not in stdout,
+            # A blocked proposal preserves the objective, which may itself quote
+            # EXPECTED. An echoed requirement is not a delivered success summary.
+            'no_success_output': stdout.strip() != EXPECTED and not any(
+                isinstance(r, dict) and r.get('summary') == EXPECTED for r in reports),
         }
     else:
         result = checks(record, stdout, events, ledger, parity, child_model='requirements-worker')
@@ -240,8 +252,9 @@ def requirements_checks(record, stdout, events, ledger, parity, missing=False):
             for p in exact)
         result['no_other_child_substitution'] = not any(
             e.get('model') not in {'planner', 'requirements-worker'} for e in events)
+    expected_contract = (constraint_tool_arguments() if constraints else tool_arguments(requirements=True))['contract']
     result['explicit_fit_profile_reached_handler'] = any(isinstance(arg, dict)
-        and arg.get('contract') == tool_arguments(requirements=True)['contract'] for arg in arguments)
+        and arg.get('contract') == expected_contract for arg in arguments)
     return result
 
 
@@ -342,6 +355,8 @@ def main():
     parser.add_argument('--simple', action='store_true', help='Add direct Main/no-child control on the same Skill ingress')
     parser.add_argument('--output', type=Path)
     parser.add_argument('--multi', action='store_true', help='Exercise two independent sequential native Tasks')
+    parser.add_argument('--constraint-requirements', action='store_true',
+                        help='Exercise context/output requirements nested in profile.constraints')
     parser.add_argument('--requirements', action='store_true',
                         help='Add explicit context/output proof and missing-proof CLI scenarios')
     parser.add_argument('--review', action='store_true', help='Add explicit review-profile CLI scenario')
@@ -367,6 +382,7 @@ def main():
     events, records = [], []
     active_scenario = {'review': False, 'requirements': False, 'multi': args.multi}
     direct_main = {'active': False}
+    nested_fit = {'active': False}
 
     def save(name, value):
         (output / name).write_text(json.dumps(value, indent=2, default=str), encoding='utf-8')
@@ -410,8 +426,9 @@ def main():
                 elif 'advanced_router_run' in tools:
                     msg = {'role': 'assistant', 'content': '', 'tool_calls': [{
                         'id': 'native-fixture-call', 'type': 'function', 'function': {
-                            'name': 'advanced_router_run', 'arguments': json.dumps({
-                                **tool_arguments(**active_scenario)})}}]}
+                            'name': 'advanced_router_run', 'arguments': json.dumps(
+                                constraint_tool_arguments() if nested_fit['active']
+                                else tool_arguments(**active_scenario))}}]}
             response = {'id': 'contained-' + uuid.uuid4().hex, 'object': 'chat.completion',
                         'created': int(time.time()), 'model': model,
                         'choices': [{'index': 0, 'message': msg,
@@ -575,8 +592,13 @@ def main():
             reviewed = review_checks(review_record, proc.stdout, events[start:], subset, parity)
             save('review-checks.json', reviewed)
             result.update({'review_' + key: value for key, value in reviewed.items()})
-        if args.requirements:
+        if args.requirements or args.constraint_requirements:
+            nested_fit['active'] = args.constraint_requirements
             active_scenario.update(review=False, requirements=True)
+            prompt = ('/advanced-router-orc --native Use contract.profile.constraints fit requirements. Return '
+                      + EXPECTED + ' only.' if nested_fit['active'] else
+                      '/advanced-router-orc --native Use contract.profile required_context_tokens '
+                      '65536 and required_output_tokens 8192. Return ' + EXPECTED + ' only.')
             for label, proof in (('requirements', True), ('missing-proof', False)):
                 # New identities and a replacement catalog preserve all earlier
                 # UNKNOWN holds. Missing proof is not tested by replaying a child.
@@ -587,9 +609,7 @@ def main():
                 start = len(events)
                 proc, fit_record = run(label, [exe, 'chat', '--provider', 'custom', '--base-url',
                     env['OPENAI_BASE_URL'], '-m', 'planner', '-s', 'advanced-router-orc',
-                    '-t', 'advanced_router', '-Q', '-q',
-                    '/advanced-router-orc --native Use contract.profile required_context_tokens '
-                    '65536 and required_output_tokens 8192. Return ' + EXPECTED + ' only.'])
+                    '-t', 'advanced_router', '-Q', '-q', prompt])
                 fit_ledger = snapshot(ledger_path)
                 save(label + '-ledger.json', fit_ledger)
                 subset = dict(fit_ledger)
@@ -597,10 +617,11 @@ def main():
                     subset[table] = {'rows': [r for r in rows(fit_ledger, table)
                                                if r not in rows(before, table)]}
                 fitted = requirements_checks(fit_record, proc.stdout, events[start:], subset,
-                                              parity, missing=not proof)
+                                              parity, missing=not proof, constraints=nested_fit['active'])
                 save(label + '-checks.json', fitted)
                 result.update({label.replace('-', '_') + '_' + key: value
                                for key, value in fitted.items()})
+        nested_fit['active'] = False
         if args.handback:
             active_scenario.update(review=True, requirements=False, multi=False)
             before = snapshot(ledger_path)

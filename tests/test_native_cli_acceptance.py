@@ -116,6 +116,21 @@ def test_missing_fit_proof_requires_blocked_report_and_zero_effects():
     assert not result['no_success_output']
 
 
+def test_blocked_objective_echo_is_not_success_delivery():
+    report = {'status': 'BLOCKED', 'managed_ready': False, 'acceptance': 'NOT_EVALUATED',
+              'main_handback': {'objective': 'Return ' + cli.EXPECTED}}
+    events = [{'model': 'planner', 'messages': [
+        {'tool_calls': [{'function': {'name': 'advanced_router_run',
+            'arguments': json.dumps(cli.constraint_tool_arguments())}}]},
+        {'role': 'tool', 'content': json.dumps(report)}]}]
+    assert all(cli.requirements_checks({'exit_code': 0}, json.dumps(report), events,
+        {}, [{'equal': True}], missing=True, constraints=True).values())
+    report['summary'] = cli.EXPECTED
+    events[0]['messages'][1]['content'] = json.dumps(report)
+    assert not cli.requirements_checks({'exit_code': 0}, json.dumps(report), events,
+        {}, [{'equal': True}], missing=True, constraints=True)['no_success_output']
+
+
 def test_requirements_is_opt_in_public_harness_option():
     import subprocess
     import sys

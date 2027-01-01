@@ -41,6 +41,25 @@ NATIVE_TASK_SCHEMA = {
 }
 
 
+def _checked_profile(profile):
+    """Preserve both explicit requirement sources without weakening either."""
+    checked = {'capability': 'ROUTINE_CODING', 'task_class': 'coding', **deepcopy(profile)}
+    constraints = checked.get('constraints', {})
+    for name in ('required_context_tokens', 'required_output_tokens', 'required_repository_access'):
+        values = [source[name] for source in (checked, constraints) if name in source]
+        for value in values:
+            valid = (type(value) is bool if name == 'required_repository_access'
+                     else type(value) is int and value > 0)
+            if not valid:
+                raise ValueError('Invalid explicit fit requirement: ' + name)
+        if values:
+            checked[name] = max(values)
+    if 'context_budget' in checked:
+        checked['required_context_tokens'] = max(
+            checked['context_budget'], checked.get('required_context_tokens', 0))
+    return checked
+
+
 def native_contract(value):
     """Validate descriptive task requirements; never grants route capability."""
     if isinstance(value, dict) and 'tasks' in value:
@@ -104,6 +123,7 @@ def native_contract(value):
               and (type(item) is not int or item < 1)):
             return False
     try:
+        _checked_profile(profile)
         json.dumps(profile, allow_nan=False)
     except (TypeError, ValueError, OverflowError, RecursionError):
         return False
@@ -185,11 +205,7 @@ def invoke(service, scheduler, bindings, args, *, db_path, session_id, invocatio
                           'settlement_status': 'UNKNOWN',
                           'reason': 'Dependency lacks verified acceptance and settlement'}
             else:
-                profile = {'capability': 'ROUTINE_CODING', 'task_class': 'coding',
-                           **deepcopy(task.get('profile', {}))}
-                if 'context_budget' in profile:
-                    profile['required_context_tokens'] = max(
-                        profile['context_budget'], profile.get('required_context_tokens', 0))
+                profile = _checked_profile(task.get('profile', {}))
                 checked = TaskContract(**profile, task_id=task['id'], parent_request_id=invocation_id,
                                        objective=task['objective'], dependencies=dependencies,
                                        allowed_execution_adapters=['AGENTIC'])
@@ -230,13 +246,8 @@ def invoke(service, scheduler, bindings, args, *, db_path, session_id, invocatio
             result['main_handback'] = _main_handback(
                 args, session_id, invocation_id, db_path, reports, handback_remaining)
         return result
-    profile = {'capability': 'ROUTINE_CODING', 'task_class': 'coding',
-               **deepcopy(contract.get('profile', {}))}
-    # Only an explicit context request is a fit requirement. The historical
-    # TaskContract context_budget default is not proof or a generation ceiling.
-    if 'context_budget' in profile:
-        profile['required_context_tokens'] = max(
-            profile['context_budget'], profile.get('required_context_tokens', 0))
+    # Only explicit context values qualify fit; dataclass defaults remain estimates.
+    profile = _checked_profile(contract.get('profile', {}))
     checked = TaskContract(**profile, task_id='task', parent_request_id=invocation_id,
                            objective=args['task'], allowed_execution_adapters=['AGENTIC'])
     result = execute_native(service, scheduler, bindings, db_path=db_path,
