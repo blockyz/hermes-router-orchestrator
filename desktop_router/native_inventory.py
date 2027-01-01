@@ -6,6 +6,7 @@ from contextlib import closing
 
 from router.capacity import allocations
 from router.registry import init_router_db
+from router.requirement_evidence import install_requirement_evidence
 from router.scheduler import Scheduler
 
 
@@ -39,6 +40,7 @@ def prepare(catalog_path, db_path):
                 or row.get('shared_quota_group') not in limits
                 or limits[row['shared_quota_group']]['rpm'] < 5
                 or not valid_binding(native)
+                or native['provider'] != row.get('provider')
                 or not all(_meaningful(row.get(k)) for k in
                            ('model_id', 'provider', 'shared_quota_group', 'evidence_source',
                             'verified_capability', 'verified_task_class'))):
@@ -69,6 +71,12 @@ def prepare(catalog_path, db_path):
                        '(model_id,capability_group,task_class,adapter,tool_calling,evidence_source,evidence_state) '
                        "VALUES(?,?,?,'AGENTIC','VERIFIED',?,'VERIFIED')",
                        (model, row['verified_capability'], row['verified_task_class'], row['evidence_source']))
+            install_requirement_evidence(
+                db, model_id=model, provider=provider,
+                upstream_model_id=row['native_binding']['model'],
+                route=row['native_binding']['route'], adapter='AGENTIC',
+                capability_group=row['verified_capability'], task_class=row['verified_task_class'],
+                evidence=row.get('requirement_evidence'))
     def state():
         # Re-read so revocation or changed capacity is effective before claim.
         current = json.loads(catalog_path.read_text(encoding='utf-8'))['models']
@@ -77,6 +85,7 @@ def prepare(catalog_path, db_path):
                    if counts[r.get('model_id')] == 1 and r in selected}
         return {'providers': {r['provider']: True for r in allowed.values()},
                 'models': {k: r['provider'] for k, r in allowed.items()},
+                'routes': {k: r['native_binding']['route'] for k, r in allowed.items()},
                 'bindings': {k: r['shared_quota_group'] for k, r in allowed.items()},
                 'allocations': allocations(current)}
     scheduler = Scheduler(str(db_path), state_provider=state)

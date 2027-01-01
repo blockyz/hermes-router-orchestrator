@@ -59,7 +59,7 @@ def wait_gateway(home, process, timeout=120):
 def inventory(review=False):
     """Explicit synthetic suitability/capacity; never claims Provider evidence."""
     result = {'models': [{
-        'model_id': 'worker', 'provider': 'contained', 'enabled': True,
+        'model_id': 'worker', 'provider': 'custom', 'enabled': True,
         'usage_mode': 'active', 'verification_status': 'verified',
         'access_policy': 'NORMAL', 'tool_calling': True,
         'verified_method': 'AGENTIC', 'verified_capability': 'ROUTINE_CODING',
@@ -73,7 +73,7 @@ def inventory(review=False):
     }]}
     if review:
         row = result['models'][0]
-        row.update(model_id='review-worker', provider='contained-review', verified_capability='REVIEW',
+        row.update(model_id='review-worker', provider='custom', verified_capability='REVIEW',
                    verified_task_class='review', shared_quota_group='contained-review-pool')
         row['native_binding']['model'] = 'review-worker'
     return result
@@ -393,8 +393,7 @@ def main():
                 raise RuntimeError('Config failed: ' + key)
         catalog = home / 'skills/model-routing-policy/registry.json'
         catalog.parent.mkdir(parents=True, exist_ok=True)
-        catalog.write_text(json.dumps({'models': inventory()['models'] +
-                                             inventory(review=True)['models']}), encoding='utf-8')
+        catalog.write_text(json.dumps(inventory()), encoding='utf-8')
         proc, _ = run('version', [exe, '--version'])
         if proc.returncode != 0 or not Path(settings['log']).exists():
             raise RuntimeError('Public executable or early Python guard not verified')
@@ -415,6 +414,9 @@ def main():
         save('ledger.json', ledger)
         result = checks(record, proc.stdout, events, ledger, parity)
         if args.review:
+            # Same real synthetic provider; replace the per-scenario catalog
+            # rather than pretending distinct provider aliases avoid pool policy.
+            catalog.write_text(json.dumps(inventory(review=True)), encoding='utf-8')
             active_scenario['review'] = True
             start = len(events)
             proc, review_record = run('review', [exe, 'chat', '--provider', 'custom', '--base-url',

@@ -86,19 +86,14 @@ def invoke(service, scheduler, bindings, args, *, db_path, session_id, invocatio
         raise ValueError('Native objective and checked invocation identity required')
     profile = {'capability': 'ROUTINE_CODING', 'task_class': 'coding',
                **deepcopy(contract.get('profile', {}))}
+    # Only an explicit context request is a fit requirement. The historical
+    # TaskContract context_budget default is not proof or a generation ceiling.
+    if 'context_budget' in profile:
+        profile['required_context_tokens'] = profile['context_budget']
     checked = TaskContract(**profile, task_id='task', parent_request_id=invocation_id,
                            objective=args['task'], allowed_execution_adapters=['AGENTIC'])
     result = execute_native(service, scheduler, bindings, db_path=db_path,
                             job=invocation_id, parent=session_id, objective=args['task'],
                             contract=checked)
     report = asdict(result) if is_dataclass(result) else result
-    # Requirement preservation is not proof of route-level qualification. Keep
-    # unsupported eligibility dimensions explicit in caller-visible reporting.
-    unverified = sorted(set(profile) & {
-        'context_budget', 'required_repository_access', 'required_tools',
-    })
-    if unverified:
-        report['qualification_limitations'] = {
-            'status': 'UNVERIFIED', 'requirements_not_route_verified': unverified,
-        }
     return report

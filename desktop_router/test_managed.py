@@ -32,6 +32,15 @@ def route(name, provider, mode="ONE_SHOT"):
         else "ONE_SHOT_TEXT",
         "evidence_source": "controlled fixture",
         "tool_calling": mode == "AGENTIC",
+        # Synthetic reviewed support for the contained fixture's exact tools;
+        # this is not inferred from mode or projected as production capability.
+        "requirement_evidence": {
+            "source": "controlled synthetic named-tool fixture",
+            "state": "VERIFIED",
+            "valid_until": int(time.time()) + 300,
+            "tools": ["check_fix", "check_fix_0", "check_fix_1"]
+            if mode == "AGENTIC" else [],
+        },
     }
 
 

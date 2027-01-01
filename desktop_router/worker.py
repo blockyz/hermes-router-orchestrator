@@ -38,6 +38,7 @@ from router import intelligence, registry
 from router.capacity import allocations
 from router.grants import issue_grant
 from router.liveness import _unique
+from router.requirement_evidence import install_requirement_evidence
 
 
 class WorkspaceSet:
@@ -606,10 +607,27 @@ def _execute(args, work, catalog, cfg, inventory, wire, run):
         },
         providers=dict.fromkeys(models.values(), True),
         models=models,
+        routes={r["model_id"]: r.get("route_name", r["model_id"])
+                for r in rows if r.get("model_id") in models},
         options={},
     )
     projection.write_text(json.dumps(state))
     registry.populate_router_db(evidence)
+    if managed:
+        # Only reviewed catalog rows qualify requirements. Neither the plan nor
+        # generic tool_calling evidence proves support for a named tool.
+        with closing(sqlite3.connect(db)) as conn, conn:
+            for row in rows:
+                model = row.get("model_id")
+                if model not in models:
+                    continue
+                entry = registry.managed_evidence(row)
+                install_requirement_evidence(
+                    conn, model_id=model, provider=row["provider"],
+                    upstream_model_id=row.get("upstream_model_id", model),
+                    route=row.get("route_name", model), adapter=entry.adapter,
+                    capability_group=entry.capability_group, task_class=entry.task_class,
+                    evidence=row.get("requirement_evidence"))
     # The adapter clamps this envelope again to the selected grant on every send.
     for task in implicit:
         task.constraints["max_output_tokens"] = max(

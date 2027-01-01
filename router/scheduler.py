@@ -14,11 +14,16 @@ try:  # package-qualified context (repository root on sys.path)
     from router.liveness import live as route_live
     from router.liveness import snapshot
     from router.registry import ROUTER_DB
+    from router.requirement_evidence import (
+        load_requirement_evidence,
+        requirement_rejections,
+    )
 except ImportError:  # standalone context: router/ directory itself on sys.path
     from capacity import available, finish  # type: ignore[no-redef]
     from liveness import live as route_live  # type: ignore[no-redef]
     from liveness import snapshot  # type: ignore[no-redef]
     from registry import ROUTER_DB  # type: ignore[no-redef]  # dual-context import fallback
+    from requirement_evidence import load_requirement_evidence, requirement_rejections
 
 
 class IdempotencyConflictError(Exception):
@@ -126,6 +131,9 @@ class TaskContract:
     risk_level: str = "low"
     context_budget: int = 32768
     allowed_execution_adapters: list = field(default_factory=list)
+    # Explicit fit requirements, not generation limits or legacy budget defaults.
+    required_context_tokens: int | None = None
+    required_output_tokens: int | None = None
 
 
 @dataclass
@@ -150,6 +158,8 @@ class Candidate:
     rejection_reasons: list = field(default_factory=list)
     quality_provenance: str | None = None
     quality_comparable: bool = False
+    upstream_model_id: str | None = None
+    requirement_evidence: tuple | None = None
 
 
 @dataclass
@@ -341,9 +351,11 @@ class Scheduler:
                         "capacity": decision.quota_state}
         return decision
 
-    def _discover_candidates(self, contract: TaskContract) -> list:
+    def _discover_candidates(self, contract: TaskContract, *, conn=None) -> list:
         """Discover candidate models from the registry."""
-        conn = sqlite3.connect(self.db_path)
+        owned = conn is None
+        if owned:
+            conn = sqlite3.connect(self.db_path)
         try:
             columns = {r[1] for r in conn.execute("PRAGMA table_info(capability_evidence)")}
             tool_column = "ce.tool_calling" if "tool_calling" in columns else "NULL"
@@ -352,21 +364,23 @@ class Scheduler:
                 "ce.capability_group, ce.task_class, ce.adapter, "
                 "ce.evidence_state, c.availability, c.live, c.retired, "
                 "ap.policy, ce.coding_score, ce.debugging_score, "
-                f"ce.architecture_score, ce.review_score, ce.evidence_source, {tool_column} "
+                f"ce.architecture_score, ce.review_score, ce.evidence_source, {tool_column}, c.upstream_model_id "
                 "FROM catalog c "
                 "LEFT JOIN capability_evidence ce ON c.model_id = ce.model_id "
                 "LEFT JOIN access_policy ap ON c.model_id = ap.model_id "
                 "WHERE ce.task_class = ? OR ce.task_class IS NULL",
                 (contract.task_class,)).fetchall()
+            requirements = load_requirement_evidence(conn)
         finally:
-            conn.close()
+            if owned:
+                conn.close()
 
         candidates = []
         for row in rows:
             model_id, provider, credential_identity, cap_group, task_class, \
                 adapter, evidence_state, _availability, live, retired, policy, \
                 coding_score, debugging_score, arch_score, review_score, \
-                _evidence_source, tool_calling = row
+                _evidence_source, tool_calling, upstream_model_id = row
 
             # Compute quality score from evidence
             q_score, q_prov, q_comparable = _compute_quality_score(
@@ -374,6 +388,8 @@ class Scheduler:
 
             candidate = Candidate(
                 model_id=model_id,
+                upstream_model_id=upstream_model_id,
+                requirement_evidence=requirements.get(model_id),
                 tool_calling=tool_calling,
                 available=_availability == "AVAILABLE",
                 provider=provider,
@@ -393,10 +409,10 @@ class Scheduler:
             candidates.append(candidate)
         return candidates
 
-    def _filter_eligible(self, candidates: list, contract: TaskContract) -> list:
+    def _filter_eligible(self, candidates: list, contract: TaskContract, *, state=None) -> list:
         """Filter candidates by eligibility requirements."""
         eligible = []
-        state = self._state()
+        state = self._state() if state is None else state
         for c in candidates:
             # 1. Not disabled
             if c.disabled:
@@ -440,6 +456,10 @@ class Scheduler:
                 continue
             if not c.available or c.capability_group != getattr(contract, "capability", None):
                 c.rejection_reasons.append("unavailable_or_incompatible")
+                continue
+            reasons = requirement_rejections(c, contract, state)
+            if reasons:
+                c.rejection_reasons.extend(reasons)
                 continue
             if (getattr(contract, "tools", None) or getattr(contract, "required_tools", None)) and (
                     c.tool_calling != "VERIFIED" or c.execution_mode != "AGENTIC"):
@@ -803,12 +823,20 @@ class Scheduler:
                         finish(conn, reservation_id, None, True)
         return {"reservation_id": reservation_id, "status": final_status, "reconciled": True}
 
-    def claim_dispatch(self, reservation_id: str) -> dict | None:
+    def claim_dispatch(self, reservation_id: str, *, contract: TaskContract | None = None,
+                       selected_candidate: dict | None = None) -> dict | None:
         """Atomically claim dispatch for a reservation (durable execution idempotency).
 
         Sets dispatched_at on a RESERVED reservation so that a repeated request
         (even across coordinator instances or process restarts) never re-dispatches
         an already-dispatched side effect.
+
+        Trusted managed callers pass both the checked TaskContract and the exact
+        selected entry from ScheduleDecision.candidates. The claim re-reads that
+        profile and requirement proof under its write transaction and rechecks
+        current eligibility before any dispatch accounting. Missing/expired or
+        changed proof requires a fresh scheduling decision. Omitting both keeps
+        the legacy reservation-only API; it does not qualify Task requirements.
 
         Returns:
             {"reservation_id", "status", "dispatched_at", "already_dispatched"}
@@ -820,7 +848,7 @@ class Scheduler:
             None: if the reservation does not exist.
         """
         try:
-            return self._claim(reservation_id)
+            return self._claim(reservation_id, contract=contract, selected_candidate=selected_candidate)
         except ValueError:
             if self.inventory_order:
                 self.release_unclaimed(reservation_id)
@@ -849,7 +877,7 @@ class Scheduler:
                 "AND status='RESERVED' AND dispatched_at IS NULL", (reservation_id,)
             ).rowcount == 1
 
-    def _claim(self, reservation_id: str) -> dict | None:
+    def _claim(self, reservation_id: str, *, contract=None, selected_candidate=None) -> dict | None:
         with self._transaction(claim=True) as conn:
             row = conn.execute(
                 "SELECT status, dispatched_at, expires_at FROM quota_reservations WHERE id=?",
@@ -886,6 +914,26 @@ class Scheduler:
                     "dispatched_at": dispatched_at,
                     "already_dispatched": True,
                 }
+
+            if (contract is None) != (selected_candidate is None):
+                raise ValueError("Requirement claim needs checked contract and selected candidate")
+            if contract is not None:
+                if not isinstance(contract, TaskContract) or not isinstance(selected_candidate, dict):
+                    raise ValueError("Requirement claim needs checked contract and selected candidate")
+                identity = conn.execute(
+                    "SELECT model_id,quota_identity FROM quota_reservations WHERE id=?",
+                    (reservation_id,)).fetchone()
+                keys = ("model_id", "provider", "quota_identity", "capability_group",
+                        "task_class", "execution_mode", "upstream_model_id", "requirement_evidence")
+                # Re-read the exact profile and proof under the claim write lock.
+                # Never use the advisory schedule's cached evidence to authorize send.
+                fresh = next((c for c in self._discover_candidates(contract, conn=conn)
+                              if all(self._candidate_to_dict(c).get(k) == selected_candidate.get(k)
+                                     for k in keys)), None)
+                if (identity != (selected_candidate.get("model_id"), selected_candidate.get("quota_identity"))
+                        or fresh is None
+                        or not self._filter_eligible([fresh], contract, state=self._state())):
+                    raise ValueError("Requirement proof or selected route/profile no longer available")
 
             if self.inventory_order:
                 pool = conn.execute("SELECT quota_identity FROM quota_reservations WHERE id=?",
@@ -939,6 +987,8 @@ class Scheduler:
     def _candidate_to_dict(self, c: Candidate) -> dict:
         return {
             "model_id": c.model_id,
+            "upstream_model_id": c.upstream_model_id,
+            "requirement_evidence": c.requirement_evidence,
             "provider": c.provider,
             "quota_identity": c.quota_identity,
             "capability_group": c.capability_group,

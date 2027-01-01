@@ -37,11 +37,17 @@ def test_explicit_synthetic_native_inventory():
     assert 'contained' in row['native_binding']['rate_evidence']
 
 
-def test_combined_fixture_pools_are_not_invalidated_by_provider_conflict():
+def test_fixture_scenarios_preserve_provider_identity_and_pool_policy():
     from router.capacity import allocations
 
-    combined = cli.inventory()['models'] + cli.inventory(review=True)['models']
-    assert set(allocations(combined)) == {'contained-pool', 'contained-review-pool'}
+    default = cli.inventory()['models']
+    review = cli.inventory(review=True)['models']
+    for rows, pool in ((default, 'contained-pool'), (review, 'contained-review-pool')):
+        assert rows[0]['provider'] == rows[0]['native_binding']['provider'] == 'custom'
+        assert set(allocations(rows)) == {pool}
+    # The harness replaces the catalog between scenarios. Distinct aliases
+    # must not disguise conflicting pools for the same actual provider.
+    assert allocations(default + review) == {}
 
 
 def test_success_means_delivery_not_settlement_or_acceptance():

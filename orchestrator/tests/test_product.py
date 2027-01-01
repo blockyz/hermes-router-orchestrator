@@ -1,5 +1,6 @@
 import json
 import sqlite3
+import time
 from concurrent.futures import ThreadPoolExecutor
 
 import pytest
@@ -11,6 +12,31 @@ from orchestrator.tests.test_runtime import _task, request, reservations
 from wp2a_fixture import WP2A_GRANT_ID, WP2A_MODEL_ID, WP2A_RUN_ID, insert_model
 
 pytest_plugins = ["orchestrator.tests.test_runtime"]
+
+
+@pytest.fixture
+def double_requirement_evidence(isolated_db, offline_routes, tmp_path, monkeypatch):
+    """Bind only the named synthetic tool to this isolated route/profile."""
+    from router.requirement_evidence import install_requirement_evidence
+
+    route = "synthetic-tool-route"
+    state = json.loads(offline_routes.read_bytes())
+    state["routes"] = {WP2A_MODEL_ID: route}
+    state_path = tmp_path / "tool-route-state.json"
+    state_path.write_text(json.dumps(state))
+    monkeypatch.setenv("HERMES_ROUTE_STATE", str(state_path))
+    with sqlite3.connect(isolated_db) as db:
+        provider, upstream, mode, capability, task_class = db.execute(
+            "SELECT c.provider,c.upstream_model_id,e.adapter,e.capability_group,e.task_class "
+            "FROM catalog c JOIN capability_evidence e USING(model_id) WHERE c.model_id=?",
+            (WP2A_MODEL_ID,),
+        ).fetchone()
+        assert install_requirement_evidence(
+            db, model_id=WP2A_MODEL_ID, provider=provider, upstream_model_id=upstream,
+            route=route, adapter=mode, capability_group=capability, task_class=task_class,
+            evidence={"source": "synthetic-named-tool-fixture", "state": "VERIFIED",
+                      "valid_until": int(time.time()) + 3600, "tools": ["double"]},
+        )
 
 
 def make(db, server, **kwargs):
@@ -54,7 +80,7 @@ def test_duplicate(isolated_db, mock_server):
     assert reservations(isolated_db) == [(WP2A_MODEL_ID, "CONSUMED")]
 
 @pytest.mark.parametrize("case", ["ok", "bad-arg", "unknown", "limit", "revoked", "cancel", "error", "repeat", "no-evidence"])
-def test_tools(case, isolated_db, mock_server):
+def test_tools(case, isolated_db, mock_server, double_requirement_evidence):
     from orchestrator.agentic import Tool
     from orchestrator.tests.mock_provider import _json_response
 

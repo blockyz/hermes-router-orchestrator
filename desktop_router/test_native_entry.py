@@ -90,7 +90,20 @@ def test_native_descriptive_requirements_reach_scheduler_and_child(tmp_path):
 
     # Reuse the real Scheduler/SQLite fixture without a provider call.
     with pytest.MonkeyPatch.context() as monkeypatch:
-        db, scheduler, service, calls, bindings, _ = runtime.__wrapped__(tmp_path, monkeypatch)
+        db, scheduler, service, calls, bindings, state = runtime.__wrapped__(tmp_path, monkeypatch)
+        import sqlite3
+
+        from router.requirement_evidence import install_requirement_evidence
+
+        state['routes'] = {'worker': 'route'}
+        with sqlite3.connect(db) as conn:
+            assert install_requirement_evidence(
+                conn, model_id='worker', provider='provider', upstream_model_id='worker',
+                route='route', adapter='AGENTIC', capability_group='ROUTINE_CODING',
+                task_class='coding', evidence={
+                    'state': 'VERIFIED', 'source': 'contained independent capability fixture',
+                    'valid_until': int(time.time()) + 3600, 'context_tokens': 65536,
+                    'tools': ['read'], 'repository_access': True})
         seen = []
         schedule = scheduler.schedule
         scheduler.schedule = lambda c, *a: (seen.append(c), schedule(c, *a))[1]
@@ -120,8 +133,5 @@ def test_native_descriptive_requirements_reach_scheduler_and_child(tmp_path):
         assert 'tools' not in calls[0] and 'permissions' not in calls[0]
         assert result['settlement_status'] == 'UNKNOWN'
         assert result['fallback_eligible'] is False
-        assert result['qualification_limitations'] == {
-            'status': 'UNVERIFIED',
-            'requirements_not_route_verified': [
-                'context_budget', 'required_repository_access', 'required_tools'],
-        }
+        assert checked['required_context_tokens'] == 65536
+        assert 'qualification_limitations' not in result

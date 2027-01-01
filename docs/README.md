@@ -27,6 +27,8 @@ Historical reports, dated checkpoints, source snapshots and engineering evidence
 
 Current verification and operator references:
 
+- [Route requirement evidence](ROUTE_REQUIREMENT_EVIDENCE.md) — exact Route-bound context/output/named-tools/repository qualification, integration gates and unchanged native receipt/mode blockers
+
 - [Owner-flow reconciliation](OWNER_FLOW_RECONCILIATION.md) — descriptive intake, safe semantic-rejection fallback, contract fingerprint and mode-local tool evidence; current affected/installed-CMD checks and open product gaps
 - [Execution ownership and timeout audit](EXECUTION_OWNERSHIP_TIMEOUT_AUDIT.md) — nine-question inventory, observation-only wait and native deferred-worker component reproduction
 

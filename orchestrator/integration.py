@@ -3,7 +3,9 @@
 Bridges the Orchestrator Lifecycle Coordinator with the Router/Scheduler.
 """
 
+import inspect
 import threading
+from copy import deepcopy
 from dataclasses import dataclass
 from typing import Any
 
@@ -83,6 +85,23 @@ class SchedulerAdapter:
                     "Ensure the router package is available."
                 )
 
+        # Legacy entry points load scheduler.py under an alias. Resolve the
+        # class identity from the actual method owner, not the concrete subclass
+        # module. Claim owns the isinstance check; schedule is the legacy fallback.
+        for method_name in ('claim_dispatch', 'schedule'):
+            method = getattr(self.scheduler, method_name, None)
+            if not inspect.ismethod(method):
+                continue
+            namespace = method.__func__.__globals__
+            owner = namespace.get('Scheduler')
+            scheduler_contract = namespace.get('TaskContract')
+            if (inspect.isclass(owner) and isinstance(self.scheduler, owner)
+                    and owner.__dict__.get(method_name) is method.__func__
+                    and inspect.isclass(scheduler_contract)
+                    and scheduler_contract.__module__ == owner.__module__):
+                _STC = scheduler_contract
+                break
+
         # Convert acceptance_criteria to both a string summary and the
         # structured list (preserving the full criterion definitions).
         acceptance_str = ""
@@ -112,7 +131,33 @@ class SchedulerAdapter:
             for a in contract.expected_artifacts
         ]
 
+        # Only explicit fit fields are requirements; context_budget is a legacy
+        # estimate/default, never evidence of an actual task requirement.
+        constraints = contract.constraints
+        if constraints is not None and not isinstance(constraints, dict):
+            raise IntegrationError('Task constraints must be a mapping')
+        fit = {}
+        for name, default in (('required_context_tokens', None),
+                              ('required_output_tokens', None),
+                              ('required_repository_access', False)):
+            values = []
+            if hasattr(contract, name):
+                values.append(getattr(contract, name))
+            if constraints is not None and name in constraints:
+                values.append(constraints[name])
+            for value in values:
+                if name == 'required_repository_access':
+                    valid = type(value) is bool
+                else:
+                    valid = value is None or (type(value) is int and value > 0)
+                if not valid:
+                    raise IntegrationError(f'Invalid explicit fit requirement {name}: {value!r}')
+            # Neither source may weaken an explicit requirement in the other.
+            explicit = [value for value in values if value is not None]
+            fit[name] = max(explicit) if explicit else default
+
         return _STC(
+            **fit,
             capability=contract.required_capability,
             task_class=contract.task_class,
             allowed_execution_adapters=adapters,
@@ -135,8 +180,14 @@ class SchedulerAdapter:
     def get_schedule_decision(self, contract: OrchestratorTaskContract, 
                                run_id: str, task_id: str) -> Any:
         """Get schedule decision from Scheduler."""
+        _, decision = self.get_checked_schedule_decision(contract, run_id, task_id)
+        return decision
+
+    def get_checked_schedule_decision(self, contract: OrchestratorTaskContract,
+                                      run_id: str, task_id: str) -> tuple[Any, Any]:
+        """Return the exact contract checked by this particular scheduling call."""
         sched_contract = self._convert_contract(contract)
-        return self.scheduler.schedule(sched_contract, run_id, task_id)
+        return sched_contract, self.scheduler.schedule(sched_contract, run_id, task_id)
     
     def create_reservation(self, quota_identity: str, run_id: str, 
                             model_id: str, idempotency_key: str | None = None) -> dict[str, Any]:
@@ -202,6 +253,28 @@ class SchedulerReservationAPI(ReservationAPI):
     
     def __init__(self, adapter: SchedulerAdapter):
         self.adapter = adapter
+        self._claim_contexts: dict[str, tuple[Any, dict]] = {}
+        self._claim_lock = threading.Lock()
+
+    def bind_claim(self, reservation_id: str, contract: Any, decision: Any) -> None:
+        """Pin checked inputs by reservation, never by the most recent decision."""
+        parameters = inspect.signature(self.adapter.scheduler.claim_dispatch).parameters
+        if not {'contract', 'selected_candidate'} <= parameters.keys():
+            return  # Injected legacy schedulers retain their one-argument API.
+        candidates = [c for c in decision.candidates
+                      if c.get('model_id') == decision.selected_model
+                      and c.get('quota_identity') == decision.quota_identity
+                      and c.get('provider') == decision.provider
+                      and c.get('execution_mode') == decision.execution_mode
+                      and c.get('capability_group') == decision.capability_group]
+        if len(candidates) != 1:
+            raise IntegrationError('Requirement claim needs one exact selected candidate')
+        checked = deepcopy((contract, candidates[0]))
+        with self._claim_lock:
+            existing = self._claim_contexts.get(reservation_id)
+            if existing is not None and existing != checked:
+                raise IntegrationError('Requirement claim reservation already bound to another decision')
+            self._claim_contexts[reservation_id] = checked
     
     def create_reservation(self, quota_identity: str, run_id: str, model_id: str,
                           estimated_requests: int = 1, ttl_seconds: int = 300) -> dict[str, Any]:
@@ -217,13 +290,37 @@ class SchedulerReservationAPI(ReservationAPI):
         return self.adapter.mark_unknown_outcome(reservation_id)
     
     def claim_dispatch(self, reservation_id: str) -> dict[str, Any]:
-        claim = self.adapter.scheduler.claim_dispatch(reservation_id)
+        with self._claim_lock:
+            checked = self._claim_contexts.get(reservation_id)
+        claim_dispatch = self.adapter.scheduler.claim_dispatch
+        parameters = inspect.signature(claim_dispatch).parameters
+        if {'contract', 'selected_candidate'} <= parameters.keys():
+            if checked is None:
+                raise ValueError('Requirement claim has no attempt-bound checked decision')
+            contract, selected = deepcopy(checked)
+            claim = claim_dispatch(reservation_id, contract=contract, selected_candidate=selected)
+        else:
+            claim = claim_dispatch(reservation_id)
         if not claim:
             raise ValueError("Missing reservation")
         return claim
     
     def clear_dispatch(self, reservation_id: str) -> None:
         self.adapter.scheduler.clear_dispatch(reservation_id)
+
+
+class _CheckedClaimReservationAPI:
+    """Preserve injected accounting APIs while retaining Scheduler claim authority."""
+
+    def __init__(self, delegate: Any, checked: SchedulerReservationAPI):
+        self.delegate = delegate
+        self.checked = checked
+
+    def claim_dispatch(self, reservation_id: str) -> dict[str, Any]:
+        return self.checked.claim_dispatch(reservation_id)
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(self.delegate, name)
 
 
 def _idempotency_key(run_id: str, task_id: str) -> str:
@@ -252,6 +349,16 @@ class ExecutionIntegrationCoordinator:
         self.lifecycle = lifecycle_coordinator or ExecutionLifecycleCoordinator(
             execution_adapter, self.reservation_api
         )
+        if isinstance(getattr(self.lifecycle, 'reservation_api', None), SchedulerReservationAPI):
+            # An injected lifecycle may already own a separate API instance.
+            if self.lifecycle.reservation_api.adapter.scheduler is not scheduler_adapter.scheduler:
+                raise IntegrationError('Lifecycle reservation API uses a different Scheduler')
+            self.reservation_api = self.lifecycle.reservation_api
+        elif (hasattr(self.lifecycle, 'reservation_api')
+              and {'contract', 'selected_candidate'} <= inspect.signature(
+                  scheduler_adapter.scheduler.claim_dispatch).parameters.keys()):
+            self.lifecycle.reservation_api = _CheckedClaimReservationAPI(
+                self.lifecycle.reservation_api, self.reservation_api)
         self._contexts: dict[str, IntegrationContext] = {}
         self._reservations_created: dict[str, str] = {}
         self._preparation_failures: dict[str, dict] = {}
@@ -286,7 +393,8 @@ class ExecutionIntegrationCoordinator:
         if hasattr(scheduler, "resume_reservation"):
             scheduler.resume_reservation = existing["reservation_id"] if existing else None
         # Step 1: Get schedule decision
-        decision = self.scheduler_adapter.get_schedule_decision(contract, run_id, task_id)
+        checked_contract, decision = self.scheduler_adapter.get_checked_schedule_decision(
+            contract, run_id, task_id)
         
         if not decision.selected_model:
             raise IntegrationError(
@@ -301,6 +409,8 @@ class ExecutionIntegrationCoordinator:
             idempotency_key, decision.quota_identity, run_id, decision.selected_model
         )
         
+        self.reservation_api.bind_claim(reservation_id, checked_contract, decision)
+
         # Step 4: Store context
         context = IntegrationContext(
             task_id=task_id,

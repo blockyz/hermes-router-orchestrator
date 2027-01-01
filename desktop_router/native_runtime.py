@@ -81,7 +81,16 @@ def execute_native(service, scheduler, bindings, *, db_path, job, parent, object
     route = bindings.get(decision.selected_model)
     from .native_inventory import valid_binding
 
-    if not valid_binding(route):
+    selected = next(c for c in decision.candidates
+                    if c['model_id'] == decision.selected_model
+                    and c['provider'] == decision.provider
+                    and c['quota_identity'] == decision.quota_identity
+                    and c['execution_mode'] == decision.execution_mode
+                    and c['capability_group'] == decision.capability_group)
+    proof = selected.get('requirement_evidence')
+    if (not valid_binding(route) or route['provider'] != decision.provider
+            or route['model'] != selected.get('upstream_model_id')
+            or (proof is not None and route['route'] != proof[2])):
         return {'job': job, 'task': task_id, 'status': 'BLOCKED', 'managed_ready': False,
                 'reason': 'Selected native route lacks reviewed binding/rate enforcement evidence',
                 'acceptance': 'NOT_EVALUATED'}
@@ -104,7 +113,7 @@ def execute_native(service, scheduler, bindings, *, db_path, job, parent, object
     if reservation['status'] != 'RESERVED':
         return {'job': job, 'task': task_id, 'status': 'UNKNOWN', 'managed_ready': False,
                 'acceptance': 'NOT_EVALUATED', 'reason': 'Attempt retained; do not replay'}
-    claim = scheduler.claim_dispatch(rid)
+    claim = scheduler.claim_dispatch(rid, contract=deepcopy(contract), selected_candidate=selected)
     if claim is None or claim['already_dispatched']:
         return {'job': job, 'task': task_id, 'status': 'UNKNOWN', 'managed_ready': False,
                 'acceptance': 'NOT_EVALUATED', 'reason': 'Previously claimed; do not replay'}

@@ -180,7 +180,16 @@ def test_checked_contract_is_preserved_as_descriptive_context(runtime):
 
     from router.scheduler import TaskContract
 
-    db, scheduler, service, calls, bindings, _ = runtime
+    db, scheduler, service, calls, bindings, state = runtime
+    from router.requirement_evidence import install_requirement_evidence
+
+    state['routes'] = {'worker': 'route'}
+    with sqlite3.connect(db) as conn:
+        assert install_requirement_evidence(
+            conn, model_id='worker', provider='provider', upstream_model_id='worker',
+            route='route', adapter='AGENTIC', capability_group='ROUTINE_CODING',
+            task_class='coding', evidence={'state': 'VERIFIED', 'source': 'contained read proof',
+                'valid_until': int(time.time()) + 3600, 'tools': ['read']})
     contract = TaskContract('ROUTINE_CODING', 'coding', task_id='checked-task',
                             parent_request_id='job', objective='work',
                             allowed_execution_adapters=['AGENTIC'],
