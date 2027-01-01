@@ -116,12 +116,14 @@ SCHEMA["parameters"]["properties"]["contract"]["oneOf"].append({
 })
 
 
-from .native_entry import PROFILE_SCHEMA
+from .native_entry import NATIVE_TASK_SCHEMA, PROFILE_SCHEMA
 
 SCHEMA["parameters"]["properties"]["contract"]["oneOf"].append({
     "type": "object", "additionalProperties": False, "required": ["native"],
     "description": "Public native Hermes AGENTIC lifecycle; use with explicit --native invocation. Semantic acceptance remains UNVERIFIED unless independently checked.",
-    "properties": {"native": {"enum": [True]}, "profile": PROFILE_SCHEMA},
+    "properties": {"native": {"enum": [True]}, "profile": PROFILE_SCHEMA,
+                   "tasks": {"type": "array", "minItems": 1, "items": NATIVE_TASK_SCHEMA}},
+    "not": {"required": ["profile", "tasks"]},
 })
 
 

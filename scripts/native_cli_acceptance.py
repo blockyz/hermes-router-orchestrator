@@ -92,7 +92,12 @@ def inventory(review=False, requirements=False, proof=True):
     return result
 
 
-def tool_arguments(review=False, requirements=False):
+def tool_arguments(review=False, requirements=False, multi=False):
+    if multi:
+        return {'task': 'Produce two independent reports', 'contract': {'native': True, 'tasks': [
+            {'id': 'first', 'objective': 'Return ' + EXPECTED + ' only; do not use tools.'},
+            {'id': 'second', 'objective': 'Return ' + EXPECTED + ' only; do not use tools.',
+             'profile': {'capability': 'REVIEW', 'task_class': 'review'}}]}}
     contract = {'native': True}
     if review:
         contract['profile'] = {'capability': 'REVIEW', 'task_class': 'review'}
@@ -312,6 +317,7 @@ def installation_parity(home):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--output', type=Path)
+    parser.add_argument('--multi', action='store_true', help='Exercise two independent sequential native Tasks')
     parser.add_argument('--requirements', action='store_true',
                         help='Add explicit context/output proof and missing-proof CLI scenarios')
     parser.add_argument('--review', action='store_true', help='Add explicit review-profile CLI scenario')
@@ -335,7 +341,7 @@ def main():
     provisioner = load_script('cli_acceptance')
     ledger_path = home / 'advanced-router-runtime/router.db'
     events, records = [], []
-    active_scenario = {'review': False, 'requirements': False}
+    active_scenario = {'review': False, 'requirements': False, 'multi': args.multi}
 
     def save(name, value):
         (output / name).write_text(json.dumps(value, indent=2, default=str), encoding='utf-8')
@@ -354,12 +360,12 @@ def main():
             messages = body.get('messages') or []
             tools = [t['function']['name'] for t in body.get('tools', [])]
             event = {'model': model, 'messages': messages, 'tools': tools, 'path': self.path}
-            if model in {'worker', 'review-worker', 'requirements-worker', 'missing-proof-worker'}:
+            if model in {'worker', 'review-worker', 'multi-review-worker', 'requirements-worker', 'missing-proof-worker'}:
                 event['dispatch_snapshot'] = snapshot(ledger_path)
             events.append(event)
             save('http.json', events)
             msg = {'role': 'assistant', 'content': 'NATIVE_FIXTURE_NO_TOOL'}
-            if model in {'worker', 'review-worker', 'requirements-worker', 'missing-proof-worker'}:
+            if model in {'worker', 'review-worker', 'multi-review-worker', 'requirements-worker', 'missing-proof-worker'}:
                 msg['content'] = EXPECTED
             elif model == 'planner':
                 received = [m['content'] for m in messages if m.get('role') == 'tool']
@@ -370,6 +376,9 @@ def main():
                         report = json.loads(received[-1])
                         if isinstance(report.get('summary'), str):
                             msg['content'] = report['summary']
+                        elif isinstance(report.get('tasks'), list):
+                            msg['content'] = '\n'.join(str(r.get('summary', r.get('reason', '')))
+                                                       for r in report['tasks'])
                     except (ValueError, TypeError, AttributeError):
                         pass
                 elif 'advanced_router_run' in tools:
@@ -474,7 +483,17 @@ def main():
                 raise RuntimeError('Config failed: ' + key)
         catalog = home / 'skills/model-routing-policy/registry.json'
         catalog.parent.mkdir(parents=True, exist_ok=True)
-        catalog.write_text(json.dumps(inventory()), encoding='utf-8')
+        supplied_inventory = inventory()
+        if args.multi:
+            # Two launch exposures remain UNKNOWN; do not fake settlement to
+            # reopen a concurrency-one pool between independent Tasks.
+            supplied_inventory['models'][0]['capacity']['concurrency'] = 2
+            second = inventory(review=True)['models'][0]
+            second['provider'] = second['native_binding']['provider'] = 'openai'
+            second['model_id'] = second['native_binding']['model'] = 'multi-review-worker'
+            second['shared_quota_group'] = 'contained-multi-review-pool'
+            supplied_inventory['models'].append(second)
+        catalog.write_text(json.dumps(supplied_inventory), encoding='utf-8')
         proc, _ = run('version', [exe, '--version'])
         if proc.returncode != 0 or not Path(settings['log']).exists():
             raise RuntimeError('Public executable or early Python guard not verified')
@@ -489,11 +508,30 @@ def main():
         proc, record = run('native', [exe, 'chat', '--provider', 'custom', '--base-url',
                                      env['OPENAI_BASE_URL'], '-m', 'planner',
                                      '-s', 'advanced-router-orc', '-t', 'advanced_router',
-                                     '-Q', '-q', '/advanced-router-orc --native Return ' +
-                                     EXPECTED + ' only; do not use tools.'])
+                                     '-Q', '-q', ('/advanced-router-orc --native Produce two independent '
+                                     'reports: explain supplied API behavior and review its risks. '
+                                     'Use two appropriately qualified Tasks and return both results.' if args.multi
+                                     else '/advanced-router-orc --native Return ' +
+                                     EXPECTED + ' only; do not use tools.')])
         ledger = snapshot(ledger_path)
         save('ledger.json', ledger)
         result = checks(record, proc.stdout, events, ledger, parity)
+        if args.multi:
+            attempts = rows(ledger, 'native_bridge_attempts')
+            bindings = [json.loads(r['binding']) for r in attempts]
+            children = [e for e in events if e.get('model') in {'worker', 'multi-review-worker'}]
+            result = {
+                'cli_exit_zero': record['exit_code'] == 0,
+                'two_results_delivered': proc.stdout.strip() == f'{EXPECTED}\n{EXPECTED}',
+                'two_native_child_sends': len(children) == 2,
+                'two_task_identities': [b['task'] for b in bindings] == ['first', 'second'],
+                'same_job_preserved': len({b['job'] for b in bindings}) == 1,
+                'native_succeeded': len(attempts) == 2 and all(r['state'] == 'SUCCEEDED' for r in attempts),
+                'unknown_holds_preserved': len(rows(ledger, 'quota_reservations')) == 2 and all(
+                    r['status'] == 'UNKNOWN_OUTCOME' for r in rows(ledger, 'quota_reservations')),
+                'installed_source_parity': all(p['equal'] for p in parity),
+            }
+        active_scenario['multi'] = False
         if args.review:
             # Same real synthetic provider; replace the per-scenario catalog
             # rather than pretending distinct provider aliases avoid pool policy.

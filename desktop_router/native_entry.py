@@ -30,8 +30,42 @@ PROFILE_SCHEMA = {
 }
 
 
+NATIVE_TASK_SCHEMA = {
+    'type': 'object', 'additionalProperties': False, 'required': ['id', 'objective'],
+    'properties': {
+        'id': {'type': 'string', 'minLength': 1},
+        'objective': {'type': 'string', 'minLength': 1},
+        'profile': PROFILE_SCHEMA,
+        'dependencies': {'type': 'array', 'items': {'type': 'string', 'minLength': 1}},
+    },
+}
+
+
 def native_contract(value):
     """Validate descriptive task requirements; never grants route capability."""
+    if isinstance(value, dict) and 'tasks' in value:
+        if set(value) != {'native', 'tasks'} or value.get('native') is not True:
+            return False
+        tasks = value['tasks']
+        if not isinstance(tasks, list) or not tasks:
+            return False
+        seen = set()
+        for task in tasks:
+            if (not isinstance(task, dict) or set(task) - NATIVE_TASK_SCHEMA['properties'].keys()
+                    or not all(isinstance(task.get(k), str) and task[k].strip() == task[k]
+                               and bool(task[k]) for k in ('id', 'objective'))
+                    or task['id'].upper() == 'UNKNOWN' or task['id'] in seen):
+                return False
+            dependencies = task.get('dependencies', [])
+            if (not isinstance(dependencies, list)
+                    or not all(isinstance(d, str) and d in seen for d in dependencies)
+                    or len(set(dependencies)) != len(dependencies)):
+                return False
+            if not native_contract({'native': True, **({'profile': task['profile']}
+                                                       if 'profile' in task else {})}):
+                return False
+            seen.add(task['id'])
+        return True
     if (not isinstance(value, dict) or value.get('native') is not True
             or set(value) - {'native', 'profile'}):
         return False
@@ -86,6 +120,48 @@ def invoke(service, scheduler, bindings, args, *, db_path, session_id, invocatio
             or not isinstance(args.get('task'), str) or not args['task'].strip()
             or not session_id or not invocation_id):
         raise ValueError('Native objective and checked invocation identity required')
+    if 'tasks' in contract:
+        reports = []
+        completed = {}
+        for task in contract['tasks']:
+            dependencies = task.get('dependencies', [])
+            if any(not completed[d].get('managed_ready') for d in dependencies):
+                report = {'task_id': task['id'], 'execution_status': 'BLOCKED',
+                          'acceptance_status': 'NOT_EVALUATED', 'managed_ready': False,
+                          'settlement_status': 'UNKNOWN',
+                          'reason': 'Dependency lacks verified acceptance and settlement'}
+            else:
+                profile = {'capability': 'ROUTINE_CODING', 'task_class': 'coding',
+                           **deepcopy(task.get('profile', {}))}
+                if 'context_budget' in profile:
+                    profile['required_context_tokens'] = max(
+                        profile['context_budget'], profile.get('required_context_tokens', 0))
+                checked = TaskContract(**profile, task_id=task['id'], parent_request_id=invocation_id,
+                                       objective=task['objective'], dependencies=dependencies,
+                                       allowed_execution_adapters=['AGENTIC'])
+                try:
+                    outcome = execute_native(
+                        service, scheduler, bindings, db_path=db_path, job=invocation_id,
+                        parent=session_id, objective=task['objective'], contract=checked,
+                        context={'parent_objective': args['task'],
+                                 'dependency_outputs': {d: completed[d]['summary'] for d in dependencies}})
+                    report = asdict(outcome) if is_dataclass(outcome) else dict(outcome)
+                except Exception:  # noqa: BLE001 — Preserve prior work; failure cannot prove no send.
+                    reports.append({'task_id': task['id'], 'execution_status': 'UNKNOWN',
+                                    'managed_ready': False, 'settlement_status': 'UNKNOWN',
+                                    'acceptance_status': 'NOT_EVALUATED',
+                                    'reason': 'Native execution unavailable; do not replay'})
+                    break
+                report['task_id'] = task['id']
+            completed[task['id']] = report
+            reports.append(report)
+        return {'tasks': reports, 'execution_status': 'SUCCEEDED' if all(
+                    r.get('execution_status') == 'SUCCEEDED' for r in reports) else 'INCOMPLETE',
+                'acceptance_status': 'VERIFIED' if all(r.get('managed_ready') for r in reports)
+                                     else 'UNVERIFIED',
+                'settlement_status': 'SETTLED' if all(r.get('settlement_status') == 'SETTLED'
+                                                     for r in reports) else 'UNKNOWN',
+                'managed_ready': all(r.get('managed_ready') is True for r in reports)}
     profile = {'capability': 'ROUTINE_CODING', 'task_class': 'coding',
                **deepcopy(contract.get('profile', {}))}
     # Only an explicit context request is a fit requirement. The historical
