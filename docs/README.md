@@ -34,6 +34,7 @@ Current verification and operator references:
 
 - [Repository quickstart and architecture](../README.md) — offline checks, contained native CLI fixture, live limitations and license status
 - [Offline Windows smoke CI](../.github/workflows/offline-checks.yml) — limited provider-free checks, not full CLI/live acceptance
+- [Installed context continuity probe](../scripts/project_context_probe.py) — provider-free fresh-process loader/precedence/truncation checks; not live session compliance
 - [Compact resume checkpoint](../note.md) — current decisions and unresolved effects; complete previous chronology remains in Git at the revision named there
 
 - [Native integration checkpoint](NATIVE_INTEGRATION_CHECKPOINT.md) — connected native AGENTIC lane, current regression and unresolved settlement/mode/CLI gates

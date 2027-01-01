@@ -215,7 +215,7 @@ def register(ctx):
                 }
             native_lane = (session_id, turn_id) in native_turns
             if (native_contract(args.get("contract"))) != native_lane:
-                return {"action": "block", "message": "Native execution requires explicit --native invocation and native contract"}
+                return {"action": "block", "message": "Native execution requires explicit Skill objective (or --native) and native contract"}
             checked[session_id] = (
                 tool_call_id,
                 json.dumps(args, sort_keys=True),

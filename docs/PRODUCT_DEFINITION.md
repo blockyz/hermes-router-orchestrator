@@ -5,6 +5,16 @@
 **Canonical source checkout:** `X:\hermes-router-orchestrator`
 **Publication branch:** `master`
 
+## Permanent owner vision and technical responsibility
+
+The owner supplies a natural-language request in the normal Hermes session. They do not author Task contracts/JSON plans, choose individual models or adapters, manage retries/fallbacks/subagents/dependencies, aggregate intermediate results or inspect internals. Existing Main intelligence and Skills own intent/planning; deterministic existing Scheduler qualification/scoring owns route assignment. The explicit Skill remains the opt-in boundary; this does not authorize global interception or normal-profile changes. Interface flags or fixture schemas are implementation details, not owner obligations.
+
+The assistant is the continuing autonomous technical lead across sessions, context/model changes and interruptions. The owner owns the destination and fundamental requirements; the lead chooses and validates reversible internal approaches, keeps concise repository continuity, and resumes the highest-value unfinished outcome. `AGENTS.md` defines startup/handoff and approval boundaries, `note.md` the next safe action, and `PRODUCT_COMPLETION_BACKLOG.md` the E2E-01–E2E-12 acceptance matrix. No management framework, recurring background work or personality/profile changes are implied. Controlled experiments and source-only adapters are routine engineering; installed Hermes core/profile changes, live/cost expansion, destructive effects, weakened safety and changed scoring/requirements need explicit permission.
+
+**Current Main-last requirement:** after eligible specialists are exhausted, safely return responsibility and unfinished work to the **actual original Main session** when permitted. Spawning a child with the same model is not this handback. This supersedes historical descriptions that present final `main_worker` child execution as the complete public requirement. Preserve those component APIs for compatibility until the public handback path is verified; do not silently grant execution/replay permission.
+
+Acceptance covers genuine ONE_SHOT, native AGENTIC with required tools, HYBRID accepted dependencies, safe specialist recovery, attributable history, capacity-respecting parallel/queue behavior, installation, development continuity and an ordinary real-world request without manual orchestration. Missing telemetry is not permission to fabricate data and is not by itself a reason to block otherwise safe execution. MVP is an intermediate milestone, not removal of remaining capabilities.
+
 ## Governing owner flow — 2027-01-01
 
 The product flow and objective govern architecture and supporting policies, not the reverse:

@@ -11,7 +11,8 @@ def test_native_activation_unwraps_skill_before_lane_selection(monkeypatch):
     wrapped = '[IMPORTANT: The user has invoked the "advanced-router-orc" skill, ...]'
     assert delivery.native_requested(wrapped)
     assert delivery.native_requested(' /advanced-router-orc --native repair ')
-    assert not delivery.native_requested('/advanced-router-orc repair --native')
+    assert delivery.native_requested('/advanced-router-orc repair --native')
+    assert not delivery.native_requested('/advanced-router-orc --auto repair --native')
 
 
 def test_host_native_activation_creates_checked_claim(monkeypatch):
@@ -38,7 +39,7 @@ def test_native_contract_cannot_launch_inside_legacy_delivery_gate(monkeypatch):
     plugin.register(SimpleNamespace(register_hook=lambda n, f: hooks.update({n: f}),
                                     register_tool=lambda **kw: None))
     ids = {'session_id': 'parent', 'turn_id': 'turn', 'tool_call_id': 'call'}
-    hooks['pre_llm_call'](user_message='/advanced-router-orc repair', **ids)
+    hooks['pre_llm_call'](user_message='/advanced-router-orc --auto repair', **ids)
     args = {'task': 'repair', 'contract': {'native': True}}
     verdict = hooks['pre_tool_call']('advanced_router_run', args, **ids)
     assert verdict['action'] == 'block'

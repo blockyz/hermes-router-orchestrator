@@ -17,7 +17,7 @@ class Native(unittest.TestCase):
         self.assertIsNone(turn(user_message="code", **ids))
         self.assertIsNone(check("read_file", {}, **ids))
         self.assertEqual(check("advanced_router_run", args, **ids)["action"], "block")
-        turn(user_message="/advanced-router-orc code", **ids)
+        turn(user_message="/advanced-router-orc --auto code", **ids)
         self.assertIsNone(check("advanced_router_run", args, **ids))
         self.assertEqual(check("advanced_router_run", args, **ids)["action"], "block")
 

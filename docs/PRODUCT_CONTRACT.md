@@ -2,6 +2,12 @@
 
 This document defines runtime enforcement obligations for the product described in [PRODUCT_DEFINITION.md](PRODUCT_DEFINITION.md). It is normative for the managed execution boundary. It does not replace Hermes' native planner or Agent lifecycle.
 
+## Latest permanent ownership clarification
+
+The Product Owner supplies natural language, not internal contracts, plans, models, adapters or orchestration steps. Main/Skill planning and the existing Scheduler fill those responsibilities. Reversible source-only implementation decisions belong to the technical lead; modifying installed Hermes core/normal profile, live/cost expansion, destructive effects, weakened safety and fundamental scoring/requirement changes still require owner authorization. Startup/handoff authority is `AGENTS.md`; current recoverable state is `note.md`; E2E acceptance is in `PRODUCT_COMPLETION_BACKLOG.md`. No automatic global interception or background activity is authorized.
+
+Main-last now explicitly means a safe return of responsibility to the actual **original Main session**, not merely a child agent using its model. Historical `main_worker` fallback and references below describe retained component behavior, not complete acceptance of the clarified public handback. Exhaust specialists first; retain the original Task, accepted outputs, all unresolved exposures and authorization/admission boundaries. UNKNOWN still forbids duplicate execution. A return to Main is not evidence of settlement or permission to replay. Numerical/usage telemetry gaps alone do not block otherwise safe work; missing settlement/authorization is a different safety boundary.
+
 ## Governing owner flow — 2027-01-01
 
 The product flow and objective govern architecture and supporting policies, not the reverse:

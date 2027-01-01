@@ -314,8 +314,31 @@ def installation_parity(home):
     return entries
 
 
+def public_prompt(*, multi=False, natural=False):
+    prefix = '/advanced-router-orc ' + ('' if natural else '--native ')
+    if multi:
+        return (prefix + 'Produce two independent reports: explain supplied API behavior '
+                'and review its risks. Return both results.')
+    return prefix + 'Return ' + EXPECTED + ' only; do not use tools.'
+
+
+def simple_checks(record, stdout, events, before, after):
+    tables = ('native_bridge_attempts', 'quota_reservations', 'pool_calls')
+    return {
+        'cli_exit_zero': record['exit_code'] == 0,
+        'caller_output_parity': stdout.strip() == EXPECTED,
+        'main_only_inference': bool(events) and all(e.get('model') in {None, 'planner'} for e in events),
+        'one_main_request': sum(e.get('model') == 'planner' for e in events) == 1,
+        'no_tool_results': not any(m.get('role') == 'tool' for e in events
+                                   for m in e.get('messages', [])),
+        'no_new_execution_rows': all(rows(before, t) == rows(after, t) for t in tables),
+    }
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--natural', action='store_true', help='Use plain natural-language Skill intake without adapter flags')
+    parser.add_argument('--simple', action='store_true', help='Add direct Main/no-child control on the same Skill ingress')
     parser.add_argument('--output', type=Path)
     parser.add_argument('--multi', action='store_true', help='Exercise two independent sequential native Tasks')
     parser.add_argument('--requirements', action='store_true',
@@ -342,6 +365,7 @@ def main():
     ledger_path = home / 'advanced-router-runtime/router.db'
     events, records = [], []
     active_scenario = {'review': False, 'requirements': False, 'multi': args.multi}
+    direct_main = {'active': False}
 
     def save(name, value):
         (output / name).write_text(json.dumps(value, indent=2, default=str), encoding='utf-8')
@@ -365,7 +389,8 @@ def main():
             events.append(event)
             save('http.json', events)
             msg = {'role': 'assistant', 'content': 'NATIVE_FIXTURE_NO_TOOL'}
-            if model in {'worker', 'review-worker', 'multi-review-worker', 'requirements-worker', 'missing-proof-worker'}:
+            if (model in {'worker', 'review-worker', 'multi-review-worker', 'requirements-worker', 'missing-proof-worker'}
+                    or model == 'planner' and direct_main['active']):
                 msg['content'] = EXPECTED
             elif model == 'planner':
                 received = [m['content'] for m in messages if m.get('role') == 'tool']
@@ -508,11 +533,7 @@ def main():
         proc, record = run('native', [exe, 'chat', '--provider', 'custom', '--base-url',
                                      env['OPENAI_BASE_URL'], '-m', 'planner',
                                      '-s', 'advanced-router-orc', '-t', 'advanced_router',
-                                     '-Q', '-q', ('/advanced-router-orc --native Produce two independent '
-                                     'reports: explain supplied API behavior and review its risks. '
-                                     'Use two appropriately qualified Tasks and return both results.' if args.multi
-                                     else '/advanced-router-orc --native Return ' +
-                                     EXPECTED + ' only; do not use tools.')])
+                                     '-Q', '-q', public_prompt(multi=args.multi, natural=args.natural)])
         ledger = snapshot(ledger_path)
         save('ledger.json', ledger)
         result = checks(record, proc.stdout, events, ledger, parity)
@@ -579,6 +600,18 @@ def main():
                 save(label + '-checks.json', fitted)
                 result.update({label.replace('-', '_') + '_' + key: value
                                for key, value in fitted.items()})
+        if args.simple:
+            direct_main['active'] = True
+            before = snapshot(ledger_path)
+            start = len(events)
+            simple_proc, simple_record = run('simple', [exe, 'chat', '--provider', 'custom',
+                '--base-url', env['OPENAI_BASE_URL'], '-m', 'planner', '-s', 'advanced-router-orc',
+                '-t', 'advanced_router', '-Q', '-q', public_prompt(natural=True)])
+            after = snapshot(ledger_path)
+            simple = simple_checks(simple_record, simple_proc.stdout, events[start:], before, after)
+            save('simple-checks.json', simple)
+            result.update({'simple_' + key: value for key, value in simple.items()})
+            direct_main['active'] = False
         if args.controls:
             control_path = output / 'history-controls.py'
             control_path.write_text(bootstrap + control_script(

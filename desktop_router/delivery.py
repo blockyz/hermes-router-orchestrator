@@ -361,7 +361,11 @@ def invocation_text(value):
 
 
 def native_requested(value):
-    return invocation_text(value).split(maxsplit=2)[:2] == [COMMAND, "--native"]
+    """Natural-language opt-in uses native delivery; explicit legacy flags do not."""
+    parts = invocation_text(value).split(maxsplit=2)
+    if len(parts) < 2 or parts[0] != COMMAND:
+        return False
+    return parts[1] == '--native' or not parts[1].startswith('--')
 
 
 def explicit(value):

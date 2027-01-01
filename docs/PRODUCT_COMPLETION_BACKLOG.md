@@ -2,6 +2,27 @@
 
 Baseline: `d507684650124314089da8c40c04a8eda63431da`, `master`, canonical `X:/hermes-router-orchestrator`. This is a dependency/acceptance backlog, **not a passed-test count or readiness percentage**. [Current status](PROJECT_STATUS.md) · [owner checkpoint](../note.md) · [product target](PRODUCT_DEFINITION.md) · [execution contract](PRODUCT_CONTRACT.md).
 
+## Owner-visible acceptance matrix — current authority
+
+The permanent ownership directive extends the delivery outcomes below. Verdicts are scoped, not percentages; code availability or a synthetic Main's prewritten plan is not live natural-language intelligence. Evidence artifacts are under canonical `data/verification`; current implementation source is `315564a`, publication checkpoint `ddccda0`.
+
+| ID | User-visible outcome | Current verdict | Evidence and precise remaining boundary |
+|---|---|---|---|
+| E2E-01 | Simple natural-language request stays with original Main | CONTROLLED E2E VERIFIED | `native-cli-05e53f72384f` simple: one original Main request, no tool result/child/new execution rows. Synthetic decision, not live classification quality. |
+| E2E-02 | Main decomposes complex natural language appropriately | CONTROLLED E2E VERIFIED | `native-cli-facc93f4a8e8`: synthetic Main emits two independent Tasks; real decomposition quality/live Main NOT TESTED. |
+| E2E-03 | Qualified selection from actual inventory/restrictions/scoring | COMPONENT VERIFIED | Existing Scheduler/native inventory and exact-route gates; contained CLI uses synthetic evidence. No new empirical scoring or live inventory qualification. |
+| E2E-04 | Genuine bounded ONE_SHOT | BLOCKED | `bounded-experiment-a37301e7f847`: ctx.llm.complete A503×3 then Main despite empty fallback. Prepare reversible source-only compatible adapter; installing changes to core/profile needs approval. |
+| E2E-05 | Native AGENTIC with required tools | COMPONENT VERIFIED | Public CLI native delivery controlled verified; tool-less transport fixture alone does not verify required native tools. Tool/capability checks have component coverage. |
+| E2E-06 | HYBRID dependencies preserve accepted outputs | BLOCKED | Sequential AGENTIC and dependency refusal/component positive verified; genuine bounded route and authoritative acceptance/settlement still absent. |
+| E2E-07 | Native retries, qualified specialists, original Main handback | IN PROGRESS | Experiments A/B show A503×3 → B and Main delivery; B chain static, no fresh fallback admission. Legacy same-model main_worker child is not original-session handback. UNKNOWN remains fenced. |
+| E2E-08 | History matches attributable execution | CONTROLLED E2E VERIFIED | `native-cli-facc93f4a8e8`: per-Task identities, results/hashes and UNKNOWN holds; hidden sends/usage/settlement remain explicitly unknown. No complete telemetry claim. |
+| E2E-09 | Parallel/queue respects capacity/concurrency | COMPONENT VERIFIED | Retained Scheduler/concurrency tests; current public native slice sequential, parallel/continuation integration unverified. |
+| E2E-10 | Install/start/use public Windows CLI Skill | CONTROLLED E2E VERIFIED | Fresh isolated installed byte parity and public CMD multi/review/fit/refusal/history. Normal profile was not updated or activated. |
+| E2E-11 | Fresh session recovers responsibility/product/state | COMPONENT VERIFIED | `ownership-context-probe.json`: exact installed fresh-process loader includes full AGENTS, six checks true, no truncation/model call. Nine probe tests include override/missing/truncation/scanner negatives. Live model compliance and conversational resumption NOT EXERCISED. |
+| E2E-12 | Ordinary real-world objective without manual orchestration | IN PROGRESS | Plain natural-language Skill ingress now passes contained public CMD multi-task and direct-Main controls (`native-cli-05e53f72384f`); ordinary real-world live workflow remains unverified. Puzzle-brick remains Skill-only; no substitute edits. |
+
+Allowed verdicts: NOT IMPLEMENTED, IN PROGRESS, COMPONENT VERIFIED, CONTROLLED E2E VERIFIED, LIVE E2E VERIFIED, BLOCKED. No LIVE E2E VERIFIED outcome is claimed by this increment. Main-last below refers to retained historical component behavior where it says main_worker; the clarified target is actual original-session responsibility handback, with safety/authorization intact.
+
 ## Acceptance and confidence
 
 Product Complete requires the coherent installed public Skill workflow, not a green component suite. Native Windows `hermes.exe` through CMD/PowerShell is the acceptance surface; Desktop, Docker and WSL are not required. Preserve the session Main. The puzzle-brick site is only a Skill fixture: no direct implementation or substitute agent edits count.

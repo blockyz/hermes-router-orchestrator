@@ -125,6 +125,29 @@ def test_requirements_is_opt_in_public_harness_option():
     assert '--requirements' in proc.stdout
 
 
+def test_natural_public_prompt_does_not_require_internal_adapter_or_contract():
+    prompt = cli.public_prompt(multi=True, natural=True)
+    assert prompt.startswith('/advanced-router-orc ')
+    assert '--native' not in prompt
+    assert 'contract' not in prompt and 'JSON' not in prompt
+    assert 'two independent' in prompt
+    assert '--native' in cli.public_prompt(multi=True, natural=False)
+
+
+def test_simple_main_evaluator_rejects_hidden_worker_or_tool_use():
+    events = [{'model': 'planner', 'messages': []}]
+    before = {'native_bridge_attempts': {'rows': []}}
+    assert all(cli.simple_checks({'exit_code': 0}, cli.EXPECTED, events, before, before).values())
+    assert not cli.simple_checks({'exit_code': 0}, cli.EXPECTED,
+        events + [{'model': 'worker'}], before, before)['main_only_inference']
+    events[0]['messages'] = [{'role': 'tool', 'content': 'hidden'}]
+    assert not cli.simple_checks({'exit_code': 0}, cli.EXPECTED,
+        events, before, before)['no_tool_results']
+    after = {'native_bridge_attempts': {'rows': [{'state': 'LAUNCH_INTENT'}]}}
+    assert not cli.simple_checks({'exit_code': 0}, cli.EXPECTED,
+        [], before, after)['no_new_execution_rows']
+
+
 def test_success_means_delivery_not_settlement_or_acceptance():
     ledger, events = fixture()
     assert all(cli.checks({'exit_code': 0}, cli.EXPECTED + '\n', events,
