@@ -34,6 +34,8 @@ Current verification and operator references:
 
 - [Repository quickstart and architecture](../README.md) — offline checks, contained native CLI fixture, live limitations and license status
 - [Offline Windows smoke CI](../.github/workflows/offline-checks.yml) — limited provider-free checks, not full CLI/live acceptance
+- [Native required-tool experiment](../scripts/native_tool_experiment.py) — contained public Windows CLI actual read_file/continuation/delivery; synthetic models, UNKNOWN settlement
+- [Bounded compatibility proposal](../desktop_router/native_bounded.py) and [read-only probe](../scripts/native_bounded_adapter_probe.py) — explicit unsupported dispatch; not a working ONE_SHOT adapter
 - [Installed context continuity probe](../scripts/project_context_probe.py) — provider-free fresh-process loader/precedence/truncation checks; not live session compliance
 - [Compact resume checkpoint](../note.md) — current decisions and unresolved effects; complete previous chronology remains in Git at the revision named there
 
