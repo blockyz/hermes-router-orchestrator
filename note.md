@@ -22,7 +22,7 @@
 - native A/B و bounded آزمایش قبلی تکرار نشد: chain fallback static، admission تازه نیست؛ bounded A503×3 سپس Main، isolation رد. ONE_SHOT/HYBRID BLOCKED؛ stream workaround parity ندارد. upstream#181146 دوباره read-only بررسی شد: OPEN، بدون پاسخ جدید producer معتبر.
 - increment جاری: required_context_tokens/output/repository داخل profile.constraints در native intake qualification را دور می‌زد؛۱۳ RED بازتولید، اکنون هر دو ورودی با مقدار سخت‌گیرانه‌تر و حفظ constraints معتبر می‌شوند. single/batch، conflict، invalid، exact proof و zero-send/rows تست شد. گیت161pass/16.89s و runtime635pass/127.29s در native-constraint-fit-final.xml و native-constraint-runtime-final.xml؛ Ruff/links179/0 موفق.
 - CMD تازه `python3 scripts/native_cli_acceptance.py --constraint-requirements --controls --handback --simple` exit0، native-cli-052b36244b89. pilot7806bd5c1a7e شکست evaluator: objective echo با token موفقیت اشتباه می‌شد؛ summary/output واقعی سنجیده و regression افزوده شد. synthetic؛ acceptance UNVERIFIED، settlement UNKNOWN؛ هیچ release/replay.
-- **عمل بعد:** گیت docs/installed/entry و publication بسته جاری؛ سپس bounded seam/producer معتبر و مسیرهای مستقل T3. core/profile/live فقط با مجوز؛ Product Complete:NO؛98% NOT_ESTABLISHED.
+- انتشار9720fefb9995f6f2d0206036c04077e6a3e6070c روی origin/master و tree پاک تأیید؛ CI53167358349 موفق. **عمل بعد:** bounded seam/producer معتبر و مسیرهای مستقل T3؛ گیت تازه نیازسنجی بسته شد، نه PC2–PC7. core/profile/live فقط با مجوز؛ Product Complete:NO؛98% NOT_ESTABLISHED.
 
 ## باقی‌مانده واقعی
 
