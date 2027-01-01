@@ -1,10 +1,24 @@
 [Contract](PRODUCT_CONTRACT.md) · [Status and scope](PROJECT_STATUS.md)
 
-Received final HTTP 500/503 is a failed, counted invocation. Preserve evidence and Task Contract, exclude route/pool and request fresh Scheduler selection. After Specialist exhaustion evaluate authorized, admitted sealion coding as final main_worker, never recursively. Timeout after possible send remains UNKNOWN_OUTCOME; never blindly redispatch.
+Current session Main handles simple work directly without a Worker or classifier. Complex work uses justified Tasks/stages and the shared task-qualified Scheduler across ONE_SHOT/AGENTIC/HYBRID. Main is a session assignment, not a fixed alias or execution mode. ONE_SHOT excludes an autonomous loop, not native retries or qualified fallback.
+
+Hermes owns native retries, timeouts, backoff, lifecycle, tools and permissions. Router adds no retry engine, execution deadline, default output ceiling or iteration budget. Explicit user/native settings and real Provider/Model/protocol limits remain binding. After definitive native failure/exhaustion with safe settlement, or independently verified content rejection with safe settled effects, Scheduler may select the next qualified Route under the same Task Contract and fresh admission. Content rejection needs no transport exhaustion and excludes only the producing Route, not healthy pool siblings; preserve prior exclusions. After Specialist exhaustion evaluate the pinned session Main once, only with trusted authorization, compatibility and admission. A received final 500/503 counts as failed exposure, not independent exhaustion/settlement proof. UNKNOWN sends/effects never authorize replay; observation timeouts, native terminal status and TTL alone do not settle them.
+
+The connected public native implementation remains a single AGENTIC Task; authoritative production settlement/exhaustion, public ONE_SHOT/HYBRID and qualified fallback are not established. Tests listed below concern historical fixture mechanisms, not those missing public guarantees. Product Complete: NO. Required acceptance is public native Windows CLI in CMD/PowerShell, not Desktop or direct Python; live qualification and activation are separate.
 
 # Test and Failure Matrix
 
-**Date:** 2026-12-24
+**Historical snapshot date:** 2026-12-24. The 22 rows and totals below preserve that report's original test-name/PASS claims, not independently refreshed current-tree results. Some references may have moved or describe older fixture paths. Do not infer native lifecycle ownership, public CLI acceptance, complete coverage or readiness from them. The unchanged original is available via `git show 3e112550873fe840bf3b88d550a7f165a9c8749f:docs/failure-matrix.md`.
+
+## Current required recovery checks (not a PASS list)
+
+- Same-route retries/timeouts remain native with Router fallback disabled; definitive native exhaustion and whole-attempt settlement are separate trusted facts.
+- Settled, independently verified content rejection can select another qualified Route without transport exhaustion, excluding only its producer, retaining healthy pool siblings and all earlier exclusions.
+- UNVERIFIED acceptance or UNKNOWN sends/effects blocks replay, release and fallback even after native success/failure, observation timeout, cancellation or TTL.
+- Scheduler preserves the Task Contract and obtains fresh admission; pinned session Main is last compatible candidate once, only with trusted authorization.
+- Direct simple Main, all modes, >=5 effective-RPM AGENTIC floor, compatible low-RPM ONE_SHOT, dependencies, queue/wait, SQLite accounting and installed public CLI require separate current evidence. Hidden sends remain UNKNOWN unless verified; known hard physical-send limits need an enforcing Route path.
+
+## Historical reported matrix
 
 ## Critical Scenarios
 
@@ -33,7 +47,7 @@ Received final HTTP 500/503 is a failed, counted invocation. Preserve evidence a
 | 21 | No repeated successful side effects after reporting/delivery failure | `orchestrator/tests/test_durable_idempotency.py` | `TestNoRepeat::test_no_repeated_side_effects` | TEST-VERIFIED | PASS |
 | 22 | Safe parallelism and dependency/conflict handling | `router/tests/test_grant_concurrency.py` | `TestSafeParallelism::test_safe_parallel_admission` | TEST-VERIFIED | PASS |
 
-## Coverage Summary
+## Historical reported coverage summary
 
 - **Total critical scenarios:** 22
 - **TEST-VERIFIED:** 22
@@ -42,6 +56,6 @@ Received final HTTP 500/503 is a failed, counted invocation. Preserve evidence a
 
 ## Notes
 
-- All 22 critical scenarios are covered by executed automated tests.
+- The 2026-12-24 report claimed all 22 listed scenarios were covered by executed automated tests; this cleanup does not rerun or independently certify that claim.
 - Scenario 18 (Contract-preserving fallback) is additionally verified by TLA Model B.
 - All tests are deterministic and do not require live provider calls.

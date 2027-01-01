@@ -48,7 +48,9 @@ The selected home's `skills/model-routing-policy/registry.json` must contain rev
 
 Fresh operator snapshot allocations must reflect a separately authorized local call envelope, with a source, observed timestamp, remaining calls, RPM and concurrency. Snapshot evidence expires after 300 seconds; cold CLI startup can outlast it. An explicitly reviewed `allocation_type:"rolling-local"` is instead a standing local rate/concurrency policy, not a claim of remaining upstream quota; current route/config projection and atomic ledger limits are still required. Never refresh an active request's allocation or use a new alias to escape uncertainty. Provider headroom is UNKNOWN unless independently observed. Shared groups coordinate aliases, not unrelated clients outside this ledger.
 
-## Approved project edits
+## Historical approved-project fixture controls — not native product policy
+
+The following numbers and check_fix/project rules describe only the retained legacy fixture implementation. They are defects/adapter limits, not recommended production settings, native defaults or universal acceptance requirements. Do not use them to constrain the general native lane.
 
 For large approved projects use `--run-budget 500` and verify the Gateway has loaded the synced plugin before dispatch. The managed window is 360 seconds (150 per large writer call, 100 for smaller siblings), subprocess 395, grant TTL 420, Host turn 480. These are ceilings, not capacity grants. After sync, restart the gateway when idle; do not interrupt a live session. Never replay an uncertain send.
 
@@ -64,7 +66,7 @@ The planner supplies `task` and `contract` only. `contract.tasks` contains exact
 
 ## Evidence and recovery
 
-The active home's `advanced-router-runtime/router.db` records host_runs, task_history, reservations and managed receipts. Inspect using `/model-intelligence {"inspect_run":"<run_id>"}` or `{"latest_run":true}`. Inspection includes a finite-code `diagnostics` summary with counts, admission blockers and next action, without copying raw error text. `PROHIBITED_UNKNOWN_OUTCOME` / `RECONCILE_WITHOUT_REPLAY` means preserve exposure and obtain authoritative reconciliation; it never authorizes a resend. No accepted output is substituted for a failed managed turn. NULL report or uncertain dispatch means no replay. A CONSUMED reservation means local accounting, not accepted content. A successful delivery requires passed check_fix, matching final candidate, guarded file delivery and Host receipt validation. Preserve rejected outputs and errors; do not grade them as successful transport alone.
+The active home's `advanced-router-runtime/router.db` records host_runs, task_history, reservations and managed receipts. Inspect using `/model-intelligence {"inspect_run":"<run_id>"}` or `{"latest_run":true}`. Inspection includes a finite-code `diagnostics` summary with counts, admission blockers and next action, without copying raw error text. `PROHIBITED_UNKNOWN_OUTCOME` / `RECONCILE_WITHOUT_REPLAY` means preserve exposure and obtain authoritative reconciliation; it never authorizes a resend. No accepted output is substituted for a failed managed turn. NULL report or uncertain dispatch means no replay. A CONSUMED reservation means local accounting, not accepted content. For the legacy project fixture only, delivery requires passed check_fix, matching final candidate, guarded file delivery and Host receipt validation; general native acceptance follows its Task criteria, not check_fix. Preserve rejected outputs and errors; do not grade them as successful transport alone.
 
 ## Installed trusted operator console
 

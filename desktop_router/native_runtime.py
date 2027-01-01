@@ -1,4 +1,5 @@
 """Native Scheduler bridge: trusted route metadata, no provider calls or retry engine."""
+import hashlib
 import json
 import sqlite3
 from contextlib import closing
@@ -114,7 +115,10 @@ def execute_native(service, scheduler, bindings, *, db_path, job, parent, object
                                        settlement_verifier=settlement_verifier,
                                        exhaustion_verifier=exhaustion_verifier,
                                        provider_normalization=route.get('provider_normalization'))
-        outcome = bridge.run(binding, objective, context=native_context)
+        contract_hash = hashlib.sha256(json.dumps(
+            asdict(contract), ensure_ascii=False, sort_keys=True).encode()).hexdigest()
+        outcome = bridge.run(binding, objective, context=native_context,
+                             task_contract_hash=contract_hash)
     except BaseException:
         scheduler.mark_unknown_outcome(rid)
         raise
@@ -133,12 +137,13 @@ def execute_native(service, scheduler, bindings, *, db_path, job, parent, object
 
 def execute_native_recovery(service, scheduler, bindings, *, contract, main_model=None,
                             allow_main=False, attempt_id='native-1', **kwargs):
-    """Scheduler fallback only after independent settled native exhaustion.
+    """Scheduler fallback after settled native exhaustion or trusted content rejection.
 
     Trusted application entry, not a public JSON permission. Production has no
     authoritative receipt producer yet; absent callbacks therefore stop after
     one native lifecycle. This loop never retries a route, infers exhaustion or
-    alters native retry settings. Failed pools are conservatively excluded.
+    alters native retry settings. Transport-failed pools are conservatively excluded;
+    content rejection excludes only its producing route.
     A shallow Scheduler copy retains its live state provider without mutating
     the caller's policy. Historical eligibility never authorizes restart replay.
     """
@@ -174,10 +179,16 @@ def execute_native_recovery(service, scheduler, bindings, *, contract, main_mode
         outcome = execute_native(service, routing, bindings, contract=deepcopy(checked),
                                  attempt_id=current_attempt, **kwargs)
         if (checked.fallback_policy != 'exhaust' or not isinstance(outcome, RuntimeOutcome)
-                or outcome.execution_status != 'FAILED'
-                or outcome.settlement_status != 'SETTLED'
-                or outcome.exhaustion_status != 'CONFIRMED'
-                or outcome.fallback_eligible is not True):
+                or outcome.settlement_status != 'SETTLED'):
+            return outcome
+        # A trusted semantic rejection is definitive without exhausting native
+        # transport retries. Settlement is still mandatory for safe re-execution.
+        rejected = (outcome.execution_status == 'SUCCEEDED'
+                    and outcome.acceptance_status == 'REJECTED')
+        exhausted = (outcome.execution_status == 'FAILED'
+                     and outcome.exhaustion_status == 'CONFIRMED'
+                     and outcome.fallback_eligible is True)
+        if not (rejected or exhausted):
             return outcome
         # Recover the exact admitted identity from durable intent, never model
         # output or mutable native metadata. The result alone grants nothing.
@@ -188,8 +199,9 @@ def execute_native_recovery(service, scheduler, bindings, *, contract, main_mode
                                     'pending', 'pending', 'pending', kwargs['parent']).correlation
         record = next(row for row in read_native_history(kwargs['db_path'])
                       if row['correlation'] == correlation)
-        if (record['state'] != 'FAILED' or record['settlement_status'] != 'SETTLED'
-                or record['exhaustion_status'] != 'CONFIRMED'
+        if (record['state'] != outcome.execution_status or record['settlement_status'] != 'SETTLED'
+                or record['acceptance_status'] != outcome.acceptance_status
+                or record['exhaustion_status'] != outcome.exhaustion_status
                 or record['settlement_evidence_hash'] != outcome.settlement_evidence_hash) or (
                 record['exhaustion_evidence_hash'] != outcome.exhaustion_evidence_hash):
             return outcome
@@ -201,10 +213,14 @@ def execute_native_recovery(service, scheduler, bindings, *, contract, main_mode
             return outcome
         if failed[0] == main_model:
             return outcome  # Main is final; never recurse.
-        routing.rejected_pools.add(failed[1])
+        # Rejected content does not establish a provider/shared-pool failure.
+        # Exclude the producing route only; genuine native failures retain the
+        # conservative pool exclusion until typed failure classification exists.
+        if not rejected:
+            routing.rejected_pools.add(failed[1])
         remaining = tuple(m for m in routing.inventory_order if m != failed[0])
         routing.inventory_order = remaining or ('__no_authorized_native_candidate__',)
-        routing.excluded = (failed[0], failed[1])
+        routing.excluded = None if rejected else (failed[0], failed[1])
         number += 1
 
 

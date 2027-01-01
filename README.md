@@ -7,7 +7,8 @@ Optional task routing for Hermes: the session Main understands the request, the 
 ```mermaid
 flowchart LR
     U[Explicit Skill request] --> H[Hermes session Main: intent and planning]
-    H --> S[Scheduler: qualified route selection]
+    H -->|Simple| D[Main executes directly]
+    H -->|Complex justified Tasks| S[Scheduler: task-qualified routes and modes]
     S --> C[Resource Coordination: admission]
     C --> N[Hermes native lifecycle: tools and retries]
     N --> L[(SQLite evidence)]

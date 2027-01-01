@@ -27,6 +27,7 @@ Historical reports, dated checkpoints, source snapshots and engineering evidence
 
 Current verification and operator references:
 
+- [Owner-flow reconciliation](OWNER_FLOW_RECONCILIATION.md) — descriptive intake, safe semantic-rejection fallback, contract fingerprint and mode-local tool evidence; current affected/installed-CMD checks and open product gaps
 - [Execution ownership and timeout audit](EXECUTION_OWNERSHIP_TIMEOUT_AUDIT.md) — nine-question inventory, observation-only wait and native deferred-worker component reproduction
 
 - [Repository quickstart and architecture](../README.md) — offline checks, contained native CLI fixture, live limitations and license status

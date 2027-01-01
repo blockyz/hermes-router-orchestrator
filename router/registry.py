@@ -348,7 +348,9 @@ def managed_evidence(row, *, mode=None):
             return None
         row = {**row, "verified_method": mode,
                "verified_capability": proof.get("capability"),
-               "evidence_source": proof["source"]}
+               "evidence_source": proof["source"],
+               # Tool qualification belongs to this mode, not the primary one.
+               "tool_calling": proof.get("tool_calling")}
     mode = row.get("verified_method")
     source = row.get("evidence_source")
     if not (row.get("managed_worker") is True and row.get("enabled") is True

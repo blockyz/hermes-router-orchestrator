@@ -1,6 +1,18 @@
 [Contract](PRODUCT_CONTRACT.md) · [Status and scope](PROJECT_STATUS.md)
 
-> **Supplemental legacy reference, not current execution instructions.** [Product definition](PRODUCT_DEFINITION.md), [contract](PRODUCT_CONTRACT.md) and [current status](PROJECT_STATUS.md) govern. Desktop gates, phase-specific restrictions, fixed Main aliases, external checkout instructions and reported-but-unreproduced findings below describe older targets/revisions only; they do not override CLI-only acceptance, session-bound Main or the single canonical checkout. [Original bytes and migration record](DOCUMENTATION_MIGRATION.md) are preserved. No readiness or execution claim is refreshed by this label.
+> **Supporting design reference, not implementation acceptance.** [Product definition](PRODUCT_DEFINITION.md) and [contract](PRODUCT_CONTRACT.md) govern; [current status](PROJECT_STATUS.md) records verified implementation. Historical findings below remain explicitly historical. [Original bytes and migration record](DOCUMENTATION_MIGRATION.md) are preserved. Acceptance is native Windows Hermes CLI in CMD/PowerShell, not Desktop.
+
+## Settled flow and ownership
+
+The current session Main completes simple requests directly, without a Worker or extra classification/aggregation call. Complex work is decomposed only for justified deliverables, dependencies, capabilities or acceptance boundaries. Select ONE_SHOT/AGENTIC/HYBRID per Task from the prepared exact Model/Provider/Route inventory; Scheduler applies task-qualified eligibility before approved scoped preference. AGENTIC needs >=5 effective RPM plus capability evidence; roughly 1 RPM may serve compatible ONE_SHOT work. Logical parallelism remains separate from physical capacity and queueing.
+
+Hermes alone owns execution timeouts, native retries, Retry-After/backoff, connection/stream recovery, tools, workspace/permission decisions and termination; native retries do not depend on Router fallback consent. Router has no independent retry engine, request-type whitelist, generation-token ceiling, iteration/deadline defaults or workspace/permission system. Native safety, explicit user settings and real Provider/Model/protocol limits still apply. Admission estimates are not generation limits.
+
+Definitively failed/exhausted native execution, or trusted content rejection of a settled result, may enter qualified Scheduler fallback under the unchanged Task Contract. Content rejection does not require transport retry exhaustion and excludes its producing Route, not a healthy shared pool. Exclude failed routes/pools as required; session Main is last, explicitly authorized, freshly admitted and non-recursive. Observation timeout, disconnect, elapsed time or native terminal status alone cannot establish exhaustion, settlement, release or replay safety. UNKNOWN sends/effects remain fenced. Admit launches/exposed invocations and label hidden-send coverage UNKNOWN; known hard physical-send limits require route-specific native/provider/transport enforcement.
+
+SQLite retains attributable Job/Task/Attempt/invocation, exact Model/Provider/Route, admission/grant, usage, timing, failures, recovery lineage, settlement and acceptance. Keep input/output ACTUAL/ESTIMATED/UNKNOWN separate; never erase failed costs. Do not reconstruct native transcripts or journal every Tool effect. Initial sourced documentary assessment and existing accepted evidence are valid inputs under unchanged v1.0 formulas; missing empirical evidence stays UNKNOWN/INDETERMINATE. Later review is explicit/on-demand, with no automatic scoring, promotion or activation; shadow mode is not a prerequisite.
+
+Only explicit `/advanced-router-orc` checks the external plugin/tool dependency; absence is a clear prerequisite diagnostic, not a substitute implementation or global Host gate. Ordinary inference is unchanged.
 
 # Hermes Router & Orchestrator — Detailed Target Architecture
 
@@ -36,19 +48,19 @@ The runtime must converge on one canonical validated Contract across Planner, Sc
 - compatible Execution Modes;
 - dependencies and resource-access profile;
 - deadline/latency constraints when supplied;
-- token/resource budget when policy supports it;
+- token/resource constraints only when explicitly supplied or required by actual native/provider limits;
 - cancellation and reconciliation semantics where applicable.
 
 These are target-contract fields, not proof that all currently exist. Conversion code must not silently drop critical requirements. Contract equality across fallback should be tested at the semantic level, including acceptance criteria and allowed side effects.
 
 ## 4. Task-specific route selection
 
-Every Task gets a route appropriate to its own Contract. Do not simply choose the globally strongest model, first available model, cheapest route, largest quota, or previously selected route.
+A simple self-contained request stays with the session Main directly. Each delegated Task gets a route appropriate to its own Contract. Do not simply choose the globally strongest model, first available model, cheapest route, largest quota, or previously selected route.
 
 The decision sequence is:
 
 1. Derive required capability, task class, context, tools, execution mode, constraints, and acceptance requirements from the Task Contract.
-2. Validate requested capability/task-class identifiers; reject or explicitly handle unknown values.
+2. Validate capability/profile metadata for route matching; retain unknown evidence explicitly. A registry taxonomy is not a whitelist of permitted user requests.
 3. Apply hard eligibility: capability evidence, tool/mode support, context/output fit, policy/permission, current Provider/Route state, and other hard constraints.
 4. Exclude ineligible candidates before any preference/ranking step.
 5. Apply only an approved preference policy among eligible candidates under the frozen v1.0 scoring authority linked from PRODUCT_DEFINITION.md. Historical phase labels do not authorize new formulas. If reliable preference evidence is absent, preserve that uncertainty and use only an explicitly approved baseline.
@@ -139,7 +151,7 @@ A Reservation is an internal claim. It does not prove Provider receipt, executio
 
 ## 11. Task/Attempt lifecycle, failure, retry and fallback
 
-Received final HTTP 500/503 is a failed, counted invocation. Preserve evidence and Task Contract, exclude route/pool and request fresh Scheduler selection. After Specialist exhaustion evaluate authorized, admitted session-pinned Main as final main_worker, never recursively. Timeout after possible send remains UNKNOWN_OUTCOME; never blindly redispatch.
+Received final HTTP 500/503 is a failed, counted invocation, not proof that native retries are exhausted. Hermes completes its native retry policy first. Only after definitive native failure/exhaustion and independent settlement does Router preserve the Contract, exclude route/pool as required and request fresh Scheduler selection. After Specialist exhaustion evaluate authorized, admitted session-pinned Main as final main_worker, never recursively. Timeout after possible send remains UNKNOWN_OUTCOME; never blindly redispatch.
 
 Failure classes include rate limit, quota exhausted, Provider unavailable, network before send, timeout before dispatch, timeout after possible dispatch, malformed response, tool failure, acceptance rejection, capability mismatch, context overflow, and no eligible fallback.
 
@@ -155,9 +167,9 @@ Retry/fallback decisions must consider:
 - Task/Job deadline and budget;
 - retry policy and fairness.
 
-A retry creates a new internal Attempt. An ambiguous Attempt must not be blindly redispatched. External at-most-once behavior can only be claimed when Provider idempotency or another reliable external mechanism supports it.
+Each observed native retry retains its own attributable invocation/event identity within its Task/Attempt lineage; it does not authorize a Router resend. A cross-route fallback creates a new Attempt. An ambiguous Attempt must not be blindly redispatched. External at-most-once behavior can only be claimed when Provider idempotency or another reliable external mechanism supports it.
 
-If no safe fallback exists, the Task/Job must reach an explicit state, not remain accidentally active forever.
+If no safe fallback exists, report an explicit blocked/reconciliation state. Monitoring interruption must not force native termination or release unresolved reservations.
 
 ## 12. UNKNOWN and reconciliation
 
@@ -181,7 +193,7 @@ These labels are proposed and require approval before implementation. For a Job,
 
 Cancellation is a request to stop future work; it does not prove in-flight Provider execution stopped. A cancelled Job must stop new dispatch, signal active Agents/Tasks where possible, reconcile in-flight Attempts, and preserve evidence. Crash/restart recovery must distinguish pre-send, post-send ambiguous, and post-result/pre-persist states. Do not automatically redispatch an ambiguous Attempt after restart.
 
-Agentic changes should be isolated or otherwise recoverable. A fallback must know whether the prior Attempt made partial file/workspace changes. Use dedicated workspace/worktree/staging/transaction controls where justified; do not assume a new Agent starts from a clean state.
+Agentic changes should be isolated or otherwise recoverable. A fallback must know whether the prior Attempt made partial file/workspace changes. Use native Hermes authorization and approved recoverability controls where justified; Router must not create a parallel workspace/permission system or require a new worktree. Do not assume a new Agent starts from a clean state.
 
 ## 15. Trace, accounting and reporting
 

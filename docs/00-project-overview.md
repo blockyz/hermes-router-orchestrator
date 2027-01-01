@@ -1,128 +1,46 @@
-[Contract](PRODUCT_CONTRACT.md) · [Status and scope](PROJECT_STATUS.md)
+[Product Definition](PRODUCT_DEFINITION.md) · [Contract](PRODUCT_CONTRACT.md) · [Current status](PROJECT_STATUS.md)
 
 # Hermes Router & Orchestrator — Project Overview
 
-**Audience:** A new engineer, architect, reviewer, or AI agent.  
-**Documentation baseline:** 2026-12-22
+## Purpose and priority
 
-## 1. What problem does the project solve?
+Deliver the best practical task-appropriate accepted quality, then the highest practical speed and most efficient resource use within real Provider, Model, account and Route limits. Quality is not traded away to reduce tokens. Unnecessary planning, decomposition, Workers, retries, context duplication and reporting calls are overhead, not product features.
 
-Hermes can access multiple AI Models and Providers, but selecting a model is only one part of completing a user request. Providers impose different operational limits and behaviors: requests per minute (RPM), tokens per minute (TPM), daily/monthly quotas, concurrency, context/output limits, queueing, cooldowns, timeouts, transient outages, and inconsistent error reporting. Models differ in task capability, tool support, context handling, response quality, speed, and token efficiency. The same model exposed through different Providers can behave like different execution routes.
+A Route is the actual provider mapping, endpoint/deployment, adapter, protocol and serving configuration. Two Routes for the same Model need not have the same capabilities or capacity. Keep exact Model, Provider and Route identities separate.
 
-Without a disciplined routing and orchestration layer, the system can:
+## User flow
 
-- choose a model because it is available rather than suitable;
-- use a multi-call Agentic loop on a route that can only sustain very low RPM;
-- force an unsuitable One-shot execution just to avoid a rate limit;
-- retry a request that may already have executed remotely;
-- consume tokens repeatedly through failed attempts, repeated context, or unnecessary planning;
-- run tasks in parallel while they conflict over files, databases, workspaces, or Provider capacity;
-- fail to enforce Grants or route eligibility consistently across dispatch paths;
-- misrepresent token usage, Provider consumption, or final task acceptance;
-- pass isolated tests while the real Hermes Desktop / Sub-Agent path remains disconnected.
+1. The current session Main handles simple requests directly: no Worker or extra classification call. Main is a session assignment, not an execution mode or fixed model alias.
+2. For genuinely complex work, Main decomposes only for distinct deliverables, real dependencies, different capability needs, independent acceptance or lifecycle boundaries that improve correctness. File count and prompt length alone do not justify a graph.
+3. Choose ONE_SHOT, AGENTIC or HYBRID per Task/stage. The shared task-qualified Scheduler selects among the prepared inventory across modes; there is no independent mode-specific ranking engine.
+4. Hermes owns native agent lifecycle, tools, workspace/permissions, retries, timeouts, backoff and recovery. Router records attributable work, validates managed contracts and applies Scheduler-selected qualified fallback; it adds no competing retry engine, execution deadline, token ceiling or iteration default.
+5. Preserve the Task Contract through all Attempts. After definitive native failure/exhaustion with safe settlement, or independently verified content rejection with safe settled effects, consider the next qualified Route. Content rejection needs no transport exhaustion and excludes only the producing Route, not healthy shared-pool siblings. Preserve earlier exclusions. After Specialist exhaustion, evaluate the pinned session Main once as the final compatible candidate with trusted authorization and fresh admission.
+6. Keep failed and unresolved Attempts in SQLite. UNKNOWN sends/effects remain fenced: elapsed time, native terminal status, local cancellation or TTL alone does not authorize replay, release or fallback.
 
-The project is intended to turn a user request into an accepted result with the best practical use of the Models and Providers actually available.
+ONE_SHOT means no autonomous iterative model-driven loop, not exactly one physical send. Native retries and qualified cross-route fallback do not change that mode. A single Task can be AGENTIC; several justified Tasks may each be ONE_SHOT; HYBRID composes bounded and iterative stages without dropping acceptance or dependencies.
 
-## 2. The three simultaneous goals
+## Eligibility, capacity and safety
 
-1. **Best Practical Quality** — achieve the best task-appropriate result supported by the Task Contract and reliable evidence.
-2. **Maximum Practical Performance** — minimize wall-clock time to a correct, accepted result, including queueing, retries, tool loops, coordination, and aggregation.
-3. **Optimal Resource Consumption** — minimize total token, request, and resource consumption without sacrificing required quality or correctness.
+- Hard task/role/mode capability, tools/protocol, context/output, permissions and acceptance requirements precede preference and live admission.
+- AGENTIC requires at least 5 effective available RPM at the strictest applicable Provider/account/Model/Route/shared-pool/local limit, plus separate evidence of Agentic capability. About 1 RPM may serve compatible ONE_SHOT work; do not split work or weaken acceptance to evade limits.
+- RPM, TPM, concurrency, quotas/reset, protected capacity and UNKNOWN exposure are distinct. A reservation is not proof of upstream receipt, usage or billing. Published maximum capacity is not current account headroom.
+- Logical parallelism depends on dependencies, conflict safety, isolation and aggregation. Physical concurrency depends on admission. Queue/wait rather than rewriting the graph or bypassing capacity. Revalidate exposed invocations and continuations; hidden-send coverage remains UNKNOWN unless demonstrated. Known hard physical-send limits require an enforcing native/provider/transport path for that Route.
+- Missing evidence stays UNKNOWN/CONFLICTING, never zero or unlimited. Continue deterministic implementation despite documentation gaps without claiming live qualification.
 
-These goals must be optimized jointly under real constraints. The objective is not to minimize the token count of one call; it is to minimize expected total resources per accepted result. Total consumption includes failed attempts, repeated context, Agentic steps, Sub-Agent calls, retries, fallback, planning, coordination, and aggregation, without double counting Provider-reported totals.
+## Evidence and intelligence
 
-“Best use of Provider inventory” does **not** mean forcing every Provider to receive traffic or exhausting available quota. Use a Provider only when its route is eligible and appropriate. Preserve scarce capacity for Tasks where it adds value; idle quota is preferable to an unnecessary or unsuitable call.
+SQLite retains minimum sufficient redacted Job/Task/Attempt/invocation attribution, modes, routes, admission, retry/fallback lineage, timings, acceptance and settlement. Separate input/output usage as ACTUAL, ESTIMATED or UNKNOWN; include failed work without double counting. Reports come from stored evidence, not an extra model call.
 
-## 3. The central user value
+Initial inventory assessment uses sourced documentation and applicable existing evidence under the [frozen scoring contract](Hermes-Initial-Model-Intelligence-Scoring-Contract-v1.0.md) and [adoption guide](06-model-provider-intelligence-and-scoring.md). Documentation coverage is not model quality or live capacity. Later improvement is explicit/on-demand; no automatic rescoring, promotion or dispatch. Shadow mode and full empirical calibration are not initial prerequisites. The exact [15 principles](advanced-router-bible.md) and scoring mathematics remain unchanged.
 
-The system should make the following practical outcomes possible:
+## Acceptance and present limitation
 
-- One Task by default; Main is final fallback only.
-- A complex request is decomposed only when there are genuinely distinct deliverables, dependencies, capability needs, acceptance boundaries, or lifecycle boundaries.
-- Every Task receives its own suitable Model/Provider Route and execution method.
-- A multi-Task request can combine One-shot, Agentic, and Hybrid Task execution.
-- A model/Provider with a strict limit such as 1 RPM is not blindly used for an Agentic loop that requires many calls.
-- One-shot is used as an alternative only when the same Task Contract can be completed in one call with the required quality and acceptance conditions.
-- Independent work is parallelized only when safe; Provider capacity controls actual dispatch concurrency separately.
-- Failure handling preserves the Task Contract and does not blindly repeat ambiguous execution.
-- The final report accurately describes completion and distinguishes actual, estimated, and unknown resource evidence.
-- A later offline Scoring system can use qualified evidence to improve task-specific route preferences without taking authority from Scheduler.
+Only explicit `/advanced-router-orc` use checks the external plugin through `advanced_router_run`, including deferred discovery. If absent, name `advanced-router-orc`, offer installation on request and stop managed work. Ordinary inference is unchanged; no replacement plugin or global Host gate is required.
 
-## 4. What is being built: two systems and an offline bridge
+Required user-facing acceptance is public native Windows Hermes CLI in CMD/PowerShell and the installed Host path, not Desktop, Docker, WSL or a direct Python harness. Prove direct Main, justified decomposition, all modes, capacity/queue/dependencies, qualified fallback, Main-last, UNKNOWN no-replay, durable reports and permissions separately.
 
-### System 1 — Routing & Orchestration
+The connected public native path remains a single AGENTIC Task. Authoritative whole-attempt settlement/exhaustion production, public ONE_SHOT/HYBRID and qualified native fallback are not established. Component tests and historical fixture successes do not close those gaps. **Product Complete: NO; 98% readiness NOT_ESTABLISHED.** See current status for exact evidence.
 
-Hermes owns intent, planning, contract creation and agent lifecycle. Managed Runtime validates and enforces execution through one Scheduler and Resource Coordination.
+## Historical provenance
 
-### System 2 — Model Intelligence & Scoring
-
-On-demand Model Intelligence explains durable outcomes and advises on qualified preferences under scoring v1.0. It has no execution authority.
-
-### Pre-4 — Offline design and evaluation
-
-A separate stage, only after Phase 3 is accepted and additional authorization is given. It designs and evaluates the scoring decision architecture offline using a versioned current inventory snapshot, qualified public/operational evidence, controlled simulation, and reproducible scenario suites. It must not consume real Provider quotas or introduce an automatic LLM judge into the ordinary runtime path.
-
-## 5. Why route selection is Task-specific
-
-A single Job may contain:
-
-- a bounded code edit that a capable One-shot model can perform;
-- repository exploration requiring tools and iterative observations;
-- documentation needing writing capability but no code-edit tools;
-- debugging requiring stronger diagnostic capability;
-- result synthesis requiring sufficient context and reliable reasoning.
-
-The system must not assign every Task to the strongest general-purpose model or the first available Provider. It must select a route for the specific Task based on required capability, task class, execution compatibility, evidence, current Provider state, constraints, and resource policy.
-
-A Task can have multiple Attempts without becoming multiple Tasks. A single Task can be Agentic. Several distinct Tasks can each be One-shot. Task count and Execution Mode are independent.
-
-## 6. Why the One-shot path matters for restricted Providers
-
-A 1-RPM route may be unsuitable for an Agentic loop requiring repeated model calls. If a different eligible route can complete the same Contract in one One-shot request, that may reduce elapsed time and total requests. But One-shot is valid only if the Task does not require unavailable tools, iteration, intermediate observations, or side effects that cannot be safely handled in one call.
-
-If One-shot cannot meet the same Contract, the system must select another eligible Agentic route, queue/pacing within the Provider's actual limit, or stop safely. It must not split work artificially merely to evade RPM or pretend a non-tool model can do tool-dependent work.
-
-## 7. What makes this project different
-
-This is not merely:
-
-- a model selector or provider leaderboard;
-- a quota-saving mechanism that sacrifices quality;
-- a forced utilization engine that must use every Provider;
-- an unrestricted parallel task runner;
-- a large observability platform;
-- a runtime LLM-judge pipeline.
-
-It is a task-aware execution system that preserves correctness and quality, uses suitable routes and modes, manages constrained resources, handles ambiguous outcomes conservatively, and keeps only the evidence needed for accountability and future improvement.
-
-## 8. Success criteria
-
-A complete system should demonstrate all of the following:
-
-1. A simple request is one Job/Task/Contract by default, without unnecessary decomposition calls.
-2. Complex requests are decomposed only for substantive reasons and represented as a dependency/resource graph.
-3. The Scheduler filters ineligible routes before any preference ordering.
-4. Different Tasks within one Job can receive different suitable routes and execution modes.
-5. One-shot is selected only when it can satisfy the same Contract and acceptance criteria.
-6. Agentic execution handles tools, loops, context, Sub-Agents, budgets, and failures safely.
-7. Provider and shared-account limits (RPM, TPM, concurrency, quota) are enforced at the right scope.
-8. Retry/fallback produces traceable Attempts and preserves the original Contract.
-9. UNKNOWN results do not become fabricated success/failure or zero usage; unresolved Tasks can leave the active lifecycle through an explicit reconciliation state while unresolved resource holds remain separately represented.
-10. Parallel execution is safe and capacity-aware; if safety is unknown, it is not parallelized.
-11. Acceptance, aggregation, trace, and accounting agree with the actual execution history.
-12. Hermes Desktop really invokes the intended application path and Sub-Agent delegation, proven operationally—not merely by a pasted prompt or mock test.
-13. A separate, reproducible offline assessment compares candidate scoring formulas against a real, versioned inventory and qualified evidence.
-
-## 9. Non-goals and boundaries
-
-- Do not rewrite stable Routing Core without source-backed justification.
-- Do not preserve a defective Core merely to avoid necessary architectural change.
-- Do not implement Scoring Runtime before Phase 4 approval.
-- Do not use an automatic extra LLM judge in the normal request path without a separate approved design.
-- Do not perform real Provider probes, quota discovery, or quota-consuming evaluation during Pre-4 offline work.
-- Do not place mock/simulation values into production Registry or verified evidence.
-- Do not infer Provider execution or usage from an internal reservation.
-- Do not blindly redispatch an ambiguous Attempt.
-- Do not parallelize merely because no direct logical dependency was noticed.
-- Do not weaken a Task Contract to make fallback succeed.
-- Do not write detailed reports or persist full prompts/responses by default without a retention/access policy.
+The previous overview's phase-specific Pre-4 restrictions and Desktop target are historical, not operative instructions. Original prose is retained in Git: `git show 3e112550873fe840bf3b88d550a7f165a9c8749f:docs/00-project-overview.md`. No historical execution result is refreshed by this guide.

@@ -2,6 +2,20 @@
 
 This document defines runtime enforcement obligations for the product described in [PRODUCT_DEFINITION.md](PRODUCT_DEFINITION.md). It is normative for the managed execution boundary. It does not replace Hermes' native planner or Agent lifecycle.
 
+## Governing owner flow — 2027-01-01
+
+The product flow and objective govern architecture and supporting policies, not the reverse:
+
+1. The current session Main executes simple requests directly, without a Worker or extra classification call.
+2. For genuinely complex work, Main decomposes only where justified and selects ONE_SHOT, AGENTIC or HYBRID per Task/stage. Main is a session assignment, never an execution mode.
+3. The shared Scheduler assigns the best task-qualified available Route from the prepared inventory, under applicable evidence, preference and real Provider/Model/account limits.
+4. Hermes owns native retries, timeouts, recovery, tools and permissions. Router adds no execution timeout, token ceiling, iteration cap or competing retry engine. ONE_SHOT means no autonomous agent loop, not one physical attempt: native retries and qualified cross-route fallback do not change its mode.
+5. After definitive native failure/exhaustion, or independently verified content rejection with safe settled effects, Scheduler considers the next qualified Route for that same Task. Content rejection does not require transport retry exhaustion or establish pool exhaustion. After Specialist exhaustion, the pinned session Main is the final compatible candidate, once, with trusted authorization and fresh admission. Never replay uncertain sends/effects.
+6. SQLite retains attributable Tasks, modes, routes, attempts, retries, fallback lineage, work/acceptance, durations and input/output usage (ACTUAL/ESTIMATED/UNKNOWN), including failures and unresolved outcomes. Reports do not require extra model calls.
+7. Initial inventory assessment uses sourced Provider/Model documentation and the existing scoring contract; missing evidence remains explicit, not fabricated. Later, execution reports support an explicit on-demand improvement of that list. Shadow mode, continuous rescoring, automatic promotion and complete empirical calibration are not initial prerequisites.
+
+Optimize accepted quality first, then the highest practical speed and most efficient resource use within real limits. Architecture, plugins, delegation and supporting principles are reviewable when they obstruct this flow; preserve scoring mathematics unless an explicit, evidenced revision is necessary. The advisory report is a list of claims to test against current source, not proof of defects or authority to weaken replay safety. A 98% target requires evidence; it is not inferred from test totals.
+
 ## Execution lifecycle ownership — 2027-01-01 (latest owner correction)
 
 Hermes alone owns execution timeouts, native retries and limits, Retry-After, backoff, connection/stream recovery, worker lifecycle and native termination. Router owns scheduling, model selection, reservation, dispatch, observation, durable history and qualified fallback decisions; it must impose no independent Hermes execution deadline or retry engine.
@@ -100,7 +114,7 @@ Keep logical parallelism in the Task graph even when physical dispatch is serial
 
 ## 7. Retry, fallback and UNKNOWN
 
-Observe Hermes native retries and explicit failure classification without duplicating the native loop. Each physical retry needs attributable invocation evidence and admission. After definitive native retry exhaustion:
+Observe Hermes native retries and explicit failure classification without duplicating the native loop. Each physical retry needs attributable invocation evidence and admission. After definitive native retry exhaustion, or trusted content rejection of a settled result:
 
 1. Preserve prior failure and exposure records.
 2. Exclude the failed Route/shared pool as required.

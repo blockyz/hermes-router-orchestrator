@@ -1,10 +1,22 @@
 [Contract](PRODUCT_CONTRACT.md) · [Status and scope](PROJECT_STATUS.md)
 
-> **Supplemental legacy reference, not current execution instructions.** [Product definition](PRODUCT_DEFINITION.md), [contract](PRODUCT_CONTRACT.md) and [current status](PROJECT_STATUS.md) govern. Desktop gates, phase-specific restrictions, fixed Main aliases, external checkout instructions and reported-but-unreproduced findings below describe older targets/revisions only; they do not override CLI-only acceptance, session-bound Main or the single canonical checkout. [Original bytes and migration record](DOCUMENTATION_MIGRATION.md) are preserved. No readiness or execution claim is refreshed by this label.
+> **Supporting design reference, not implementation acceptance.** [Product definition](PRODUCT_DEFINITION.md) and [contract](PRODUCT_CONTRACT.md) govern; [current status](PROJECT_STATUS.md) records verified implementation. Historical findings below remain explicitly historical. [Original bytes and migration record](DOCUMENTATION_MIGRATION.md) are preserved. Acceptance is native Windows Hermes CLI in CMD/PowerShell, not Desktop.
+
+## Settled flow and ownership
+
+The current session Main completes simple requests directly, without a Worker or extra classification/aggregation call. Complex work is decomposed only for justified deliverables, dependencies, capabilities or acceptance boundaries. Select ONE_SHOT/AGENTIC/HYBRID per Task from the prepared exact Model/Provider/Route inventory; Scheduler applies task-qualified eligibility before approved scoped preference. AGENTIC needs >=5 effective RPM plus capability evidence; roughly 1 RPM may serve compatible ONE_SHOT work. Logical parallelism remains separate from physical capacity and queueing.
+
+Hermes alone owns execution timeouts, native retries, Retry-After/backoff, connection/stream recovery, tools, workspace/permission decisions and termination; native retries do not depend on Router fallback consent. Router has no independent retry engine, request-type whitelist, generation-token ceiling, iteration/deadline defaults or workspace/permission system. Native safety, explicit user settings and real Provider/Model/protocol limits still apply. Admission estimates are not generation limits.
+
+Definitively failed/exhausted native execution, or trusted content rejection of a settled result, may enter qualified Scheduler fallback under the unchanged Task Contract. Content rejection does not require transport retry exhaustion and excludes its producing Route, not a healthy shared pool. Exclude failed routes/pools as required; session Main is last, explicitly authorized, freshly admitted and non-recursive. Observation timeout, disconnect, elapsed time or native terminal status alone cannot establish exhaustion, settlement, release or replay safety. UNKNOWN sends/effects remain fenced. Admit launches/exposed invocations and label hidden-send coverage UNKNOWN; known hard physical-send limits require route-specific native/provider/transport enforcement.
+
+SQLite retains attributable Job/Task/Attempt/invocation, exact Model/Provider/Route, admission/grant, usage, timing, failures, recovery lineage, settlement and acceptance. Keep input/output ACTUAL/ESTIMATED/UNKNOWN separate; never erase failed costs. Do not reconstruct native transcripts or journal every Tool effect. Initial sourced documentary assessment and existing accepted evidence are valid inputs under unchanged v1.0 formulas; missing empirical evidence stays UNKNOWN/INDETERMINATE. Later review is explicit/on-demand, with no automatic scoring, promotion or activation; shadow mode is not a prerequisite.
+
+Only explicit `/advanced-router-orc` checks the external plugin/tool dependency; absence is a clear prerequisite diagnostic, not a substitute implementation or global Host gate. Ordinary inference is unchanged.
 
 # Open Decisions, State Policies, and Numeric Parameters
 
-This document distinguishes target requirements from policy decisions that remain open. It deliberately does not invent production retry/timeout/quota numbers.
+This document distinguishes settled ownership from remaining state-policy details. Native execution controls are not open Router design decisions; no production retry/timeout/quota numbers are invented here.
 
 ## 1. Four independent state domains
 
@@ -72,28 +84,28 @@ A single generic Reservation TTL is not sufficient to answer all these questions
 
 ## 4. Retry, deadline, queue and fairness parameters
 
-All numeric production values remain open pending evidence and user approval:
+The following are ownership/definition questions, not authorization to impose Router defaults. Hermes settings and actual limits already govern native execution:
 
 | Parameter | Required definition |
 |---|---|
-| Maximum Attempts per Task | Bound total execution attempts |
-| Retry cap per failure class | Differentiate rate limit, unavailable, network, tool, acceptance errors |
-| Job-level Attempt budget | Prevent multi-Task retry explosion |
-| Job/Task Token budget | Bound total token consumption including failed attempts and Sub-Agents |
-| Queue wait budget | Maximum wait before re-evaluate/stop |
-| Task/Job deadline | Required by user/system, with explicit priority handling |
-| Retry-After policy | Honor Provider-advertised delay and local pacing |
+| Native retry count / failure-class caps | Hermes-owned; retain attributable events, do not implement another loop |
+| Qualified fallback scope | Exhaust qualified Specialists, then authorized session Main once; fresh admission each time |
+| Explicit user resource constraints | Preserve supplied bounds without adding a Router Job-level attempt ceiling |
+| Token accounting | Retain all attributable consumption; no Router generation-token ceiling or aggregate default |
+| Queue observation interval | Re-evaluate capacity fairly; not an execution deadline or permission to stop native work |
+| Explicit user deadline | Preserve through native settings where supported; no Router execution deadline |
+| Retry-After/backoff | Native Hermes execution ownership; Router observes, not sleeps/resends |
 | Cooldown and quota reset | Route/account/model bucket semantics |
 | Reservation lease/reconciliation | Resource-specific hold/release rules |
 | Retry vs new Task priority | Fairness/deadline/reserved capacity; avoid starvation |
-| Sub-Agent depth/fan-out | Limit recursive delegation and concurrency |
-| Context/iteration budget | Bound Agentic loops without silently dropping Contract constraints |
+| Sub-Agent depth/fan-out | Native Hermes/user settings; physical concurrency separately admitted by actual capacity |
+| Context/iteration limits | Actual Model/Provider/protocol fit and native/user settings; no Router iteration default |
 
 Do not insert arbitrary defaults into Production behavior to close a test gap.
 
 ## 5. Grant policy open decisions
 
-Received final HTTP 500/503 is a failed, counted invocation. Preserve evidence and Task Contract, exclude route/pool and request fresh Scheduler selection. After Specialist exhaustion evaluate authorized, admitted session-pinned Main as final main_worker, never recursively. Timeout after possible send remains UNKNOWN_OUTCOME; never blindly redispatch.
+Received final HTTP 500/503 is a failed, counted invocation, not sufficient evidence of native exhaustion. After definitive native exhaustion and independent settlement, preserve the Task Contract, exclude route/pool as required and request fresh Scheduler selection. After Specialist exhaustion evaluate authorized, admitted session-pinned Main as final main_worker, never recursively. Timeout after possible send remains UNKNOWN_OUTCOME; never blindly redispatch.
 
 Grant dimensions that need a clear Contract include run identity, mode, expiry, task class, invocation budget, allowed tools, and scope. The `consume_grant()` helper is reported to have passed a last-slot concurrent-count test but Task Class support was reported absent. Hook bypass and helper behavior must be tested separately.
 
@@ -114,7 +126,7 @@ Some states are administrative/terminal until changed; others are temporary and 
 
 ## 7. Capability and task-class policy
 
-Validate capability/task-class identifiers against a canonical registry/schema. Unknown input must not silently behave as a supported capability. Distinguish:
+Validate capability/task-class metadata for route matching against a canonical registry/schema, not a whitelist of user request types. Unknown metadata must not silently behave as a supported capability; preserve open-ended user intent and clarify or record unresolved classification where needed. Distinguish:
 
 - invalid/unknown requested capability;
 - known capability unsupported by a Route;

@@ -1,6 +1,6 @@
 [Contract](PRODUCT_CONTRACT.md) · [Status and scope](PROJECT_STATUS.md)
 
-> **Supplemental legacy reference, not current execution instructions.** [Product definition](PRODUCT_DEFINITION.md), [contract](PRODUCT_CONTRACT.md) and [current status](PROJECT_STATUS.md) govern. Desktop gates, phase-specific restrictions, fixed Main aliases, external checkout instructions and reported-but-unreproduced findings below describe older targets/revisions only; they do not override CLI-only acceptance, session-bound Main or the single canonical checkout. [Original bytes and migration record](DOCUMENTATION_MIGRATION.md) are preserved. No readiness or execution claim is refreshed by this label.
+> [Product definition](PRODUCT_DEFINITION.md), [contract](PRODUCT_CONTRACT.md) and [current status](PROJECT_STATUS.md) govern. This plan defines required verification, not a claim that the gates passed. Historical Phase 3/Desktop gates are preserved in Git at `3e112550873fe840bf3b88d550a7f165a9c8749f:docs/05-verification-and-acceptance-plan.md` and the [migration record](DOCUMENTATION_MIGRATION.md); they are not current acceptance instructions.
 
 # Verification and Acceptance Plan
 
@@ -24,9 +24,9 @@ Start from the closest actual application entry path established by source and o
 
 Separately establish concrete Production Adapter implementations and verify request construction, authentication integration (without exposing credentials), response parsing, error/status mapping, timeout, streaming/tool support, quota/rate-limit mapping, and usage evidence. Any real Provider call requires separate explicit authorization and a bounded budget. No Provider probe is authorized by this document.
 
-### Historical Desktop operational E2E — not a current acceptance gate
+### Installed public CLI acceptance
 
-Code-level E2E does not prove Hermes Desktop invokes the path or Advanced Delegation activates a Sub-Agent. The operational test must observe the actual tool invocation, root/child call path, contract/permission propagation, child activation, result return, parent aggregation, cancellation/stop, and final report in a dedicated safe workspace. A manually pasted prompt or a textual claim of delegation is not proof.
+Exercise the public native Windows Hermes CLI in CMD/PowerShell and its installed Host path. Observe actual explicit Skill/tool invocation, native child activation when justified, session-bound Main, route/contract binding, permission propagation, accepted result return and caller delivery. A pasted prompt, help/version check or direct Python harness is not proof. Desktop, Docker and WSL are not required.
 
 ## 2. Mandatory verification categories
 
@@ -40,7 +40,7 @@ Code-level E2E does not prove Hermes Desktop invokes the path or Advanced Delega
 8. Build verification.
 9. Performance evaluation as an additional required dimension.
 
-These categories complement each other. TLA+ does not prove SQLite transaction behavior; Unit tests do not prove app wiring; Fake E2E does not prove the Production Adapter; Hermes Desktop testing does not replace deterministic automation.
+These categories complement each other. TLA+ does not prove SQLite transaction behavior; Unit tests do not prove app wiring; Fake E2E does not prove the Production Adapter; public CLI testing does not replace deterministic automation.
 
 ## 3. Formal verification requirements
 
@@ -69,11 +69,11 @@ At minimum, derive properties for:
 - Reservation/Grant capacity is never oversubscribed under concurrency;
 - UNKNOWN is not converted to SUCCESS/FAILED or zero without evidence;
 - ambiguous Attempts are not blindly redispatched;
-- retry/attempt/job budgets are bounded;
+- Hermes owns retries/timeouts/backoff; explicit user limits and real Provider/Model/protocol limits apply without invented Router execution, token or iteration defaults;
 - each terminal/paused Task has coherent Attempt history;
 - aggregation does not fabricate required output;
 - safe parallel admission respects dependency, conflict, isolation and capacity;
-- simple requests do not incur unnecessary decomposition;
+- simple requests execute directly on session Main with no Worker or extra classifier;
 - shared quota buckets are not double-counted as independent capacity.
 
 ## 5. Critical concurrency and persistence tests
@@ -121,7 +121,7 @@ Transport failure, tool failure, execution failure, and acceptance rejection are
 
 Prove:
 
-- simple request stays one Task by default;
+- simple request stays one Task and executes directly on session Main, without a Worker or extra classifier;
 - one Task can run Agentic without decomposition;
 - multiple Tasks exist only for substantive independent/dependency/lifecycle reasons;
 - DAG cycles are rejected;
@@ -190,23 +190,14 @@ For parallel work, elapsed time follows the critical path while total resource c
 - No live Provider calls, quota probes, or restarts without explicit authorization and a defined budget.
 - Canary secrets in security tests must be synthetic and must not appear in logs/traces.
 
-## 12. Historical Phase 3 acceptance gates — retained for evidence interpretation
+## 12. Current release acceptance and evidence limits
 
-Phase 3 can be accepted only after:
+Required acceptance covers direct simple Main, justified decomposition, shared task-qualified Scheduler selection across ONE_SHOT/AGENTIC/HYBRID, 1-RPM compatible ONE_SHOT, >=5 effective-RPM AGENTIC capability/admission, safe dependencies/parallelism, capacity queue/wait, continuations, native retries, qualified fallback, authorized Main-last once, UNKNOWN no-replay, SQLite history/restart reporting and permissions. Preserve the exact Task Contract and previous costs across Attempts.
 
-1. the actual request/application paths and boundaries are source/operationally established, or precise unknowns are approved as residual risk;
-2. Task Contract and ownership boundaries are coherent;
-3. protected dispatch paths enforce required permissions/Grant and resource controls;
-4. Provider/Route state and capability eligibility are enforced;
-5. Attempt, retry, fallback, UNKNOWN and Reservation transitions are correct;
-6. safe sequential/parallel execution works;
-7. Acceptance/Aggregation/Trace/Accounting are connected to actual request path;
-8. required formal properties, property tests, unit/integration/E2E, type/lint/build/performance gates are completed;
-9. Hermes Desktop and Sub-Agent operational E2E is evidenced;
-10. 15-principle Defined/Enforced/Verified evidence is complete;
-11. residual risks, test inventory, and metrics reconcile;
-12. the user explicitly accepts Phase 3.
+Test transport recovery separately from semantic rejection. Transport fallback requires definitive native failure/exhaustion and independently safe whole-attempt settlement. Independently verified Task/Attempt-bound content rejection with safely settled effects may fall back without transport exhaustion; exclude only the producing Route, retain healthy pool siblings and preserve prior exclusions. UNVERIFIED acceptance, native terminal status alone or UNKNOWN settlement must not authorize another launch. A received final 500/503 counts as failed exposure, not proof that native recovery is exhausted.
 
-A Phase 3-A report or a green subset of tests does not alone satisfy these gates.
+Router observation timeout, elapsed time, cancellation and TTL are not failure, termination, settlement, capacity release or replay certificates. Admit launches/exposed invocations and document hidden-send coverage honestly; Routes with known hard physical-send limits require an enforcing native/provider/transport path. Do not demand reconstruction of native transcripts or forced-crash native conversation resumption.
 
-Current acceptance is CLI-only under [Product Definition §§11–12](PRODUCT_DEFINITION.md#11-cli-only-product-acceptance) and [current status](PROJECT_STATUS.md). Prove the public CLI and installed Host path, fallback, authorized edits, checks, acceptance, restart and delivery separately. Desktop UI is waived. Unavailable live providers are external verification limitations, not permission to skip deterministic gates or claim live qualification.
+Initial sourced documentary assessment and existing evidence are valid inputs; shadow mode, continuous rescoring and full empirical calibration are not initial gates. Preserve the frozen scoring mathematics and exact 15 principles. Test runtime evidence collection separately from explicit on-demand assessment; no automatic promotion or extra reporting-model calls.
+
+The connected public native implementation remains a single AGENTIC Task, without an established authoritative production settlement/exhaustion producer. Component recovery tests do not establish public qualified fallback or ONE_SHOT/HYBRID acceptance. Complete required deterministic/formal/property/integration/type/lint/build/performance gates and the installed public CLI workflow before claiming Product Complete. Missing implementation is not a Provider limitation. Live-provider availability/qualification and production activation are separate verdicts; unavailable live access cannot become a fabricated PASS. **Product Complete remains NO; 98% is NOT_ESTABLISHED**, not inferred from test totals.

@@ -87,6 +87,7 @@ _EVIDENCE_COLUMNS = {
     "exhaustion_status": "TEXT NOT NULL DEFAULT 'UNKNOWN'",
     "settlement_evidence_hash": "TEXT",
     "exhaustion_evidence_hash": "TEXT",
+    "task_contract_hash": "TEXT",
 }
 
 
@@ -185,13 +186,14 @@ class NativeExecutionBridge:
                 if name not in columns:
                     db.execute(f"ALTER TABLE native_bridge_attempts ADD COLUMN {name} {declaration}")
 
-    def _claim(self, binding):
+    def _claim(self, binding, task_contract_hash=None):
         with closing(sqlite3.connect(self.db_path)) as db, db:
             try:
                 now = time()
                 db.execute("INSERT INTO native_bridge_attempts "
-                           "(correlation,binding,state,created_at,updated_at) VALUES(?,?,?,?,?)",
-                           (binding.correlation, json.dumps(asdict(binding)), "LAUNCH_INTENT", now, now))
+                           "(correlation,binding,state,created_at,updated_at,task_contract_hash) VALUES(?,?,?,?,?,?)",
+                           (binding.correlation, json.dumps(asdict(binding)), "LAUNCH_INTENT", now, now,
+                            task_contract_hash))
             except sqlite3.IntegrityError as exc:
                 raise NativeUnknown("Attempt already retained; reconcile without replay") from exc
 
@@ -215,12 +217,16 @@ class NativeExecutionBridge:
         """Read-only evidence, not execution/admission/fallback permission."""
         return read_native_history(self.db_path)
 
-    def run(self, binding: NativeBinding, goal: str, *, context=None):
+    def run(self, binding: NativeBinding, goal: str, *, context=None, task_contract_hash=None):
         if not isinstance(binding, NativeBinding):
             raise TypeError("Trusted selected NativeBinding required")
+        if task_contract_hash is not None and (
+                not isinstance(task_contract_hash, str) or len(task_contract_hash) != 64
+                or any(c not in '0123456789abcdef' for c in task_contract_hash)):
+            raise ValueError("Task contract fingerprint must be SHA256")
         # Commit and close before the first possible native effect. This unique
         # intent also arbitrates separate bridge instances/processes atomically.
-        self._claim(binding)
+        self._claim(binding, task_contract_hash)
         native_state = None
         try:
             request = {"goal": goal, "context": context, "role": "leaf",
