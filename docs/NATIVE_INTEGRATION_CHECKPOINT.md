@@ -1,4 +1,19 @@
-# Native lifecycle integration checkpoint — 2026-12-31
+# Native lifecycle integration checkpoint — 2027-01-01
+
+## Continuation from 538096e — directional usage provenance
+
+Interrupted work was reconciled from the actual dirty tree, not treated as a completed child report. `desktop_router/native_bridge.py` adds per-direction `input_tokens_status` / `output_tokens_status` and corresponding sources. New Attempts retain null counts, UNKNOWN statuses and `NATIVE_PUBLIC_USAGE_UNAVAILABLE`. Existing aggregate usage labels and counts are preserved; legacy rows without directional proof explicitly report `LEGACY_USAGE_PROVENANCE_UNAVAILABLE`. Read-only history supplies these defaults without migration; writable initialization performs additive migration under the existing transaction lock. No arbitrary result metadata is promoted to a receipt.
+
+Read-only installed-source verification: bundled Hermes `agent/subagent_lifecycle.py:434` projects only `api_calls`; `agent/plugin_llm.py:52–54,377–398` defaults missing bounded-LLM token fields to zero. Neither establishes attributable whole-Attempt token provenance. No SDK/core/profile modification or private receipt adapter was introduced.
+
+Traceability: `tests/test_native_usage_provenance.py` covers absent/default-zero/claimed-actual/partial/invalid metadata across four terminal states, legacy ACTUAL-zero and ESTIMATED counts preserved without directional inference, fresh-process byte-preserving reads, additive migration and missing-database noncreation. `tests/test_native_intelligence_history.py` checks the same fields through the public reporting worker and both fresh installer layouts with `python -IB`.
+
+Verification: `python3 -m pytest -q desktop_router/test_native_bridge.py tests/test_native_usage_provenance.py tests/test_native_intelligence_history.py tests/test_native_qualified_recovery.py tests/test_native_acceptance_recovery.py tests/test_native_cli_acceptance.py tests/test_repository_onboarding.py tests/test_owner_contract.py --tb=short --junitxml=data/verification/native-usage-final.xml` — **171 passed in 22.39 s**, exit 0. Earlier focused bridge/provenance gate: 100 passed/7.60 s, not added to this count.
+
+Fresh `python3 scripts/native_cli_acceptance.py --review --controls --requirements` — exit 0, evidence `data/verification/native-cli-ce9d5bdc50f2`. Public installed Windows CMD: default 10/10 (17.695 s), review 12/12 (10.828 s), requirements 13/13 (11.460 s), missing-proof 9/9 (10.774 s). Separate installed history API controls 9/9 (0.497 s). `result.json` was inspected and all checks were true; read-only SQL independently confirmed all three successful Attempts have null counts, UNKNOWN directional status and the new source. Exact public commands, installation hashes, retained snapshots and cleanup are in that evidence directory. Synthetic AGENTIC only: semantic acceptance UNVERIFIED, settlement UNKNOWN, live NOT_TESTED.
+
+Scoring sources/formulas and the frozen contract/Bible are unchanged; the existing [numerical audit](SCORING_IMPLEMENTATION_AUDIT.md) remains authoritative. No new model scores, empirical confidence, full-suite/formal acceptance, deletion/archive or live-provider effects. PC2–PC7 remain open; Product Complete NO, 98% NOT_ESTABLISHED. Publication is tracked in note.md.
+
 
 Baseline: `01b09277c721809caab32a5f7525099af0ed9734`, `master`, `X:/hermes-router-orchestrator`. Candidate remains unpublished until the contained public CLI result is reconciled. No production installation, route activation, core changes or provider inference is credited.
 

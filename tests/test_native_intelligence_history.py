@@ -52,6 +52,9 @@ def test_public_native_history_fresh_process_preserves_unknown_and_bytes(tmp_pat
     assert row["input_tokens"] is None and row["output_tokens"] is None
     assert row["api_calls"] is None
     assert row["usage_status"] == "UNKNOWN"
+    for direction in ("input", "output"):
+        assert row[f"{direction}_tokens_status"] == "UNKNOWN"
+        assert row[f"{direction}_tokens_source"] == "NATIVE_PUBLIC_USAGE_UNAVAILABLE"
     assert row["settlement_status"] == "UNKNOWN"
     assert report["quality_score"] == "NOT_PRODUCED"
     assert db.read_bytes() == before
@@ -245,4 +248,9 @@ def test_installed_native_history_imports_without_plugin_initialization(
     assert first.returncode == second.returncode == 0, first.stderr + second.stderr
     assert json.loads(first.stdout) == json.loads(second.stdout)
     assert json.loads(first.stdout)["attempt_count"] == 1
+    row, = json.loads(first.stdout)["attempts"]
+    for direction in ("input", "output"):
+        assert row[f"{direction}_tokens"] is None
+        assert row[f"{direction}_tokens_status"] == "UNKNOWN"
+        assert row[f"{direction}_tokens_source"] == "NATIVE_PUBLIC_USAGE_UNAVAILABLE"
     assert db.read_bytes() == before

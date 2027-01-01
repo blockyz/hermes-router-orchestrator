@@ -82,6 +82,18 @@ def _evidence_hash(callback, binding, result):
         return None
 
 
+# Installed SubagentResult projects api_calls only (subagent_lifecycle._run).
+# Bounded plugin LLM wrappers default absent token usage to zero. Neither is an
+# authoritative per-direction, whole-Attempt token receipt. Do not ingest token
+# claims from arbitrary result metadata, derive them from calls, or infer billing.
+_USAGE_COLUMNS = {
+    "input_tokens_status": "TEXT NOT NULL DEFAULT 'UNKNOWN'",
+    "output_tokens_status": "TEXT NOT NULL DEFAULT 'UNKNOWN'",
+    "input_tokens_source": "TEXT NOT NULL DEFAULT 'LEGACY_USAGE_PROVENANCE_UNAVAILABLE'",
+    "output_tokens_source": "TEXT NOT NULL DEFAULT 'LEGACY_USAGE_PROVENANCE_UNAVAILABLE'",
+}
+
+
 _EVIDENCE_COLUMNS = {
     "settlement_status": "TEXT NOT NULL DEFAULT 'UNKNOWN'",
     "exhaustion_status": "TEXT NOT NULL DEFAULT 'UNKNOWN'",
@@ -111,6 +123,11 @@ def read_native_history(db_path):
 
     Unfinished intent is projected as UNKNOWN, not rewritten or authorized for
     replay. Missing databases/tables fail explicitly rather than creating history.
+    Directional token status/source are independent of legacy usage_status:
+    legacy counts and aggregate labels are preserved, but absent directional
+    provenance is UNKNOWN/LEGACY_USAGE_PROVENANCE_UNAVAILABLE, never inferred.
+    New attempts use NATIVE_PUBLIC_USAGE_UNAVAILABLE because the inspected public
+    lifecycle projection supplies no authoritative input/output token receipt.
     """
     uri = Path(db_path).resolve().as_uri() + "?mode=ro"
     with closing(sqlite3.connect(uri, uri=True)) as db:
@@ -125,6 +142,9 @@ def read_native_history(db_path):
         row["telemetry_coverage"] = "UNKNOWN"
         for key in _EVIDENCE_COLUMNS:
             row.setdefault(key, "UNKNOWN" if key.endswith("status") else None)
+        for key in _USAGE_COLUMNS:
+            row.setdefault(key, "UNKNOWN" if key.endswith("status")
+                           else "LEGACY_USAGE_PROVENANCE_UNAVAILABLE")
     return tuple(records)
 
 
@@ -182,7 +202,7 @@ class NativeExecutionBridge:
             # cannot both observe and add the same absent legacy column.
             db.execute("BEGIN IMMEDIATE")
             columns = {row[1] for row in db.execute("PRAGMA table_info(native_bridge_attempts)")}
-            for name, declaration in _EVIDENCE_COLUMNS.items():
+            for name, declaration in (_EVIDENCE_COLUMNS | _USAGE_COLUMNS).items():
                 if name not in columns:
                     db.execute(f"ALTER TABLE native_bridge_attempts ADD COLUMN {name} {declaration}")
 
@@ -191,9 +211,11 @@ class NativeExecutionBridge:
             try:
                 now = time()
                 db.execute("INSERT INTO native_bridge_attempts "
-                           "(correlation,binding,state,created_at,updated_at,task_contract_hash) VALUES(?,?,?,?,?,?)",
+                           "(correlation,binding,state,created_at,updated_at,task_contract_hash, "
+                           "input_tokens_source,output_tokens_source) VALUES(?,?,?,?,?,?,?,?)",
                            (binding.correlation, json.dumps(asdict(binding)), "LAUNCH_INTENT", now, now,
-                            task_contract_hash))
+                            task_contract_hash, "NATIVE_PUBLIC_USAGE_UNAVAILABLE",
+                            "NATIVE_PUBLIC_USAGE_UNAVAILABLE"))
             except sqlite3.IntegrityError as exc:
                 raise NativeUnknown("Attempt already retained; reconcile without replay") from exc
 
